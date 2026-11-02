@@ -15,34 +15,41 @@
 | [docs/foods_seed.json](docs/foods_seed.json) | 内置菜单（50 条，含 seedKey 与受控标签，内容待按对象口味定稿） |
 
 > 阈值、文案、色值以 **04** 为准，其余文档引用它，避免同一个数字写三遍。
+> 种子数据以 `docs/foods_seed.json` 为唯一事实源，构建时由 Gradle 任务同步进 `assets/`。
 
 ## 当前状态
 
 - [x] 设计文档 v1.1 定稿（2026-11-02）
-- [ ] M1 工程骨架（需先装 Android SDK command-line tools）
+- [x] M1 工程骨架（2026-11-02）：AGP 9.5 + Gradle 9.8.2 构建通过，Room + KSP 打通，4 tab 导航，种子后台导入，7 条单测通过
 - [ ] M2 推荐核心闭环
 - [ ] M3 v1 功能完整
 - [ ] M4 APK 交付
 
-## 构建（M1 之后适用）
-
-```powershell
-# 前置：Android SDK command-line tools
-#   sdkmanager "platform-tools" "platforms;android-37"
-#   （Build Tools 用 AGP 9.5 默认的 36.0.0，不用另装）
-# 项目根写 local.properties：sdk.dir=D:\Android\Sdk
-# 或设环境变量 ANDROID_HOME 指向 SDK
-
-.\gradlew.bat assembleDebug          # PowerShell / CMD
-./gradlew assembleDebug              # Git Bash / macOS
-
-# 产物 app\build\outputs\apk\debug\app-debug.apk，传手机点开即装
-# 出包后验权限（应当没有任何输出）：
-apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
-```
-
 ## 环境
 
 - JDK 21（AGP 9.5 最低要求 17）
+- Android SDK：`C:\Env\android-sdk`（`platform-tools` + `platforms/android-37.0` + `build-tools/36.0.0`）
 - Gradle 用项目自带 wrapper（9.8.2），本机不装
-- Android SDK：`platforms;android-37` + `platform-tools`
+- 项目根 `local.properties` 写 `sdk.dir`（不进 git）
+
+## 构建
+
+```powershell
+.\gradlew.bat assembleDebug        # PowerShell / CMD
+./gradlew assembleDebug            # Git Bash
+
+.\gradlew.bat testDebugUnitTest    # JVM 单测（种子契约等）
+
+# 产物 app\build\outputs\apk\debug\app-debug.apk，传手机点开即装
+# 出包后验权限：只允许出现本应用自生成的 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
+```
+
+> 本机 Gradle 走代理 `127.0.0.1:7890`：Java 不读 `HTTPS_PROXY`，需要 `GRADLE_OPTS="-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890"`，
+> 或写进 `~/.gradle/gradle.properties` 的 `systemProp.*`。仓库里不放代理配置。
+
+## 踩坑备忘
+
+- AGP 9.5 内置 Kotlin **2.2.10**：不要再 apply `org.jetbrains.kotlin.android`；但 `org.jetbrains.kotlin.plugin.compose` 必须显式挂 2.2.10。
+- `kotlinx-serialization-json` 只能用到 **1.9.0**：1.10+ 要求 stdlib 2.3+、1.12 要求 2.4.10，内置编译器读不了会整条链路崩。
+- SDK 平台包是 `platforms/android-37.0`（带次版本号），`sdkmanager` 已弃用，用 `android sdk install`。

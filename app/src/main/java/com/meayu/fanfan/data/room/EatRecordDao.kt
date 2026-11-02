@@ -1,0 +1,42 @@
+package com.meayu.fanfan.data.room
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface EatRecordDao {
+
+    @Query("SELECT * FROM eat_records ORDER BY eatenAt DESC")
+    fun observeAll(): Flow<List<EatRecord>>
+
+    /**
+     * 每道菜最近一条评价（按自增 id 取最新，避免同一时间戳并列）。
+     */
+    @Query(
+        """
+        SELECT foodId, rating FROM eat_records
+        WHERE id IN (SELECT MAX(id) FROM eat_records GROUP BY foodId)
+        """,
+    )
+    fun observeLatestRatings(): Flow<List<FoodRating>>
+
+    @Query(
+        """
+        SELECT foodId, rating FROM eat_records
+        WHERE id IN (SELECT MAX(id) FROM eat_records GROUP BY foodId)
+        """,
+    )
+    suspend fun latestRatings(): List<FoodRating>
+
+    @Insert
+    suspend fun insert(record: EatRecord): Long
+
+    /** 改评只动 rating 与 ratedAt，软排除期从评价时刻起算（docs/02 §3.2）。 */
+    @Query("UPDATE eat_records SET rating = :rating, ratedAt = :ratedAt WHERE id = :id")
+    suspend fun updateRating(id: Long, rating: Int, ratedAt: Long)
+
+    @Query("DELETE FROM eat_records")
+    suspend fun clear()
+}

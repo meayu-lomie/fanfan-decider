@@ -96,7 +96,7 @@
 | M1 骨架 | 工程可构建，Room + 导航 + 主题就绪，种子数据入库 | `assembleDebug` 通过；冷启动能看到首页；数据库里 50 条种子 |
 | M2 核心 | F1–F5、F7、F8、F10 可用（内部可玩） | 推荐闭环能跑通；"就这个"能落库并在历史页看到；封印后不再出现 |
 | M3 完整 v1 | F6、F9、F11、F12 完成 | 食物库 CRUD、设置、备份导入导出往返一致 |
-| M4 交付 | debug APK 安装到对象手机，收集一轮反馈 | 装机可用；`apkanalyzer manifest permissions` 输出为空 |
+| M4 交付 | debug APK 安装到对象手机，收集一轮反馈 | 装机可用；`apkanalyzer manifest permissions` 里没有 INTERNET / VIBRATE / 存储权限 |
 
 > 说明：F8 历史页从原 M3 前移到 M2——F4 的验收需要"能查到记录"，否则 M2 无法自证。
 > F7 的"封印列表查看"仍属食物库（M3），M2 只验收"封印后不再被推荐"。
@@ -109,5 +109,6 @@
 | `android.permission.VIBRATE` | ❌ | 触感反馈走 `HapticFeedback`，不需要该权限 |
 | 存储权限 | ❌ | 备份走 SAF（系统文件选择器），不申请 READ_MEDIA / WRITE_EXTERNAL |
 | 位置 / 相机 / 通讯录 / 通知 | ❌ | v1 不涉及 |
+| `com.meayu.fanfan.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | ✅（自动生成） | androidx.core 注册非导出广播时自动加，signature 级、用户不可见，不违反"零权限"承诺 |
 
 备份文件是明文 JSON，包含昵称与吃饭历史，导出时会提示"请存到自己的网盘或电脑，不要随手发群"。
