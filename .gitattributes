@@ -1,0 +1,15 @@
+# 统一用 LF 存储与检出，避免 Windows 上换行符漂移
+* text=auto eol=lf
+
+# Windows 脚本保留 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.apk binary
+*.keystore binary
+*.jks binary

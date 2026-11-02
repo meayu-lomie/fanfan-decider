@@ -1,0 +1,18 @@
+# Android / Gradle
+local.properties
+.gradle/
+build/
+.kotlin/
+*.iml
+.idea/
+captures/
+*.keystore
+*.jks
+*.hprof
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 说明：app/schemas/ 是 Room 导出的数据库结构，必须入库，不要忽略
