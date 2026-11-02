@@ -38,6 +38,18 @@
 - Gradle 用项目自带 wrapper（9.8.2），本机不装
 - 项目根 `local.properties` 写 `sdk.dir`（不进 git）
 
+## 一键打包
+
+```powershell
+.\scriptsuild.ps1                  # 检查环境 → 单测 → 打包 → 权限断言 → 归档到 dist/
+.\scriptsuild.ps1 -SkipTests        # 只打包，不跑单测
+.\scriptsuild.ps1 -Install         # 打完直接装到已连接设备
+.\scriptsuild.ps1 -NoProxy         # 不走代理
+```
+
+产物固定落在 `dist/fanfan-decider-<版本>-debug.apk`，脚本会打印大小、SHA256、单测条数；
+权限断言不通过会直接失败退出（v1 承诺零权限）。双击 `scriptsuild.bat` 也能跑。
+
 ## 构建
 
 ```powershell
