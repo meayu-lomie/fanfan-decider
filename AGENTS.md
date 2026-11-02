@@ -68,7 +68,9 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
    验收标准是"没有 INTERNET / VIBRATE / 存储权限"，不是"输出为空"。
 5. **拉数据库**：Room 开了 WAL，只拉 `fanfan.db` 会看到空库；要连 `-wal` 一起拉，
    且**不要**带 `-shm`（陈旧 shm 会让 sqlite 忽略 WAL），或者干脆 `run-as` 里用 `sqlite3`。
-6. 模拟器是横屏 1920×1080 的平板形态，**不能**用它验证手机竖屏布局。
+6. 模拟器窗口默认横屏 1920×1080，但可以用
+   `adb shell wm size 1080x2340 && adb shell wm density 440 && adb shell settings put system user_rotation 0`
+   强制成手机竖屏比例来验证布局；验证完记得 `wm size reset`。
 7. **无头模拟器截不到图**：`-no-window` + swiftshader 时 `screencap` 输出全黑。
    要截图必须带窗口启动；本机已有 AVD `fanfan`（`system-images;android-35;aosp_atd;x86_64`），
    启动命令：`C:\Env\android-sdk\emulator\emulator.exe -avd fanfan -no-audio -no-boot-anim -no-snapshot`。
@@ -99,4 +101,5 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] M1 骨架（构建链路、Room、导航、种子导入、7 条单测、模拟器跑通）
 - [x] M2 推荐闭环（引擎 23 条单测、首页状态机、评价三态、历史页，模拟器全流程验证）
 - [x] M3 完整 v1（食物库 CRUD、编辑页、设置、菜单恢复/重置、备份导入导出，38 条单测 + 1 条设备端往返测试）
-- [ ] M4 交付
+- [x] M4 出包就绪（图标 + 启动页、竖屏布局验证、冷启动 1.0–1.5 s、APK 14 MB、权限断言通过）
+- [ ] 装到对象手机收反馈

@@ -348,13 +348,24 @@ private fun FoodCard(
             }
 
             Spacer(Modifier.height(18.dp))
+            // 主操作独占一行：竖屏下四个控件挤一行会把"就这个"压成两行
+            Button(
+                onClick = onConfirm,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                Text("就这个", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+            }
+
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = onSwap) { Text("换一个") }
-                Button(onClick = onConfirm, modifier = Modifier.weight(1f)) { Text("就这个") }
+                OutlinedButton(onClick = onSwap) { Text("换一个", maxLines = 1) }
+                Spacer(Modifier.weight(1f))
                 IconButton(onClick = onFavorite) {
                     Icon(
                         imageVector = if (food.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Compose 负责全部界面，这里只给 Activity 一个无 ActionBar 的浅色底 -->
-    <style name="Theme.Fanfan" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Fanfan.Base" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@color/window_background</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@color/window_background</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
+
+    <style name="Theme.Fanfan" parent="Theme.Fanfan.Base" />
 </resources>
