@@ -87,4 +87,18 @@ class SettingsStore(private val context: Context) {
     suspend fun clearRemovedSeedKeys() {
         context.settingsDataStore.edit { it.remove(Keys.REMOVED_SEED_KEYS) }
     }
+
+    /** 备份导入后整批覆盖偏好（含 seedVersion 与 removedSeedKeys）。 */
+    suspend fun applyAll(settings: Settings) {
+        context.settingsDataStore.edit { p ->
+            p[Keys.NICKNAME] = settings.nickname
+            p[Keys.LOVE_WORD] = settings.loveWord
+            p[Keys.DIET_TABOO] = settings.dietTaboo
+            p[Keys.MAX_SPICY] = settings.maxSpicy
+            p[Keys.MAX_PRICE] = settings.maxPrice
+            p[Keys.AVOID_REPEAT_DAYS] = settings.avoidRepeatDays
+            p[Keys.SEED_VERSION] = settings.seedVersion
+            p[Keys.REMOVED_SEED_KEYS] = settings.removedSeedKeys
+        }
+    }
 }

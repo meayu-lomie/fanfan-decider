@@ -18,10 +18,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.meayu.fanfan.ui.foods.FoodEditScreen
 import com.meayu.fanfan.ui.foods.FoodsScreen
 import com.meayu.fanfan.ui.history.HistoryScreen
 import com.meayu.fanfan.ui.home.HomeScreen
@@ -47,8 +50,11 @@ fun FanfanRoot() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    val showBottomBar = currentRoute?.startsWith("foodEdit") != true
+
     Scaffold(
         bottomBar = {
+            if (showBottomBar) {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
@@ -75,6 +81,7 @@ fun FanfanRoot() {
                     )
                 }
             }
+            }
         },
     ) { inner ->
         NavHost(
@@ -83,7 +90,27 @@ fun FanfanRoot() {
             modifier = Modifier.padding(inner),
         ) {
             composable("home") { HomeScreen() }
-            composable("foods") { FoodsScreen() }
+            composable("foods") {
+                FoodsScreen(
+                    onEdit = { id -> navController.navigate("foodEdit?foodId=$id") },
+                    onAdd = { navController.navigate("foodEdit?foodId=-1") },
+                )
+            }
+            composable(
+                route = "foodEdit?foodId={foodId}",
+                arguments = listOf(
+                    navArgument("foodId") {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
+                ),
+            ) { entry ->
+                val foodId = entry.arguments?.getLong("foodId") ?: -1L
+                FoodEditScreen(
+                    foodId = foodId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable("history") { HistoryScreen() }
             composable("settings") { SettingsScreen() }
         }

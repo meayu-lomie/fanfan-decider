@@ -98,5 +98,5 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] 文档 v1.1 定稿
 - [x] M1 骨架（构建链路、Room、导航、种子导入、7 条单测、模拟器跑通）
 - [x] M2 推荐闭环（引擎 23 条单测、首页状态机、评价三态、历史页，模拟器全流程验证）
-- [ ] M3 完整 v1（食物库 CRUD、设置、备份导入导出）
+- [x] M3 完整 v1（食物库 CRUD、编辑页、设置、菜单恢复/重置、备份导入导出，38 条单测 + 1 条设备端往返测试）
 - [ ] M4 交付

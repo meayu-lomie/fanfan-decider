@@ -23,6 +23,9 @@ interface FoodDao {
     @Query("SELECT * FROM foods WHERE seedKey = :seedKey LIMIT 1")
     suspend fun getBySeedKey(seedKey: String): Food?
 
+    @Query("SELECT * FROM foods ORDER BY id ASC")
+    suspend fun allOnce(): List<Food>
+
     @Query("SELECT COUNT(*) FROM foods")
     suspend fun count(): Int
 

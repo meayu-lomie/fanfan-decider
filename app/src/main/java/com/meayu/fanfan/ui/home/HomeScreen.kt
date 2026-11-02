@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,6 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Text(
@@ -98,9 +98,20 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
             Spacer(Modifier.height(8.dp))
             FilterRow(filters = state.filters, onToggle = vm::toggleFilter)
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
-            when (state.phase) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    when (state.phase) {
                 HomePhase.IDLE -> IdleHint(hasFoods = state.hasFoods)
 
                 HomePhase.REVEALING, HomePhase.REVEALED -> FoodCard(
@@ -117,17 +128,19 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
                     onSeal = { sealTarget = state.card?.food?.name },
                 )
 
-                HomePhase.CONFIRMED -> ConfirmedPanel(
-                    state = state,
-                    onRate = { rating ->
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        vm.rate(rating)
-                    },
-                    onLater = vm::later,
-                )
+                        HomePhase.CONFIRMED -> ConfirmedPanel(
+                            state = state,
+                            onRate = { rating ->
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.rate(rating)
+                            },
+                            onLater = vm::later,
+                        )
+                    }
+                }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
 
             if (state.phase == HomePhase.IDLE) {
                 Button(

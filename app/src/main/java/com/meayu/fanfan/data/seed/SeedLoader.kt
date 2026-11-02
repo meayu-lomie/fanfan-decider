@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.meayu.fanfan.data.prefs.SettingsStore
 import com.meayu.fanfan.data.room.FoodDao
+import com.meayu.fanfan.domain.SeedMerge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -35,6 +36,30 @@ class SeedLoader(
         foodDao.insertAll(entities)
         settings.setSeedVersion(seed.meta.seedVersion)
         Log.i(TAG, "种子导入完成：${entities.size} 条，耗时 ${System.currentTimeMillis() - started}ms")
+        entities.size
+    }
+
+    /**
+     * 恢复推荐菜单：只补"库里没有 ∧ 用户没删过"的 seedKey（docs/02 §4）。
+     * resetRemoved = true 时先清空 removedSeedKeys，等于把删过的也加回来（需二次确认）。
+     */
+    suspend fun restoreMissing(resetRemoved: Boolean = false): Int = withContext(Dispatchers.IO) {
+        if (resetRemoved) settings.clearRemovedSeedKeys()
+
+        val current = settings.flow.first()
+        val seed = readSeed()
+        val missingKeys = SeedMerge.missingSeedKeys(
+            existingSeedKeys = foodDao.allSeedKeys(),
+            removedSeedKeys = if (resetRemoved) emptySet() else current.removedSeedKeys,
+            seedKeys = seed.foods.map { it.seedKey },
+        )
+        if (missingKeys.isEmpty()) return@withContext 0
+
+        val byKey = seed.foods.associateBy { it.seedKey }
+        val now = System.currentTimeMillis()
+        val entities = missingKeys.mapNotNull { byKey[it]?.toEntity(now) }
+        foodDao.insertAll(entities)
+        Log.i(TAG, "恢复推荐菜单：补 ${entities.size} 条")
         entities.size
     }
 

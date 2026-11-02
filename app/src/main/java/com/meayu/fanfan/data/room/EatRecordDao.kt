@@ -31,6 +31,9 @@ interface EatRecordDao {
     )
     suspend fun latestRatings(): List<FoodRating>
 
+    @Query("SELECT * FROM eat_records ORDER BY id ASC")
+    suspend fun allOnce(): List<EatRecord>
+
     @Query("SELECT * FROM eat_records WHERE id = :id")
     suspend fun getById(id: Long): EatRecord?
 
