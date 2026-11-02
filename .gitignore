@@ -18,3 +18,6 @@ desktop.ini
 # 说明：app/schemas/ 是 Room 导出的数据库结构，必须入库，不要忽略
 # 种子数据由构建任务从 docs/foods_seed.json 同步生成，不入库
 app/src/main/assets/foods_seed.json
+
+# 本地出包目录
+dist/
