@@ -41,14 +41,14 @@
 ## 一键打包
 
 ```powershell
-.\scriptsuild.ps1                  # 检查环境 → 单测 → 打包 → 权限断言 → 归档到 dist/
-.\scriptsuild.ps1 -SkipTests        # 只打包，不跑单测
-.\scriptsuild.ps1 -Install         # 打完直接装到已连接设备
-.\scriptsuild.ps1 -NoProxy         # 不走代理
+.\scripts\build.ps1                  # 检查环境 → 单测 → 打包 → 权限断言 → 归档到 dist/
+.\scripts\build.ps1 -SkipTests        # 只打包，不跑单测
+.\scripts\build.ps1 -Install         # 打完直接装到已连接设备
+.\scripts\build.ps1 -NoProxy         # 不走代理
 ```
 
 产物固定落在 `dist/fanfan-decider-<版本>-debug.apk`，脚本会打印大小、SHA256、单测条数；
-权限断言不通过会直接失败退出（v1 承诺零权限）。双击 `scriptsuild.bat` 也能跑。
+权限断言不通过会直接失败退出（v1 承诺零权限）。双击 `scriptsuild.bat` 也能跑。
 
 ## 构建
 

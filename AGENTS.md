@@ -29,7 +29,7 @@
 # Gradle 用项目 wrapper，本机另有 C:\Env\gradle-9.8.2 可应急
 
 # 日常出包走脚本：单测 + 打包 + 权限断言 + 归档一条龙
-.\scriptsuild.ps1 [-SkipTests] [-Install] [-NoProxy]
+.\scripts\build.ps1 [-SkipTests] [-Install] [-NoProxy]
 
 # 单独跑某一步
 $env:GRADLE_OPTS="-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890"
