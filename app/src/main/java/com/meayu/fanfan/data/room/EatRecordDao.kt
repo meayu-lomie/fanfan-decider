@@ -13,10 +13,11 @@ interface EatRecordDao {
 
     /**
      * 每道菜最近一条评价（按自增 id 取最新，避免同一时间戳并列）。
+     * ratedAt 用 COALESCE 兜底：v1 早期数据没有评价时间时退回吃饭时间。
      */
     @Query(
         """
-        SELECT foodId, rating FROM eat_records
+        SELECT foodId, rating, COALESCE(ratedAt, eatenAt) AS ratedAt FROM eat_records
         WHERE id IN (SELECT MAX(id) FROM eat_records GROUP BY foodId)
         """,
     )
@@ -24,11 +25,14 @@ interface EatRecordDao {
 
     @Query(
         """
-        SELECT foodId, rating FROM eat_records
+        SELECT foodId, rating, COALESCE(ratedAt, eatenAt) AS ratedAt FROM eat_records
         WHERE id IN (SELECT MAX(id) FROM eat_records GROUP BY foodId)
         """,
     )
     suspend fun latestRatings(): List<FoodRating>
+
+    @Query("SELECT * FROM eat_records WHERE id = :id")
+    suspend fun getById(id: Long): EatRecord?
 
     @Insert
     suspend fun insert(record: EatRecord): Long

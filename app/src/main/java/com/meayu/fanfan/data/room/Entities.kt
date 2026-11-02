@@ -65,8 +65,10 @@ data class EatRecord(
     val ratedAt: Long? = null,
 )
 
-/** 查询投影：每道菜最近一条评价。 */
+/** 查询投影：每道菜最近一条评价及其评价时刻（软排除的锚点）。 */
 data class FoodRating(
     val foodId: Long,
     val rating: Int,
+    /** COALESCE(ratedAt, eatenAt)：老数据没有 ratedAt 时退回吃饭时间 */
+    val ratedAt: Long?,
 )
