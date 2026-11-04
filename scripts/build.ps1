@@ -142,23 +142,26 @@ try {
             ForEach-Object { $_.Trim() }
     }
 
-    # 允许的权限只有两类：androidx.core 自动生成的 DYNAMIC，和 0.6 起用户批准的饭点推送 POST_NOTIFICATIONS。
-    # 以前这里只放行 DYNAMIC，0.6 之后合法的 POST_NOTIFICATIONS 会被误杀，默认构建直接在断言步失败。
+    # 允许的权限只有三类：androidx.core 自动生成的 DYNAMIC、0.6 起用户批准的饭点推送 POST_NOTIFICATIONS、
+    # 0.9.13 起拍照同步要上传 R2 所需的 INTERNET（仍是用户主动开同步才用，不做任何后台联网）。
+    # 以前这里只放行 DYNAMIC，0.6 的 POST_NOTIFICATIONS 与 0.9.13 的 INTERNET 都会在断言步被误杀，
+    # 表现是「打包脚本报错、dist/ 里找不到新 APK」。
     $allowed = @()
     $unexpected = @()
     foreach ($perm in $permissions) {
         if ($perm -like "*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") { $allowed += $perm }
         elseif ($perm -eq "android.permission.POST_NOTIFICATIONS") { $allowed += $perm }
+        elseif ($perm -eq "android.permission.INTERNET") { $allowed += $perm }
         else { $unexpected += $perm }
     }
     if ($unexpected.Count -gt 0) {
-        Fail ("出现了不该有的权限：" + ($unexpected -join ", ") + "`n    允许的只有自动生成的 DYNAMIC 和饭点推送 POST_NOTIFICATIONS（0.6 起，除此之外不申请其他权限）")
+        Fail ("出现了不该有的权限：" + ($unexpected -join ", ") + "`n    允许的只有自动生成的 DYNAMIC、饭点推送 POST_NOTIFICATIONS 与拍照同步的 INTERNET")
     }
     if (-not (Test-Path $apkanalyzer)) {
         # apkanalyzer 缺失时不能假装断言通过：明确标注未执行，让看摘要的人知道产物未经权限检查。
         Write-Warn "权限断言未执行：找不到 apkanalyzer，产物未经权限检查"
     } elseif ($allowed.Count -gt 0) {
-        Write-Ok "权限断言通过：只有自动生成的 DYNAMIC 和饭点推送 POST_NOTIFICATIONS（共 $($allowed.Count) 条）"
+        Write-Ok "权限断言通过：只有 DYNAMIC / POST_NOTIFICATIONS / INTERNET（共 $($allowed.Count) 条）"
     } else {
         Write-Ok "没有任何权限"
     }

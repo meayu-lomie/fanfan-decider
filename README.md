@@ -2,7 +2,7 @@
 
 > 「这顿吃啥」决策小工具 —— 打开、选餐次、3 秒出结果。
 
-纯本地安卓 App：Kotlin + Jetpack Compose + Room，**除饭点推送通知外不申请其他权限（含 INTERNET 仍不申请），全程离线，数据只存这台手机**。
+纯本地安卓 App：Kotlin + Jetpack Compose + Room，**默认全程离线、数据只存这台手机**；仅饭点推送与 0.9.13 可选的照片同步会申请权限（INTERNET 只为用户主动开启的照片上传存在）。
 
 ## 文档
 
@@ -48,7 +48,7 @@
 ```
 
 产物固定落在 `dist/fanfan-decider-<版本>-debug.apk`，脚本会打印大小、完整 SHA256、单测条数；
-权限断言不通过会直接失败退出（允许的只有自动生成的 DYNAMIC 和饭点推送 POST_NOTIFICATIONS）；apkanalyzer 缺失时断言标注为未执行，不假装通过。双击 `scripts/build.bat` 也能跑。
+权限断言不通过会直接失败退出（允许的只有 DYNAMIC、饭点推送 POST_NOTIFICATIONS 与拍照同步 INTERNET）；apkanalyzer 缺失时断言标注为未执行，不假装通过。双击 `scripts/build.bat` 也能跑。
 
 ## 构建
 
@@ -59,7 +59,7 @@
 .\gradlew.bat testDebugUnitTest    # JVM 单测（种子契约等）
 
 # 产物 app\build\outputs\apk\debug\app-debug.apk，传手机点开即装
-# 出包后验权限：只允许出现本应用自生成的 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION 和饭点推送 POST_NOTIFICATIONS
+# 出包后验权限：只允许出现 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION、饭点推送 POST_NOTIFICATIONS 与拍照同步 INTERNET
 apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 ```
 

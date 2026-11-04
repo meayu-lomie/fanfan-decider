@@ -1,10 +1,12 @@
 @echo off
-rem 吃啥呢 · 双击即可打包（参数原样透传给 build.ps1）
+chcp 65001 >nul
+rem Fanfan decider - double-click to build; arguments are forwarded to build.ps1.
 setlocal
 where pwsh >nul 2>nul
-if %errorlevel%==0 (
-    pwsh -NoProfile -File "%~dp0build.ps1" %*
+if not errorlevel 1 (
+    pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*
 ) else (
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*
+    powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*
 )
-endlocal
+set "code=%errorlevel%"
+endlocal & exit /b %code%

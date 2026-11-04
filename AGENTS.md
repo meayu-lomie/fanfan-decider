@@ -6,14 +6,14 @@
 ## 1. 这是什么
 
 自用的「这顿吃啥」安卓 App。打开 → 选餐次 → 3 秒出结果。
-**纯本地**：无后端、无登录、**除饭点推送通知外不申请其他权限**（含 INTERNET 仍不申请，0.6 起），数据只存在手机上。
+**纯本地**：无后端、无登录、除饭点推送通知与 0.9.13 拍照同步外不申请其他权限（0.9.13 起为可选的照片上传声明 INTERNET，不开启同步时不会联网），数据只存在手机上。
 界面以第一人称说话；**每日彩蛋已于 2026-11-03 移除，不要加回**。
 
 ## 2. 硬约束（违反即返工）
 
 | # | 约束 | 原因 |
 |---|------|------|
-| 1 | 不声明 `android.permission.INTERNET`，不加任何网络依赖（OkHttp/Retrofit/Coil 远程加载等） | 隐私卖点是"全程离线"，且从根上防止误加网络调用 |
+| 1 | 除 0.9.13 拍照同步外不联网：不引 OkHttp/Retrofit/Coil 等网络库，也不做远程图片加载；同步只走标准库 HttpURLConnection + 手写 SigV4，且必须是用户主动开启 | 隐私卖点仍是"默认全程离线"，INTERNET 只为可选的照片备份存在，从根上防止误加网络调用 |
 | 2 | 不用 `Vibrator`，触感一律 `LocalHapticFeedback` | 避免 `VIBRATE` 权限，保持“除饭点推送通知外不申请其他权限”的口径（0.6 起） |
 | 3 | 不用 `fallbackToDestructiveMigration()` | 用户数据只有这一份，升级清库等于丢历史 |
 | 4 | 阈值/文案/色值的**唯一事实源是 `docs/04-常量与文案ID.md`** | 同一个数字写两处必漂 |
@@ -37,7 +37,7 @@ $env:GRADLE_OPTS="-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890"
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat installDebug        # 需要设备/模拟器
 
-# 权限断言（允许出现的是自动生成的 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION 和饭点推送 POST_NOTIFICATIONS）
+# 权限断言（允许出现的是 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION、饭点推送 POST_NOTIFICATIONS、拍照同步 INTERNET）
 apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 ```
 
@@ -69,7 +69,7 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 3. **SDK 包名**：API 37 是 `platforms/android-37.0`（带次版本号）；`sdkmanager` 已弃用，用 `android sdk install`。
 4. **`apkanalyzer manifest permissions` 不会为空**：会有一条
    `com.meayu.fanfan.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（androidx.core 自动生成，signature 级）。
-   验收标准是"没有 INTERNET / VIBRATE / 存储权限"，不是"输出为空"。
+   验收标准是"没有 VIBRATE / 存储 / 相机权限"，INTERNET 仅随拍照同步出现，不是"输出为空"。
 5. **拉数据库**：Room 开了 WAL，只拉 `fanfan.db` 会看到空库；要连 `-wal` 一起拉，
    且**不要**带 `-shm`（陈旧 shm 会让 sqlite 忽略 WAL），或者干脆 `run-as` 里用 `sqlite3`。
 6. 模拟器窗口默认横屏 1920×1080，但可以用
