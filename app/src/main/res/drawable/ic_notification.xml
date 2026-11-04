@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+>
+    <!-- 饭点推送小图标：必须是白底透明矢量，系统会按通知栏样式着色。
+         不能用彩色 PNG（ic_splash_logo），否则在通知栏里会被压成白色剪影。 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,12h20c0,5 -4,9 -9,9S2,17 2,12z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M8,8c0,-2 1,-2 1,-4M12,8c0,-2 1,-2 1,-4M16,8c0,-2 1,-2 1,-4" />
+</vector>

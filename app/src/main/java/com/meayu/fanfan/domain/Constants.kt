@@ -33,11 +33,18 @@ object EngineConstants {
     const val W_LAST_RATING_GOOD = 2.0
     const val W_LONG_UNSEEN = 2.0
     const val W_FILTER_BONUS = 1.0
+    // 0.9.6 主流式调参（见 RecommendEngine 注释与 docs/02 §5）：
+    const val W_SOSO = -0.5
+    const val MIN_WEIGHT = 0.5
+    const val GOOD_DECAY_HALF_LIFE_DAYS = 30
+    const val CATEGORY_RECENT_DAYS = 2
+    const val CATEGORY_RECENT_FACTOR = 0.7
+    const val CATEGORY_SHOWN_FACTOR = 0.5
 
     const val LONG_UNSEEN_DAYS = 30
     const val SOFT_EXCLUDE_DAYS = 30
     const val DEFAULT_AVOID_REPEAT_DAYS = 3
-    const val TEAZE_AFTER_SWAPS = 5
+    const val TEASE_AFTER_SWAPS = 5
 
     const val DAY_MILLIS = 86_400_000L
 }
@@ -89,8 +96,8 @@ val TAG_VOCABULARY = listOf(
     "汤", "面食", "粉", "快餐", "下饭", "甜品", "约会", "一人食",
 )
 
-/** 编辑页给的 8 个常用建议。 */
-val TAG_SUGGESTIONS = listOf("清淡", "辣", "重口", "便宜", "外卖", "食堂", "早餐", "减脂")
+/** 编辑页给的常用建议就是受控词表本身（0.9.5 起 16 个全给，不再只给前 8 个藏起后一半）。 */
+val TAG_SUGGESTIONS = TAG_VOCABULARY
 
 /** 食物类型，见 docs/04 §1.6。 */
 object FoodKind {

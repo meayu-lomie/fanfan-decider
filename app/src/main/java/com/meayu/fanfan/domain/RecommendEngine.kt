@@ -1,6 +1,8 @@
 package com.meayu.fanfan.domain
 
+import com.meayu.fanfan.data.room.EatRecord
 import com.meayu.fanfan.data.room.Food
+import kotlin.math.pow
 import java.text.Normalizer
 import kotlin.random.Random
 
@@ -21,14 +23,15 @@ data class FilterSelection(
         else -> this
     }
 
-    val isEmpty: Boolean get() = !light && !spicy && !cheap && !any
+    /** “随便”等于无筛选：它在 normalized() 里会清空其余项，所以这里只看归一化后的结果。 */
+    val isEmpty: Boolean get() = normalized().let { !it.light && !it.spicy && !it.cheap }
 }
 
 /** 推荐需要的偏好快照，来自 DataStore。 */
 data class RecommendPrefs(
     val maxSpicy: Int = 3,
     val maxPrice: Int = 3,
-    val avoidRepeatDays: Int = 3,
+    val avoidRepeatDays: Int = EngineConstants.DEFAULT_AVOID_REPEAT_DAYS,
     val tabooWords: List<String> = emptyList(),
 )
 
@@ -75,32 +78,47 @@ class RecommendEngine(private val random: Random = Random.Default) {
         prefs: RecommendPrefs,
         shown: Set<Long>,
         now: Long,
+        // 分类最近吃过的时间（分类 -> 最近一次 eatenAt），由调用方从历史记录算好；
+        // 不传时只做本轮去重多样性，跨餐分类轮换不生效。小组件和首页都传。
+        categoryLastEaten: Map<String, Long> = emptyMap(),
     ): RecommendOutcome {
         val f = filters.normalized()
-        val effectiveSpicy = if (f.light) SpicyLevel.NONE else prefs.maxSpicy
+        // 辣度上限的三档语义（0.9.5 起对齐）：
+        // 清淡 = 压到不辣；能吃辣 = 至少放宽到中辣（设置里设了不辣也不再把这颗按钮钳死），
+        // 且本身是硬过滤（见下面硬过滤的 spicy 条件），不再只是给辣菜加权；
+        // 都不选 = 按设置里的上限来。
+        val effectiveSpicy = when {
+            f.light -> SpicyLevel.NONE
+            f.spicy -> maxOf(prefs.maxSpicy, SpicyLevel.MEDIUM)
+            else -> prefs.maxSpicy
+        }
         val effectivePrice = if (f.cheap) PriceLevel.CHEAP else prefs.maxPrice
         val repeatSince = now - prefs.avoidRepeatDays.toLong() * EngineConstants.DAY_MILLIS
         val softSince = now - EngineConstants.SOFT_EXCLUDE_DAYS.toLong() * EngineConstants.DAY_MILLIS
-        val taboo = prefs.tabooWords.map(::normalize).filter { it.isNotEmpty() }
+        // 忌口词里混进分隔符 | 会撞上 name|tags 的拼接符，导致全库被排除，所以先滤掉含 | 的词。
+        val taboo = prefs.tabooWords.map(::normalize).filter { it.isNotEmpty() && !it.contains("|") }
 
-        // 1. 硬过滤
+        // 1. 硬过滤。mealBit == NONE（不限）时不按餐次过滤：不限是放宽，不是只留不限餐次的食物。
         val hard = pool.filter { food ->
             !food.isBlocked &&
-                (food.mealTypes == MealBits.NONE || (food.mealTypes and mealBit) != 0) &&
+                (mealBit == MealBits.NONE || food.mealTypes == MealBits.NONE || (food.mealTypes and mealBit) != 0) &&
                 food.spicy <= effectiveSpicy &&
+                (!f.spicy || food.spicy >= SpicyLevel.MEDIUM) &&
                 food.priceLevel <= effectivePrice &&
                 !hitsTaboo(food, taboo)
         }
         if (hard.isEmpty()) return RecommendOutcome.EmptyPool
 
-        // 2. 软排除：最近一条评价=不想再吃，且评价时刻在 30 天内
+        // 2. 软排除：最近一条评价=不想再吃，且评价时刻在 30 天内（含恰好 30 天整，按文档 ≥ 口径排除）。
+        // latestRatingAt 缺键时按 0L 处理：DAO 层已用 COALESCE(ratedAt, eatenAt) 兜底，正常链路不会缺键；
+        // 直接调引擎且缺键时，0L 意味着“无法证明在 30 天内”，所以保留，不误杀。
         val soft = hard.filter { food ->
             val rating = latestRating[food.id]
             if (rating != RatingValue.NEVER) {
                 true
             } else {
                 val ratedAt = latestRatingAt[food.id] ?: 0L
-                ratedAt <= softSince
+                ratedAt < softSince
             }
         }
         if (soft.isEmpty()) return RecommendOutcome.AllSoftExcluded
@@ -119,8 +137,10 @@ class RecommendEngine(private val random: Random = Random.Default) {
         val exhaustedRound = unseen.isEmpty()
         val finalPool = if (exhaustedRound) repeatPool else unseen
 
-        // 5. 权重 + 轮盘赌
-        val weights = finalPool.map { weightOf(it, latestRating, f, now) }
+        // 5. 权重 + 轮盘赌。权重下限是 BASE_WEIGHT 1.0 且 finalPool 非空，所以 total 恒大于 0；
+        // 下面这支是纯防御分支：万一将来权重规则改坏了，宁可明确报空池，也不要在空权重上轮盘赌。
+        val shownCategories = pool.filter { it.id in shown }.map { it.category }.toSet()
+        val weights = finalPool.map { weightOf(it, latestRating, latestRatingAt, f, now, shownCategories, categoryLastEaten) }
         val total = weights.sum()
         if (total <= 0.0) return RecommendOutcome.EmptyPool
 
@@ -144,18 +164,47 @@ class RecommendEngine(private val random: Random = Random.Default) {
         )
     }
 
-    private fun weightOf(
+    /**
+     * 0.9.6 的打分（主流推荐的三段式：召回在上面硬过滤里，打分在这里，重排在多样性乘子时）：
+     * - 好评加分随时间指数衰减，半衰期 30 天：刚说好吃是 +2，30 天后 +1，60 天后 +0.5，
+     *   90 天后 +0.25，不再像以前那样三年前的好吃和上周的好吃一样重。
+     *   评价时间缺失（0L）时按满分算：无法证明它旧，不误杀。
+     * - 一般是小幅降权 -0.5：以前一般等于没评，用户点了等于白点。
+     * - 多样性是乘子不是硬排除：本轮已经出过的分类 x0.5，最近 2 天内吃过的分类 x0.7，
+     *   两者不同时叠乘，取更狠的本轮那档。被多样性压下去的菜仍有机会中，只是概率低了，
+     *   池子小的时候不会因为分类把可选的菜全砍光。
+     * - 下限 0.5：一般降权和多样性乘子叠加也不会把权重压到 0，轮盘赌总有解。
+     * internal 而非 private：单测直接验权重，不用靠 100 次抽奖的统计断言。
+     */
+    internal fun weightOf(
         food: Food,
         latestRating: Map<Long, Int>,
+        latestRatingAt: Map<Long, Long>,
         filters: FilterSelection,
         now: Long,
+        shownCategories: Set<String> = emptySet(),
+        categoryLastEaten: Map<String, Long> = emptyMap(),
     ): Double {
         var w = EngineConstants.BASE_WEIGHT
         if (food.isFavorite) w += EngineConstants.W_FAVORITE
-        if (latestRating[food.id] == RatingValue.GOOD) w += EngineConstants.W_LAST_RATING_GOOD
+        if (latestRating[food.id] == RatingValue.GOOD) {
+            val ratedAt = latestRatingAt[food.id] ?: 0L
+            val days = if (ratedAt <= 0L) 0.0 else (now - ratedAt).toDouble() / EngineConstants.DAY_MILLIS
+            val decay = minOf(1.0, 0.5.pow(days / EngineConstants.GOOD_DECAY_HALF_LIFE_DAYS))
+            w += EngineConstants.W_LAST_RATING_GOOD * decay
+        }
+        if (latestRating[food.id] == RatingValue.SOSO) w += EngineConstants.W_SOSO
         if (isLongUnseen(food, now)) w += EngineConstants.W_LONG_UNSEEN
         if (hitsFilterBonus(food, filters)) w += EngineConstants.W_FILTER_BONUS
-        return w
+        w = maxOf(w, EngineConstants.MIN_WEIGHT)
+        val recentAt = categoryLastEaten[food.category]
+        val recent = recentAt != null && now - recentAt < EngineConstants.CATEGORY_RECENT_DAYS * EngineConstants.DAY_MILLIS
+        w *= when {
+            food.category in shownCategories -> EngineConstants.CATEGORY_SHOWN_FACTOR
+            recent -> EngineConstants.CATEGORY_RECENT_FACTOR
+            else -> 1.0
+        }
+        return maxOf(w, EngineConstants.MIN_WEIGHT * EngineConstants.CATEGORY_SHOWN_FACTOR)
     }
 
     private fun reasonOf(
@@ -184,11 +233,16 @@ class RecommendEngine(private val random: Random = Random.Default) {
 
     private fun hitsFilterBonus(food: Food, filters: FilterSelection): Boolean =
         (filters.light && food.tags.split(',').any { it.trim() == "清淡" }) ||
-            (filters.spicy && food.spicy >= SpicyLevel.MEDIUM)
+            (filters.spicy && food.spicy >= SpicyLevel.MEDIUM) ||
+            // 便宜点以前只收紧价格、不给加权、不给理由，点了像没点：现在便宜菜也算命中筛选，
+            // 权重和理由都跟上，清淡/能吃辣/便宜点三颗按钮在理由上对齐。
+            (filters.cheap && food.priceLevel <= PriceLevel.CHEAP)
 
     private fun hitsTaboo(food: Food, taboo: List<String>): Boolean {
         if (taboo.isEmpty()) return false
-        val haystack = normalize(food.name) + "|" + normalize(food.tags)
+        // 0.9.6 起忌口也查分类：以前只查菜名和标签，忌口写“面食”挡不住分类是面食的菜，
+        // 而搜索是查分类的，两边口径不一致。现在三处都查，仍是子串匹配。
+        val haystack = normalize(food.name) + "|" + normalize(food.tags) + "|" + normalize(food.category)
         return taboo.any { haystack.contains(it) }
     }
 
@@ -200,6 +254,17 @@ class RecommendEngine(private val random: Random = Random.Default) {
     private companion object {
         val WHITESPACE = Regex("\\s+")
     }
+}
+
+//** 从历史记录算每个分类最近一次吃过的时间，供引擎做分类轮换；调用方（首页、小组件）共用。 */
+fun computeCategoryLastEaten(records: List<EatRecord>, foodsById: Map<Long, Food>): Map<String, Long> {
+    val out = mutableMapOf<String, Long>()
+    for (record in records) {
+        val category = foodsById[record.foodId]?.category ?: continue
+        val prev = out[category]
+        if (prev == null || record.eatenAt > prev) out[category] = record.eatenAt
+    }
+    return out
 }
 
 /** 距离上次吃过了多少天，用于理由文案里的 {N}。 */

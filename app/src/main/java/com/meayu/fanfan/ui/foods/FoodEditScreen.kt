@@ -1,6 +1,8 @@
 package com.meayu.fanfan.ui.foods
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,12 +10,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -38,7 +43,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,6 +57,7 @@ import com.meayu.fanfan.domain.MealBits
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.domain.SpicyLevel
 import com.meayu.fanfan.domain.TAG_SUGGESTIONS
+import com.meayu.fanfan.ui.common.FoodCoverImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +72,9 @@ fun FoodEditScreen(
     val snackbar = remember { SnackbarHostState() }
     var tagInput by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.setCoverImage(uri)
+    }
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current
 
@@ -91,6 +104,11 @@ fun FoodEditScreen(
                     }
                 },
                 actions = {
+                    // 保存以前只在页面最底下，长表单要滑到底才能存。
+                    // 顶部也放一个保存，名字空时 vm.save 会给提示，不会静默失败。
+                    IconButton(onClick = { vm.save() }) {
+                        Icon(Icons.Filled.Done, contentDescription = "保存")
+                    }
                     if (draft.id != 0L) {
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(Icons.Filled.Delete, contentDescription = "删除")
@@ -113,6 +131,32 @@ fun FoodEditScreen(
                 label = { Text("名字（必填）") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("封面")
+            if (!draft.coverUri.isNullOrBlank()) {
+                FoodCoverImage(
+                    coverUri = draft.coverUri,
+                    name = draft.name.ifBlank { "封面" },
+                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)),
+                    category = draft.category,
+                    sampleTargetDp = 180.dp,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { coverPicker.launch("image/*") }) {
+                    Text(if (draft.coverUri.isNullOrBlank()) "选择封面" else "更换封面")
+                }
+                if (!draft.coverUri.isNullOrBlank()) {
+                    TextButton(onClick = { vm.clearCover() }) { Text("移除封面") }
+                }
+            }
+            Text(
+                text = "图片只存在这台手机，不会联网上传；备份是带封面的 zip 包，换设备导入后封面会一起回来，不用重新选图。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(16.dp))
@@ -164,12 +208,24 @@ fun FoodEditScreen(
 
             Spacer(Modifier.height(16.dp))
             SectionTitle("标签")
+            // 标签只用于搜索：辣不辣看下面辣度档，贵不贵看价格档，打“辣”“便宜”标签不会改变推荐，
+            // 这句话以前没写，用户很容易以为标签就是筛选条件。
+            Text(
+                text = "只用于搜索，辣不辣、贵不贵看下面两档",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = tagInput,
                     onValueChange = { tagInput = it },
                     label = { Text("回车添加") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        vm.addTag(tagInput)
+                        tagInput = ""
+                    }),
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.padding(horizontal = 6.dp))
@@ -255,7 +311,7 @@ fun FoodEditScreen(
             text = {
                 Text(
                     if (draft.seedKey != null) {
-                        "只是从你的菜单里移除，它的吃饭记录也会一起删除。以后不想再看到它，建议用永久封印。"
+                        "只是从我的菜单里移除，它的吃饭记录也会一起删除。以后不想再看到它，建议用永久封印。"
                     } else {
                         "删了就找不回来了，它的吃饭记录也会一起删除。"
                     },

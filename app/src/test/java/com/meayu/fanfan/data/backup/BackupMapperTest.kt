@@ -3,7 +3,8 @@ package com.meayu.fanfan.data.backup
 import com.meayu.fanfan.data.prefs.Settings
 import com.meayu.fanfan.data.room.EatRecord
 import com.meayu.fanfan.data.room.Food
-import com.meayu.fanfan.domain.SeedMerge
+import com.meayu.fanfan.data.room.KitchenDish
+import com.meayu.fanfan.domain.KitchenChef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -61,6 +62,13 @@ class BackupMapperTest {
     }
 
     @Test
+    fun `封面路径能往返`() {
+        val backup = BackupMapper.toBackup(listOf(food(1).copy(coverUri = "covers/abc.jpg")), emptyList(), Settings(), 0L)
+        val plan = BackupMapper.planImport(backup, importedAt = 0L)
+        assertEquals("covers/abc.jpg", plan.foods[0].coverUri)
+    }
+
+    @Test
     fun `派生字段不进备份 导入后置空由 DAO 重算`() {
         val backup = BackupMapper.toBackup(listOf(food(1)), emptyList(), Settings(), 0L)
         val plan = BackupMapper.planImport(backup, importedAt = 999L)
@@ -71,10 +79,26 @@ class BackupMapperTest {
     @Test
     fun `版本过高拒绝导入`() {
         val backup = BackupMapper.toBackup(emptyList(), emptyList(), Settings(), 0L)
-            .copy(version = 2)
+            .copy(version = 3)
         assertThrows(IllegalArgumentException::class.java) {
             BackupMapper.planImport(backup, importedAt = 0L)
         }
+    }
+
+    @Test
+    fun `旧 JSON v1 仍能导入`() {
+        val backup = BackupMapper.toBackup(listOf(food(1)), emptyList(), Settings(), 0L)
+            .copy(version = 1)
+        val plan = BackupMapper.planImport(backup, importedAt = 0L)
+        assertEquals(1, plan.foods.size)
+    }
+
+    @Test
+    fun `zip 格式 v2 能导入`() {
+        val backup = BackupMapper.toBackup(listOf(food(1)), emptyList(), Settings(), 0L)
+            .copy(version = 2)
+        val plan = BackupMapper.planImport(backup, importedAt = 0L)
+        assertEquals(1, plan.foods.size)
     }
 
     @Test
@@ -95,27 +119,46 @@ class BackupMapperTest {
     }
 }
 
-class SeedMergeTest {
+
+class ReviewFixBackupMapperTest {
+
+    private fun food(id: Long, seedKey: String? = "seed_$id", spicy: Int = 1, kind: String = "dish") = Food(
+        id = id, name = "食物$id", category = "米饭", mealTypes = 6, tags = "",
+        kind = kind, priceLevel = 2, spicy = spicy, seedKey = seedKey,
+        isCustom = false, isFavorite = false, isBlocked = false,
+        lastEatenAt = null, eatenCount = 0, createdAt = 0L,
+    )
 
     @Test
-    fun `只补缺失且未被删除的条目`() {
-        val missing = SeedMerge.missingSeedKeys(
-            existingSeedKeys = listOf("a", "b"),
-            removedSeedKeys = listOf("c"),
-            seedKeys = listOf("a", "b", "c", "d"),
-        )
-        assertEquals(listOf("d"), missing)
+    fun `非法辣度拒绝导入`() {
+        val backup = BackupMapper.toBackup(listOf(food(1, spicy = 9)), emptyList(), Settings(), 0L)
+        assertThrows(IllegalArgumentException::class.java) { BackupMapper.planImport(backup, importedAt = 0L) }
     }
 
     @Test
-    fun `全部存在时返回空`() {
-        val missing = SeedMerge.missingSeedKeys(listOf("a", "b"), emptyList(), listOf("a", "b"))
-        assertTrue(missing.isEmpty())
+    fun `重复食物 id 拒绝导入`() {
+        val backup = BackupMapper.toBackup(listOf(food(1), food(1)), emptyList(), Settings(), 0L)
+        assertThrows(IllegalArgumentException::class.java) { BackupMapper.planImport(backup, importedAt = 0L) }
     }
 
     @Test
-    fun `重置时忽略删除记录 全部补回`() {
-        val missing = SeedMerge.missingSeedKeys(listOf("a"), emptyList(), listOf("a", "b", "c"))
-        assertEquals(listOf("b", "c"), missing)
+    fun `重复 seedKey 拒绝导入`() {
+        val backup = BackupMapper.toBackup(listOf(food(1), food(2, seedKey = "seed_1")), emptyList(), Settings(), 0L)
+        assertThrows(IllegalArgumentException::class.java) { BackupMapper.planImport(backup, importedAt = 0L) }
+    }
+
+    @Test
+    fun `非法 kind 归一化为 dish 而不是拒绝`() {
+        val backup = BackupMapper.toBackup(listOf(food(1, kind = "套餐")), emptyList(), Settings(), 0L)
+        val plan = BackupMapper.planImport(backup, importedAt = 0L)
+        assertEquals("dish", plan.foods[0].kind)
+    }
+
+    @Test
+    fun `跨天记忆开关能往返`() {
+        val settings = Settings(rememberCrossDay = true)
+        val backup = BackupMapper.toBackup(emptyList(), emptyList(), settings, 0L)
+        val plan = BackupMapper.planImport(backup, importedAt = 0L)
+        assertTrue(plan.settings.rememberCrossDay)
     }
 }

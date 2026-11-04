@@ -14,6 +14,7 @@ class RecommendEngineTest {
     private fun food(
         id: Long,
         name: String = "食物$id",
+        category: String = "米饭",
         mealTypes: Int = MealBits.NONE,
         spicy: Int = 0,
         priceLevel: Int = 1,
@@ -24,7 +25,7 @@ class RecommendEngineTest {
     ) = Food(
         id = id,
         name = name,
-        category = "米饭",
+        category = category,
         mealTypes = mealTypes,
         tags = tags,
         kind = FoodKind.DISH,
@@ -286,6 +287,111 @@ class RecommendEngineTest {
     }
 
     @Test
+    fun `好评加分随时间衰减半衰期30天`() {
+        val fresh = food(1, lastEatenAt = now)
+        val old = food(2, lastEatenAt = now)
+        val ratings = mapOf(1L to RatingValue.GOOD, 2L to RatingValue.GOOD)
+        val ratedAt = mapOf(1L to now, 2L to now - 90 * day)
+        val e = engine()
+        val wFresh = e.weightOf(fresh, ratings, ratedAt, FilterSelection(), now)
+        val wOld = e.weightOf(old, ratings, ratedAt, FilterSelection(), now)
+        // 新鲜好评 1+2=3；90 天好评 1+2*0.125=1.25，仍高于基础 1，但明显弱了。
+        assertEquals(3.0, wFresh, 0.001)
+        assertEquals(1.25, wOld, 0.001)
+        assertTrue(wFresh > wOld)
+    }
+
+    @Test
+    fun `一般降权但不归零`() {
+        val f = food(1, lastEatenAt = now)
+        val w = engine().weightOf(f, mapOf(1L to RatingValue.SOSO), emptyMap(), FilterSelection(), now)
+        assertEquals(0.5, w, 0.001)
+    }
+
+    @Test
+    fun `本轮已出过的分类权重减半`() {
+        val f = food(1, category = "米饭", lastEatenAt = now)
+        val e = engine()
+        val wPlain = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now)
+        val wShown = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now, shownCategories = setOf("米饭"))
+        assertEquals(wPlain * 0.5, wShown, 0.001)
+    }
+
+    @Test
+    fun `最近2天吃过的分类权重打七折超过2天不打`() {
+        val f = food(1, category = "米饭", lastEatenAt = now)
+        val e = engine()
+        val wRecent = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now, categoryLastEaten = mapOf("米饭" to now - 1 * day))
+        val wOld = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now, categoryLastEaten = mapOf("米饭" to now - 3 * day))
+        assertEquals(0.7, wRecent, 0.001)
+        assertEquals(1.0, wOld, 0.001)
+    }
+
+    @Test
+    fun `忌口写分类名也能挡住该分类`() {
+        val pool = listOf(food(1, category = "面食"), food(2, category = "米饭"))
+        val result = hit(
+            engine().recommend(
+                pool, emptyMap(), emptyMap(), MealBits.LUNCH, FilterSelection(),
+                RecommendPrefs(tabooWords = listOf("面食")), emptySet(), now,
+            ),
+        )
+        assertEquals(2L, result.food.id)
+    }
+
+    @Test
+    fun `分类多样性不把小池子砍光`() {
+        // 池子里只有米饭：本轮已出过米饭，权重减半但仍能出，不会空池。
+        val pool = listOf(food(1, category = "米饭", lastEatenAt = now))
+        val result = hit(
+            engine().recommend(
+                pool, emptyMap(), emptyMap(), MealBits.LUNCH, FilterSelection(),
+                RecommendPrefs(), setOf(1L), now, categoryLastEaten = mapOf("米饭" to now),
+            ),
+        )
+        assertEquals(1L, result.food.id)
+    }
+
+    @Test
+    fun `能吃辣是硬过滤不再只加权`() {
+        // 理由优先级里“从没吃过”排在“筛选命中”前面，所以这里的食物必须已吃过，
+        // 否则理由会是 NEVER_EATEN 而不是 FILTER_HIT——上一版测试就是这么错的。
+        val pool = listOf(food(1, spicy = 0, lastEatenAt = now), food(2, spicy = 2, lastEatenAt = now))
+        val result = hit(
+            engine().recommend(
+                pool, emptyMap(), emptyMap(), MealBits.LUNCH,
+                FilterSelection(spicy = true), RecommendPrefs(maxSpicy = 3), emptySet(), now,
+            ),
+        )
+        assertEquals(2L, result.food.id)
+        assertEquals(ReasonId.FILTER_HIT, result.reason)
+    }
+
+    @Test
+    fun `设置辣度上限是不辣时能吃辣仍能放宽到中辣`() {
+        val pool = listOf(food(1, spicy = 2))
+        val result = hit(
+            engine().recommend(
+                pool, emptyMap(), emptyMap(), MealBits.LUNCH,
+                FilterSelection(spicy = true), RecommendPrefs(maxSpicy = 0), emptySet(), now,
+            ),
+        )
+        assertEquals(1L, result.food.id)
+    }
+
+    @Test
+    fun `便宜点筛选命中时理由是筛选原因`() {
+        val pool = listOf(food(1, priceLevel = 1, lastEatenAt = now))
+        val result = hit(
+            engine().recommend(
+                pool, emptyMap(), emptyMap(), MealBits.LUNCH,
+                FilterSelection(cheap = true), RecommendPrefs(maxPrice = 3), emptySet(), now,
+            ),
+        )
+        assertEquals(ReasonId.FILTER_HIT, result.reason)
+    }
+
+    @Test
     fun `随便清空其它筛选`() {
         val normalized = FilterSelection(light = true, spicy = true, cheap = true, any = true).normalized()
         assertEquals(FilterSelection(any = true), normalized)
@@ -299,7 +405,8 @@ class RecommendEngineTest {
     }
 
     @Test
-    fun `能吃辣给辣菜加权但不排除不辣的`() {
+    fun `能吃辣是硬过滤时不辣的菜完全不出`() {
+        // 0.9.5 起能吃辣是硬过滤，旧的“加权但不排除”测试已失效，改成硬过滤断言。
         val pool = listOf(food(1, spicy = 3), food(2, spicy = 0), food(3, spicy = 0))
         val engine = RecommendEngine(Random(11))
         val counts = mutableMapOf<Long, Int>()
@@ -312,8 +419,9 @@ class RecommendEngineTest {
             )
             counts.merge(result.food.id, 1, Int::plus)
         }
-        assertTrue("辣菜应被加权", (counts[1L] ?: 0) > (counts[2L] ?: 0))
-        assertTrue("不辣的仍然可能出现", (counts[2L] ?: 0) > 0)
+        assertEquals(900, counts[1L])
+        assertEquals(0, counts[2L] ?: 0)
+        assertEquals(0, counts[3L] ?: 0)
     }
 
     @Test
@@ -333,5 +441,67 @@ class RecommendEngineTest {
             RecommendPrefs(), emptySet(), now,
         )
         assertEquals(RecommendOutcome.EmptyPool, outcome)
+    }
+}
+
+class ReviewFixEngineTest {
+
+    private val now = 1_760_000_000_000L
+
+    private fun food(id: Long, mealTypes: Int = MealBits.NONE, tags: String = "") = Food(
+        id = id, name = "食物$id", category = "米饭", mealTypes = mealTypes, tags = tags,
+        kind = FoodKind.DISH, priceLevel = 1, spicy = 0, seedKey = null, isCustom = true,
+        isFavorite = false, isBlocked = false, lastEatenAt = null, eatenCount = 0, createdAt = 0L,
+    )
+
+    @Test
+    fun `选不限时带餐次的食物也能出而不是只留不限`() {
+        val pool = listOf(food(1, mealTypes = MealBits.LUNCH))
+        val outcome = RecommendEngine(Random(1)).recommend(
+            pool, emptyMap(), emptyMap(), MealBits.NONE,
+            FilterSelection(), RecommendPrefs(), emptySet(), now,
+        )
+        assertTrue(outcome is RecommendOutcome.Hit)
+    }
+
+    @Test
+    fun `随便算无筛选`() {
+        assertTrue(FilterSelection(any = true).isEmpty)
+        assertTrue(FilterSelection(light = true, any = true).isEmpty)
+    }
+
+    @Test
+    fun `忌口词是单个竖线时不排除全库`() {
+        val pool = listOf(food(1, mealTypes = MealBits.LUNCH))
+        val outcome = RecommendEngine(Random(1)).recommend(
+            pool, emptyMap(), emptyMap(), MealBits.LUNCH,
+            FilterSelection(), RecommendPrefs(tabooWords = listOf("|")), emptySet(), now,
+        )
+        assertTrue(outcome is RecommendOutcome.Hit)
+    }
+
+    @Test
+    fun `筛选命中理由按实际筛选出文案`() {
+        val random = Random(1)
+        assertEquals("这个够辣，正合我意", Copy.reason(ReasonId.FILTER_HIT, null, random, FilterSelection(spicy = true)))
+        assertEquals("今天我想吃清淡一点", Copy.reason(ReasonId.FILTER_HIT, null, random, FilterSelection(light = true)))
+        assertEquals("预算友好，稳", Copy.reason(ReasonId.FILTER_HIT, null, random, FilterSelection(cheap = true)))
+    }
+
+    @Test
+    fun `防重复回退理由不重复两遍`() {
+        val result = RecommendResult(food = food(1), reason = ReasonId.FALLBACK_REPEAT, fallbackRepeat = true)
+        assertEquals("我最近吃的都在这了，轮换一下", Copy.displayReason(result, null, Random(1)))
+        val fav = RecommendResult(food = food(1), reason = ReasonId.FAVORITE, fallbackRepeat = true)
+        val favText = Copy.displayReason(fav, null, Random(1))
+        assertTrue(favText.startsWith("我最近吃的都在这了，轮换一下："))
+        assertEquals(1, favText.split("我最近吃的都在这了").size - 1)
+    }
+
+    @Test
+    fun `久未吃理由用实际天数而不是写死30天`() {
+        val text = Copy.reason(ReasonId.LONG_UNSEEN, 90, Random(1))
+        assertTrue(text.contains("90"))
+        assertTrue(!text.contains("30 天没吃它了"))
     }
 }

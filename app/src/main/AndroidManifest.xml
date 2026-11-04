@@ -1,7 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- v1 不声明任何权限：无 INTERNET、无 VIBRATE、无存储权限 -->
+    <!-- 0.6 起新增通知权限（仅用于饭点推送提醒，用户在设置里主动打开才申请；仍无 INTERNET、无 VIBRATE、无存储权限） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 外卖跳转的包可见性声明（Android 11 起必须有，否则即使装了 App 也查不到）：
+         只声明 scheme，不声明包名、不做任何读取已安装应用列表的操作 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="meituanwaimai" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="imeituan" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="openapp.jdmobile" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="eleme" />
+        </intent>
+    </queries>
 
     <application
         android:name=".FanApp"
@@ -11,6 +33,31 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Fanfan">
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <receiver
+            android:name=".ui.reminder.MealReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ui.widget.FanfanWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

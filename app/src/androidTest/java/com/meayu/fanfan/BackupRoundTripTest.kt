@@ -20,7 +20,8 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * 备份导出的真实链路验证：Room(内存库) → 写文件 → 清空 → 读回 → 重算派生字段。
+ * 备份导出的真实链路验证：Room(内存库) → 写 zip 文件 → 清空 → 读回 → 重算派生字段。
+ * 0.8 起导出一律是 zip，导入按 PK 魔数识别，所以这里用 .zip 文件名。
  * 这是全项目最容易出错的一段逻辑，必须在设备上跑一次（docs/02 §7）。
  */
 @RunWith(AndroidJUnit4::class)
@@ -35,7 +36,7 @@ class BackupRoundTripTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         repo = BackupRepository(ctx, db, SettingsStore(ctx))
-        file = File(ctx.cacheDir, "backup-roundtrip.json").apply { if (exists()) delete() }
+        file = File(ctx.cacheDir, "backup-roundtrip.zip").apply { if (exists()) delete() }
     }
 
     @After

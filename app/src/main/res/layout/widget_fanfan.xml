@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  小组件布局：RemoteViews 只支持有限控件，这里只用 LinearLayout / TextView / Button。
+  浅色默认暖白深字；深色由 FanfanWidgetProvider 按系统夜间模式换深底浅字，
+  RemoteViews 拿不到 Compose 主题，所以深浅在代码里判断，不跟 App 内选的配色走。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_background"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/widget_meal"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="今天吃什么呀"
+        android:textSize="14sp"
+        android:textColor="@color/widget_text_secondary" />
+
+    <TextView
+        android:id="@+id/widget_food"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="点一下，帮我决定"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:textColor="@color/widget_text"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_reason"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="我来帮你挑，不纠结"
+        android:textSize="14sp"
+        android:textColor="@color/widget_text_secondary"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/widget_btn_decide"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="帮我决定" />
+
+        <Button
+            android:id="@+id/widget_btn_swap"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:visibility="gone"
+            android:text="换一个" />
+
+        <Button
+            android:id="@+id/widget_btn_confirm"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:visibility="gone"
+            android:text="就这个" />
+    </LinearLayout>
+</LinearLayout>

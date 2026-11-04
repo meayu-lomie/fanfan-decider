@@ -22,6 +22,8 @@ class FoodRepository(
 
     suspend fun get(id: Long): Food? = foodDao.getById(id)
 
+    suspend fun getByName(name: String): Food? = foodDao.getByName(name)
+
     /** 返回新 id（更新时返回原 id）。 */
     suspend fun save(food: Food): Long {
         val now = System.currentTimeMillis()
@@ -30,20 +32,27 @@ class FoodRepository(
         }
         // 编辑页不持有派生字段，更新时必须以库里为准，否则会把手历史清零
         val existing = foodDao.getById(food.id)
+            ?: throw IllegalStateException("要保存的食物已经不在库里了")
         val merged = food.copy(
-            lastEatenAt = existing?.lastEatenAt ?: food.lastEatenAt,
-            eatenCount = existing?.eatenCount ?: food.eatenCount,
-            createdAt = existing?.createdAt ?: food.createdAt,
-            seedKey = existing?.seedKey ?: food.seedKey,
-            isCustom = existing?.isCustom ?: food.isCustom,
+            lastEatenAt = existing.lastEatenAt,
+            eatenCount = existing.eatenCount,
+            createdAt = existing.createdAt,
+            seedKey = existing.seedKey,
+            isCustom = existing.isCustom,
         )
-        foodDao.update(merged)
+        // update 返回 0 行时必须报错，不能让编辑页谎报保存成功。
+        if (foodDao.update(merged) == 0) {
+            throw IllegalStateException("保存没有写进任何一行")
+        }
         return food.id
     }
 
     suspend fun delete(food: Food) {
-        foodDao.delete(food)
+        // 删行和记 removedSeedKeys 跨 Room 与 DataStore，做不到同事务：
+        // 先记删除意图再删行，删行失败时意图残留只会导致“恢复菜单时少恢复一个”，
+        // 比“删了却没记、恢复时复活”更安全；且删除本身失败时调用方会收到异常，不静默。
         food.seedKey?.let { settings.addRemovedSeedKey(it) }
+        foodDao.delete(food)
     }
 
     suspend fun setFavorite(food: Food, favorite: Boolean) = foodDao.setFavorite(food.id, favorite)

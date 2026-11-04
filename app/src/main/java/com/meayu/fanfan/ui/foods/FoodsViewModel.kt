@@ -5,7 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.meayu.fanfan.FanApp
 import com.meayu.fanfan.data.repo.FoodRepository
+import com.meayu.fanfan.data.repo.KitchenRepository
 import com.meayu.fanfan.data.room.Food
+import com.meayu.fanfan.ui.common.Quad
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,12 +23,14 @@ data class FoodsUiState(
     val tab: FoodsTab = FoodsTab.ALL,
     val items: List<Food> = emptyList(),
     val total: Int = 0,
+    val categoryCounts: Map<String, Int> = emptyMap(),
     val message: String? = null,
 )
 
 class FoodsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = FoodRepository((app as FanApp).database, app.settings)
+    private val kitchenRepo = KitchenRepository((app as FanApp).database)
 
     private val query = MutableStateFlow("")
     private val category = MutableStateFlow<String?>(null)
@@ -40,26 +44,13 @@ class FoodsViewModel(app: Application) : AndroidViewModel(app) {
             combine(repo.observeAll(), query, category, tab) { foods, q, c, t ->
                 Quad(foods, q, c, t)
             }.collect { (foods, q, c, t) ->
-                val filtered = foods.asSequence()
-                    .filter { food ->
-                        when (t) {
-                            FoodsTab.ALL -> !food.isBlocked
-                            FoodsTab.FAVORITE -> food.isFavorite
-                            FoodsTab.BLOCKED -> food.isBlocked
-                        }
-                    }
-                    .filter { food -> c == null || food.category == c }
-                    .filter { food ->
-                        q.isBlank() ||
-                            food.name.contains(q, ignoreCase = true) ||
-                            food.tags.contains(q, ignoreCase = true)
-                    }
-                    .toList()
+                val filtered = filterFoods(foods, q, c, t)
 
                 _state.update {
                     it.copy(
                         items = filtered,
                         total = foods.size,
+                        categoryCounts = foods.groupingBy { it.category }.eachCount(),
                         query = q,
                         category = c,
                         tab = t,
@@ -81,14 +72,51 @@ class FoodsViewModel(app: Application) : AndroidViewModel(app) {
         tab.value = value
     }
 
-    fun consumeMessage() {
+    /** 食物库一键加入小厨房：同名已在小厨房就只提示，不重复建。 */
+    fun addToKitchen(food: Food) {
+        viewModelScope.launch {
+            runCatching { kitchenRepo.addFromFood(food) }
+                .onSuccess { id ->
+                    _state.update {
+                        it.copy(message = if (id == null) "小厨房里已经有${food.name}了" else "已加入小厨房，去小厨房里补做法吧")
+                    }
+                }
+                .onFailure { _state.update { it.copy(message = "加入小厨房失败，再试一次？") } }
+        }
+    }
+
+    fun clearMessage() {
         _state.update { it.copy(message = null) }
     }
 
-    private data class Quad(
-        val foods: List<Food>,
-        val query: String,
-        val category: String?,
-        val tab: FoodsTab,
-    )
+}
+
+/**
+ * 食物库过滤：纯函数，方便单测，不碰数据库与界面。
+ * 收藏 tab 不含已封印的：封印的食物永不推荐，出现在收藏里会误导。
+ * 搜索先去前后空格，且名字、标签、分类都算命中。
+ */
+fun filterFoods(
+    foods: List<Food>,
+    query: String,
+    category: String?,
+    tab: FoodsTab,
+): List<Food> {
+    val q = query.trim()
+    return foods.asSequence()
+        .filter { food ->
+            when (tab) {
+                FoodsTab.ALL -> !food.isBlocked
+                FoodsTab.FAVORITE -> food.isFavorite && !food.isBlocked
+                FoodsTab.BLOCKED -> food.isBlocked
+            }
+        }
+        .filter { food -> category == null || food.category == category }
+        .filter { food ->
+            q.isBlank() ||
+                food.name.contains(q, ignoreCase = true) ||
+                food.tags.contains(q, ignoreCase = true) ||
+                food.category.contains(q, ignoreCase = true)
+        }
+        .toList()
 }

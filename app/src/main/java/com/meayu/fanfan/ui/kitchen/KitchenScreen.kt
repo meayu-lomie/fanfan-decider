@@ -1,0 +1,269 @@
+package com.meayu.fanfan.ui.kitchen
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.meayu.fanfan.data.room.KitchenDish
+import com.meayu.fanfan.domain.KitchenChef
+import com.meayu.fanfan.domain.KitchenDifficulty
+
+/**
+ * 小厨房首页（0.9.7 起，单机第一批）：
+ * 顶部是“今晚自己做”——只在小厨房里推，不碰食物库推荐；
+ * 下面是会做菜清单，按主厨筛、按名字或食材搜，点一行进编辑。
+ */
+@Composable
+fun KitchenScreen(
+    onEdit: (Long) -> Unit,
+    onAdd: () -> Unit,
+    vm: KitchenViewModel = viewModel(),
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.message) {
+        val msg = state.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        vm.clearMessage()
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onAdd,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("添加") },
+            )
+        },
+    ) { inner ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .padding(horizontal = 16.dp),
+        ) {
+            Text(
+                text = "我们的小厨房",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = "只存我们会做的菜，不含外卖和店",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(12.dp))
+            // 第二批统计卡：菜数、做过几次、拿手菜，只算小厨房自己的数，不跟首页历史统计混。
+            if (state.stats.totalDishes > 0) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(
+                            text = "我家小厨房：${state.stats.totalDishes} 道菜，共做过 ${state.stats.cookedTotal} 次",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = buildString {
+                                append("我会 ${state.stats.dishesByChef[KitchenChef.ME] ?: 0} 道 · ")
+                                append("对象会 ${state.stats.dishesByChef[KitchenChef.PARTNER] ?: 0} 道 · ")
+                                append("两个都会 ${state.stats.dishesByChef[KitchenChef.BOTH] ?: 0} 道")
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        state.stats.topDish?.let { top ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "拿手菜：${top.name}（已做 ${top.cookedCount} 次）",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = vm::pickTonight,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text("今晚自己做") }
+
+            state.picked?.let { dish ->
+                Spacer(Modifier.height(12.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(text = dish.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = buildString {
+                                append(KitchenChef.label(dish.chef))
+                                append(" · ")
+                                append(KitchenDifficulty.label(dish.difficulty))
+                                if (dish.minutes > 0) append(" · 约${dish.minutes}分钟")
+                                if (dish.cookedCount > 0) append(" · 已做${dish.cookedCount}次")
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (dish.ingredients.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = "食材：${dish.ingredients.replace("\n", "、")}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (dish.steps.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = dish.steps, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row {
+                            Button(onClick = vm::cookPicked) { Text("就做这个") }
+                            Spacer(Modifier.padding(horizontal = 4.dp))
+                            OutlinedButton(onClick = vm::pickTonight) { Text("换一个") }
+                            TextButton(onClick = vm::clearPicked) { Text("算了") }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = vm::setQuery,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("搜菜名或食材") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (state.query.isNotBlank()) {
+                        IconButton(onClick = { vm.setQuery("") }) {
+                            Icon(Icons.Filled.Clear, contentDescription = "清除搜索")
+                        }
+                    }
+                },
+            )
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    KitchenChefFilter.ALL to "全部",
+                    KitchenChefFilter.ME to "我会",
+                    KitchenChefFilter.PARTNER to "对象会",
+                    KitchenChefFilter.BOTH to "两个都会",
+                ).forEach { (filter, label) ->
+                    FilterChip(
+                        selected = state.chefFilter == filter,
+                        onClick = { vm.setChefFilter(filter) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            if (state.items.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (state.query.isNotBlank()) {
+                            "没有搜到“${state.query.trim()}”，换个词试试？"
+                        } else {
+                            "小厨房还是空的，点右下角加一道会做的菜"
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 88.dp),
+                ) {
+                    items(state.items, key = { it.id }) { dish ->
+                        KitchenRow(dish = dish, onEdit = { onEdit(dish.id) })
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KitchenRow(dish: KitchenDish, onEdit: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onEdit() }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(text = dish.name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = buildString {
+                    append(KitchenChef.label(dish.chef))
+                    append(" · ")
+                    append(KitchenDifficulty.label(dish.difficulty))
+                    if (dish.minutes > 0) append(" · 约${dish.minutes}分钟")
+                    if (dish.cookedCount > 0) append(" · 已做${dish.cookedCount}次")
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

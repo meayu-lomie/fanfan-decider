@@ -13,8 +13,8 @@ android {
         applicationId = "com.meayu.fanfan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 22
+        versionName = "0.9.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,20 +44,8 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/**
- * 种子数据的唯一事实源是 docs/foods_seed.json，构建时复制进 assets，
- * 避免"文档一份、assets 一份"漂移。产物不入 git。
- */
-val syncSeedAssets by tasks.registering(Copy::class) {
-    from(rootProject.file("docs/foods_seed.json"))
-    into(layout.projectDirectory.dir("src/main/assets"))
-    rename { "foods_seed.json" }
-}
-
-tasks.named("preBuild") {
-    dependsOn(syncSeedAssets)
-}
-
+// 0.9.12 起没有内置食物库：不再把 docs/foods_seed.json 同步进 assets，
+// 新装就是空菜单，用户自己添加；老用户的预置菜由启动时清理（FoodDao.deleteUntouchedSeeds）。
 dependencies {
     implementation(platform(libs.compose.bom))
 
@@ -76,6 +64,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.work.runtime.ktx)
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

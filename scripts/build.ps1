@@ -142,16 +142,22 @@ try {
             ForEach-Object { $_.Trim() }
     }
 
+    # 允许的权限只有两类：androidx.core 自动生成的 DYNAMIC，和 0.6 起用户批准的饭点推送 POST_NOTIFICATIONS。
+    # 以前这里只放行 DYNAMIC，0.6 之后合法的 POST_NOTIFICATIONS 会被误杀，默认构建直接在断言步失败。
     $allowed = @()
     $unexpected = @()
     foreach ($perm in $permissions) {
         if ($perm -like "*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") { $allowed += $perm }
+        elseif ($perm -eq "android.permission.POST_NOTIFICATIONS") { $allowed += $perm }
         else { $unexpected += $perm }
     }
     if ($unexpected.Count -gt 0) {
-        Fail ("出现了不该有的权限：" + ($unexpected -join ", ") + "`n    v1 承诺零权限，加权限前先想清楚")
+        Fail ("出现了不该有的权限：" + ($unexpected -join ", ") + "`n    允许的只有自动生成的 DYNAMIC 和饭点推送 POST_NOTIFICATIONS（0.6 起，除此之外不申请其他权限）")
     }
-    if ($allowed.Count -gt 0) {
+    if (-not (Test-Path $apkanalyzer)) {
+        # apkanalyzer 缺失时不能假装断言通过：明确标注未执行，让看摘要的人知道产物未经权限检查。
+        Write-Warn "权限断言未执行：找不到 apkanalyzer，产物未经权限检查"
+    } elseif ($allowed.Count -gt 0) {
         Write-Ok "只剩自动生成的 $($allowed.Count) 条 signature 级权限（androidx.core 注册广播用）"
     } else {
         Write-Ok "没有任何权限"
@@ -159,15 +165,24 @@ try {
 
     # ---------------------------------------------------------------- 归档
     Write-Step "归档到 dist/"
-    $versionName = "0.0.0"
-    $versionCode = "0"
+    # 版本优先读 apkanalyzer 的产物信息；没有 apkanalyzer 时从 build.gradle.kts 里读，
+    # 不再回落成 0.0.0/0 假装成功归档一个名字都不对的产物。
+    $versionName = ""
+    $versionCode = ""
     if (Test-Path $apkanalyzer) {
         $versionName = (& $apkanalyzer manifest version-name $apkPath 2>$null).Trim()
         $versionCode = (& $apkanalyzer manifest version-code $apkPath 2>$null).Trim()
     }
+    if (-not $versionName -or -not $versionCode) {
+        $gradleText = Get-Content "app\build.gradle.kts" -Raw
+        if ($gradleText -match 'versionName\s*=\s*"([^"]+)"') { $versionName = $Matches[1] }
+        if ($gradleText -match 'versionCode\s*=\s*(\d+)') { $versionCode = $Matches[1] }
+    }
+    if (-not $versionName) { $versionName = "unknown" }
+    if (-not $versionCode) { $versionCode = "unknown" }
 
     $sizeMb = [math]::Round((Get-Item $apkPath).Length / 1MB, 1)
-    $hash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.Substring(0, 12).ToLower()
+    $hash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
 
     New-Item -ItemType Directory -Force -Path "dist" | Out-Null
     $outputApk = Join-Path "dist" "fanfan-decider-$versionName-debug.apk"

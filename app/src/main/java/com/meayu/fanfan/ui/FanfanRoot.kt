@@ -16,7 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -25,23 +25,26 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.meayu.fanfan.ui.foods.FoodEditScreen
+import com.meayu.fanfan.ui.kitchen.KitchenEditScreen
+import com.meayu.fanfan.ui.kitchen.KitchenScreen
 import com.meayu.fanfan.ui.foods.FoodsScreen
 import com.meayu.fanfan.ui.history.HistoryScreen
 import com.meayu.fanfan.ui.home.HomeScreen
 import com.meayu.fanfan.ui.settings.SettingsScreen
-import com.meayu.fanfan.ui.theme.PrimarySoft
 
 private data class TabItem(
     val route: String,
     val label: String,
-    val icon: ImageVector,
+    val icon: @Composable () -> Unit,
 )
 
 private val tabs = listOf(
-    TabItem("home", "首页", Icons.Filled.Home),
-    TabItem("foods", "食物库", Icons.Filled.List),
-    TabItem("history", "历史", Icons.Filled.DateRange),
-    TabItem("settings", "设置", Icons.Filled.Settings),
+    TabItem("home", "首页") { Icon(Icons.Filled.Home, contentDescription = null) },
+    TabItem("foods", "食物库") { Icon(Icons.Filled.List, contentDescription = null) },
+    // 核心图标库里没有做饭图标，小厨房用 emoji 当图标，不为这一个图标拉 extended 图标库。
+    TabItem("kitchen", "小厨房") { Text("🍳", fontSize = 24.sp) },
+    TabItem("history", "历史") { Icon(Icons.Filled.DateRange, contentDescription = null) },
+    TabItem("settings", "设置") { Icon(Icons.Filled.Settings, contentDescription = null) },
 )
 
 @Composable
@@ -50,7 +53,7 @@ fun FanfanRoot() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    val showBottomBar = currentRoute?.startsWith("foodEdit") != true
+    val showBottomBar = currentRoute?.startsWith("foodEdit") != true && currentRoute?.startsWith("kitchenEdit") != true
 
     Scaffold(
         bottomBar = {
@@ -69,12 +72,12 @@ fun FanfanRoot() {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        icon = tab.icon,
                         label = { Text(tab.label) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = PrimarySoft,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
@@ -89,7 +92,7 @@ fun FanfanRoot() {
             startDestination = "home",
             modifier = Modifier.padding(inner),
         ) {
-            composable("home") { HomeScreen() }
+            composable("home") { HomeScreen(onAddFood = { navController.navigate("foodEdit?foodId=-1") }) }
             composable("foods") {
                 FoodsScreen(
                     onEdit = { id -> navController.navigate("foodEdit?foodId=$id") },
@@ -111,7 +114,32 @@ fun FanfanRoot() {
                     onBack = { navController.popBackStack() },
                 )
             }
-            composable("history") { HistoryScreen() }
+            composable("kitchen") {
+                KitchenScreen(
+                    onEdit = { id -> navController.navigate("kitchenEdit?dishId=$id") },
+                    onAdd = { navController.navigate("kitchenEdit?dishId=-1") },
+                )
+            }
+            composable(
+                route = "kitchenEdit?dishId={dishId}",
+                arguments = listOf(
+                    navArgument("dishId") {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
+                ),
+            ) { entry ->
+                val dishId = entry.arguments?.getLong("dishId") ?: -1L
+                KitchenEditScreen(
+                    dishId = dishId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("history") {
+                HistoryScreen(
+                    onFoodClick = { id -> navController.navigate("foodEdit?foodId=$id") },
+                )
+            }
             composable("settings") { SettingsScreen() }
         }
     }

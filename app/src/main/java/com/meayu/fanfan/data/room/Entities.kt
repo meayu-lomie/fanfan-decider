@@ -36,6 +36,8 @@ data class Food(
     val lastEatenAt: Long? = null,
     val eatenCount: Int = 0,
     val createdAt: Long,
+    /** 本地封面图片的绝对路径，存放在应用内部 covers/ 目录；为空时 UI 显示分类占位。 */
+    val coverUri: String? = null,
 )
 
 /**
@@ -71,4 +73,36 @@ data class FoodRating(
     val rating: Int,
     /** COALESCE(ratedAt, eatenAt)：老数据没有 ratedAt 时退回吃饭时间 */
     val ratedAt: Long?,
+)
+
+/**
+ * 小厨房的会做菜（0.9.7 起，单机双人档案的第一批）：
+ * 与 foods 分开建表——食物库是“想吃啥”的候选池（含外卖/食堂/店），
+ * 小厨房是“我们会做”的手艺清单，食材和做法是它存在的理由。
+ * chef 只认 me/partner/both，非法值由调用方归一化为 both（见 domain/Kitchen.kt）。
+ * ingredients / steps 按行存（\n 分隔），UI 按行展示和编辑，不另建子表。
+ * lastCookedAt / cookedCount 由“就做这个”维护，第一批不另建做饭记录表。
+ */
+@Entity(
+    tableName = "kitchen_dishes",
+    indices = [Index("name"), Index("chef")],
+)
+data class KitchenDish(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** me=我会 / partner=对象会 / both=两个都会 */
+    val chef: String = "both",
+    /** 1=简单 2=适中 3=有点难 */
+    val difficulty: Int = 1,
+    /** 分钟，0=未填 */
+    val minutes: Int = 0,
+    /** 按行：每行一种食材 */
+    val ingredients: String = "",
+    /** 按行：每行一步 */
+    val steps: String = "",
+    /** 从食物库一键加入时留的食物 id，食物删了也不影响这道菜（不设外键、不级联） */
+    val sourceFoodId: Long? = null,
+    val lastCookedAt: Long? = null,
+    val cookedCount: Int = 0,
+    val createdAt: Long,
 )
