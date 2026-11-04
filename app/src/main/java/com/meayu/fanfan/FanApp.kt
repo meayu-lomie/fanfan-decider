@@ -2,6 +2,7 @@ package com.meayu.fanfan
 
 import android.app.Application
 import android.util.Log
+import com.meayu.fanfan.data.backup.BackupRepository
 import com.meayu.fanfan.data.prefs.SettingsStore
 import com.meayu.fanfan.data.room.AppDatabase
 import kotlinx.coroutines.CoroutineScope
@@ -29,10 +30,20 @@ class FanApp : Application() {
             runCatching { database.foodDao().deleteUntouchedSeeds() }
                 .onFailure { Log.e(TAG, "清理预置菜失败", it) }
         }
-        // 自动备份排班：KEEP 策略，重复启动不会重复排班；约 7 天一次，只留最近 3 份。
+        // 自动备份改为打开 App 时按约 7 天间隔检查触发：不再用 WorkManager，避免它把
+        // WAKE_LOCK / ACCESS_NETWORK_STATE / RECEIVE_BOOT_COMPLETED / FOREGROUND_SERVICE
+        // 合并进 APK，破坏「除饭点推送通知外不申请其他权限」口径。代价是不再有后台定时，
+        // 每次打开 App 都检查一次，满 7 天且最近没有可用的自动备份时才重做一份，只留最近 3 份。
         appScope.launch {
-            runCatching { com.meayu.fanfan.data.backup.BackupWorker.schedule(this@FanApp) }
-                .onFailure { Log.w(TAG, "自动备份排班失败", it) }
+            runCatching {
+                val repo = BackupRepository(this@FanApp, database, settings)
+                val latest = repo.latestAutoBackup()
+                val stale = latest == null ||
+                    System.currentTimeMillis() - latest.lastModified() >= AUTO_BACKUP_INTERVAL_MILLIS
+                if (stale) {
+                    repo.createAutoBackup().onFailure { Log.w(TAG, "自动备份失败", it) }
+                }
+            }.onFailure { Log.w(TAG, "自动备份检查失败", it) }
         }
         // 推送排班也在启动时重排一次：重启会清掉 AlarmManager 的闹钟，
         // 打开一次 App 即可恢复，不需要另外申请开机启动权限。
@@ -44,5 +55,6 @@ class FanApp : Application() {
 
     private companion object {
         const val TAG = "FanApp"
+        const val AUTO_BACKUP_INTERVAL_MILLIS = 7L * 24 * 60 * 60 * 1000
     }
 }

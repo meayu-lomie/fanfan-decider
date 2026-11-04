@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.reminder
 
+import com.meayu.fanfan.domain.Copy
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -39,10 +40,10 @@ object ReminderScheduler {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "饭点提醒",
+                Copy.NOTIFICATION_CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "到饭点了，提醒我决定这顿吃什么"
+                description = Copy.NOTIFICATION_CHANNEL_DESC
             },
         )
     }

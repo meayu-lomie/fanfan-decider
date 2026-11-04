@@ -81,7 +81,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
         val result = if (state.undoSealFood != null) {
-            snackbar.showSnackbar(msg, actionLabel = "撤销")
+            snackbar.showSnackbar(msg, actionLabel = Copy.UNDO)
         } else {
             snackbar.showSnackbar(msg)
         }
@@ -110,7 +110,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                text = if (state.nickname.isBlank()) "今天吃什么呀" else "今天吃什么呀，${state.nickname}",
+                text = if (state.nickname.isBlank()) Copy.HOME_GREETING_EMPTY else Copy.homeGreeting(state.nickname),
                 style = MaterialTheme.typography.titleLarge,
             )
 
@@ -119,7 +119,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
             // 两个重置词并排最容易混：现在各加一行小标题，分组说清楚。
             // 互斥也在分组里说清楚了：清淡和能吃辣同属口味，点一个另一个自动取消。
             Text(
-                text = "餐次",
+                text = Copy.HOME_MEAL_TITLE,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -128,7 +128,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
 
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "筛选（清淡与能吃辣只能二选一）",
+                text = Copy.HOME_FILTER_TITLE,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -162,8 +162,8 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(onClick = vm::shareLatestBackup) { Text("分享最新备份") }
-                                TextButton(onClick = vm::dismissBackupBanner) { Text("稍后再说") }
+                                Button(onClick = vm::shareLatestBackup) { Text(Copy.SHARE_LATEST_BACKUP) }
+                                TextButton(onClick = vm::dismissBackupBanner) { Text(Copy.LATER) }
                             }
                         }
                         if (showBackupBanner && showReminderBanner) {
@@ -182,8 +182,8 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(onClick = vm::decideReminder) { Text("帮我决定") }
-                                TextButton(onClick = vm::dismissReminder) { Text("稍后再说") }
+                                Button(onClick = vm::decideReminder) { Text(Copy.DECIDE_FOR_ME) }
+                                TextButton(onClick = vm::dismissReminder) { Text(Copy.LATER) }
                             }
                         }
                     }
@@ -233,7 +233,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
                         .align(Alignment.CenterHorizontally),
                     shape = RoundedCornerShape(28.dp),
                 ) {
-                    Text("帮我决定", style = MaterialTheme.typography.labelLarge)
+                    Text(Copy.DECIDE_FOR_ME, style = MaterialTheme.typography.labelLarge)
                 }
             }
 
@@ -279,11 +279,11 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
 @Composable
 private fun MealSelector(selected: Int, onSelect: (Int) -> Unit) {
     val meals = listOf(
-        MealBits.BREAKFAST to "早餐",
-        MealBits.LUNCH to "午餐",
-        MealBits.DINNER to "晚餐",
-        MealBits.LATE_NIGHT to "夜宵",
-        MealBits.NONE to "不限",
+        MealBits.BREAKFAST to Copy.MEAL_BREAKFAST,
+        MealBits.LUNCH to Copy.MEAL_LUNCH,
+        MealBits.DINNER to Copy.MEAL_DINNER,
+        MealBits.LATE_NIGHT to Copy.MEAL_LATE_NIGHT,
+        MealBits.NONE to Copy.MEAL_ANY,
     )
     Row(
         modifier = Modifier
@@ -304,10 +304,10 @@ private fun MealSelector(selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun FilterRow(filters: com.meayu.fanfan.domain.FilterSelection, onToggle: (FilterChipType) -> Unit) {
     val chips = listOf(
-        FilterChipType.LIGHT to "清淡",
-        FilterChipType.SPICY to "能吃辣",
-        FilterChipType.CHEAP to "便宜点",
-        FilterChipType.ANY to "随便",
+        FilterChipType.LIGHT to Copy.FILTER_LIGHT,
+        FilterChipType.SPICY to Copy.FILTER_SPICY,
+        FilterChipType.CHEAP to Copy.FILTER_CHEAP,
+        FilterChipType.ANY to Copy.FILTER_ANY,
     )
     Row(
         modifier = Modifier
@@ -345,7 +345,7 @@ private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = if (hasFoods) "点下面那个大按钮\n帮我挑一个" else "我的菜单还是空的\n先去食物库加几个爱吃的",
+                text = if (hasFoods) Copy.HOME_EMPTY_DECIDE else Copy.HOME_EMPTY_ADD,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -353,7 +353,7 @@ private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit) {
             if (!hasFoods) {
                 // 菜单空时光给一句提示不够：直接给一个去添加的入口，不用用户自己找食物库。
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onAddFood) { Text("去添加") }
+                Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
             }
         }
     }
@@ -408,7 +408,7 @@ private fun FoodCard(
             }
             if (food.kind == FoodKind.BRAND) {
                 Text(
-                    text = "店",
+                    text = Copy.BRAND_LABEL,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -436,7 +436,7 @@ private fun FoodCard(
 
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "已展示 ${state.shownCount} 个 · 本轮已换 ${state.swapCount} 次",
+                text = Copy.shownCount(state.shownCount, state.swapCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -457,7 +457,7 @@ private fun FoodCard(
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
-                Text("就这个", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                Text(Copy.DECIDE_THIS, maxLines = 1, style = MaterialTheme.typography.labelLarge)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -466,7 +466,7 @@ private fun FoodCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = onSwap) { Text("换一个", maxLines = 1) }
+                OutlinedButton(onClick = onSwap) { Text(Copy.SWAP_ONE, maxLines = 1) }
                 Spacer(Modifier.weight(1f))
                 // 收藏、封印以前只有图标：爱心还好猜，锁根本猜不到是永久封印，
                 // 偏偏封印是永久操作。现在图标配文字，点之前就知道自己在干什么。
@@ -477,7 +477,7 @@ private fun FoodCard(
                         tint = if (food.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(if (food.isFavorite) "已收藏" else "收藏", maxLines = 1)
+                    Text(if (food.isFavorite) Copy.FAVORITE_DONE else Copy.FAVORITE, maxLines = 1)
                 }
                 TextButton(onClick = onSeal) {
                     Icon(
@@ -486,7 +486,7 @@ private fun FoodCard(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("封印", maxLines = 1)
+                    Text(Copy.SEAL, maxLines = 1)
                 }
             }
 
@@ -494,7 +494,7 @@ private fun FoodCard(
             // 外卖入口（0.9.4 起）：一个“外卖搜一下”不够，三个平台都展开，
             // 各占一格等宽，窄屏也不会被挤掉；确认页不放，只放在结果卡上。
             Text(
-                text = "外卖搜一下",
+                text = Copy.TAKEOUT_TITLE,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -506,15 +506,15 @@ private fun FoodCard(
                 OutlinedButton(
                     onClick = { onTakeout(TakeoutPlatform.MEITUAN) },
                     modifier = Modifier.weight(1f),
-                ) { Text("美团", maxLines = 1) }
+                ) { Text(Copy.TAKEOUT_MEITUAN, maxLines = 1) }
                 OutlinedButton(
                     onClick = { onTakeout(TakeoutPlatform.JD) },
                     modifier = Modifier.weight(1f),
-                ) { Text("京东", maxLines = 1) }
+                ) { Text(Copy.TAKEOUT_JD, maxLines = 1) }
                 OutlinedButton(
                     onClick = { onTakeout(TakeoutPlatform.SHANGOU) },
                     modifier = Modifier.weight(1f),
-                ) { Text("淘宝", maxLines = 1) }
+                ) { Text(Copy.TAKEOUT_SHANGOU, maxLines = 1) }
             }
         }
     }
@@ -531,7 +531,7 @@ private fun ConfirmedPanel(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "就吃这个！",
+            text = Copy.CONFIRMED_TEXT,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -558,15 +558,15 @@ private fun ConfirmedPanel(
         )
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "吃完了，我来评一下",
+            text = Copy.RATE_PROMPT,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onRate(RatingValue.GOOD) }) { Text("好吃") }
-            OutlinedButton(onClick = { onRate(RatingValue.SOSO) }) { Text("一般") }
-            OutlinedButton(onClick = { onRate(RatingValue.NEVER) }) { Text("不想再吃") }
+            OutlinedButton(onClick = { onRate(RatingValue.GOOD) }) { Text(Copy.RATING_GOOD) }
+            OutlinedButton(onClick = { onRate(RatingValue.SOSO) }) { Text(Copy.RATING_SOSO) }
+            OutlinedButton(onClick = { onRate(RatingValue.NEVER) }) { Text(Copy.RATING_NEVER) }
         }
         Spacer(Modifier.height(4.dp))
         TextButton(onClick = onLater) { Text(Copy.LATER) }

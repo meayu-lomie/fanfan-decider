@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.foods
 
+import com.meayu.fanfan.domain.Copy
 import android.app.Application
 import android.util.Log
 import android.graphics.Bitmap
@@ -129,7 +130,7 @@ class FoodEditViewModel(app: Application) : AndroidViewModel(app) {
                     pendingCoverPaths.add(path)
                     update { it.copy(coverUri = path) }
                 }
-                .onFailure { _message.value = "封面保存失败，再试一次？" }
+                .onFailure { _message.value = Copy.COVER_SAVE_FAILED }
         }
     }
 
@@ -185,14 +186,14 @@ class FoodEditViewModel(app: Application) : AndroidViewModel(app) {
     fun save() {
         val draft = _draft.value
         if (draft.name.isBlank()) {
-            _message.value = "先给它起个名字吧"
+            _message.value = Copy.FOOD_NAME_EMPTY
             return
         }
         viewModelScope.launch {
             // 同名检查：名字按保存时去空格后的结果比对，排除自己这一条。
             val existing = runCatching { repo.getByName(draft.name.trim()) }.getOrNull()
             if (existing != null && existing.id != draft.id) {
-                _message.value = "已经有一道同名的菜了，换个名字吧？"
+                _message.value = Copy.FOOD_NAME_DUPLICATE
                 return@launch
             }
             runCatching { repo.save(draft.toFood()) }
@@ -205,7 +206,7 @@ class FoodEditViewModel(app: Application) : AndroidViewModel(app) {
                     draft.coverUri?.let { pendingCoverPaths.remove(it) }
                     _done.value = true
                 }
-                .onFailure { _message.value = "保存失败，再试一次？" }
+                .onFailure { _message.value = Copy.SAVE_FAILED }
         }
     }
 
@@ -226,7 +227,7 @@ class FoodEditViewModel(app: Application) : AndroidViewModel(app) {
                     pendingCoverPaths.clear()
                     _done.value = true
                 }
-                .onFailure { _message.value = "删除失败，再试一次？" }
+                .onFailure { _message.value = Copy.DELETE_FAILED }
         }
     }
 

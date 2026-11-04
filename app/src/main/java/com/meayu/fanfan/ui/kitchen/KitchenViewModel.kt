@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.kitchen
 
+import com.meayu.fanfan.domain.Copy
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -86,7 +87,7 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
     fun pickTonight() {
         val dishes = _state.value.items
         if (dishes.isEmpty()) {
-            message.value = "小厨房还是空的，先加一道会做的菜"
+            message.value = Copy.KITCHEN_EMPTY_HINT
             return
         }
         // 轮换看上次做饭那道菜的主厨：两个都会的菜做完不知道是谁做的，不算轮换依据。
@@ -95,7 +96,7 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
             ?.chef?.takeIf { it == KitchenChef.ME || it == KitchenChef.PARTNER }
         val dish = pickKitchenDish(dishes, shown, System.currentTimeMillis(), random, tabooWords, lastChef)
         if (dish == null) {
-            message.value = "小厨房里的菜都撞上我俩的忌口了，换个忌口或加道菜吧"
+            message.value = Copy.KITCHEN_TABOO_HINT
             return
         }
         shown.add(dish.id)
@@ -114,7 +115,7 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
             repo.markCooked(dish.id)
             shown.clear()
             picked.value = null
-            message.value = "记下了，今晚就做${dish.name}"
+            message.value = Copy.cookedTonightText(dish.name)
         }
     }
 }

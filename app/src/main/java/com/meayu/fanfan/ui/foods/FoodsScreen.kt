@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.foods
 
+import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,7 @@ fun FoodsScreen(
             ExtendedFloatingActionButton(
                 onClick = onAdd,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("添加") },
+                text = { Text(Copy.ADD) },
             )
         },
     ) { inner ->
@@ -96,12 +97,12 @@ fun FoodsScreen(
                 onValueChange = vm::setQuery,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("搜名字、标签或分类") },
+                placeholder = { Text(Copy.SEARCH_HINT) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotBlank()) {
                         IconButton(onClick = { vm.setQuery("") }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "清除搜索")
+                            Icon(Icons.Filled.Clear, contentDescription = Copy.CLEAR_SEARCH)
                         }
                     }
                 },
@@ -112,13 +113,13 @@ fun FoodsScreen(
             // 还把列表顶占了一整行。现在一个下拉框就装下全部分类，菜数照样显示。
             var categoryMenuExpanded by remember { mutableStateOf(false) }
             val categoryLabel = if (state.category == null) {
-                "全部分类 ${state.total}"
+                Copy.allCategoriesText(state.total)
             } else {
                 "${state.category} ${state.categoryCounts[state.category] ?: 0}"
             }
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { categoryMenuExpanded = true }) {
-                    Text("分类：$categoryLabel", maxLines = 1)
+                    Text(Copy.categoryText(categoryLabel), maxLines = 1)
                     Spacer(Modifier.width(4.dp))
                     Icon(imageVector = Icons.Filled.ArrowDropDown, contentDescription = null)
                 }
@@ -127,7 +128,7 @@ fun FoodsScreen(
                     onDismissRequest = { categoryMenuExpanded = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("全部分类 ${state.total}") },
+                        text = { Text(Copy.allCategoriesText(state.total)) },
                         onClick = { vm.setCategory(null); categoryMenuExpanded = false },
                     )
                     CATEGORIES.forEach { category ->
@@ -147,17 +148,17 @@ fun FoodsScreen(
                 FilterChip(
                     selected = state.tab == FoodsTab.ALL,
                     onClick = { vm.setTab(FoodsTab.ALL) },
-                    label = { Text("全部") },
+                    label = { Text(Copy.TAB_ALL) },
                 )
                 FilterChip(
                     selected = state.tab == FoodsTab.FAVORITE,
                     onClick = { vm.setTab(FoodsTab.FAVORITE) },
-                    label = { Text("我的爱吃清单") },
+                    label = { Text(Copy.TAB_FAVORITE) },
                 )
                 FilterChip(
                     selected = state.tab == FoodsTab.BLOCKED,
                     onClick = { vm.setTab(FoodsTab.BLOCKED) },
-                    label = { Text("永久封印") },
+                    label = { Text(Copy.SEAL_SWITCH_LABEL) },
                 )
             }
 
@@ -166,18 +167,18 @@ fun FoodsScreen(
             if (state.items.isEmpty()) {
                 // 空原因要分得清：搜不到、收藏为空、封印为空、只剩封印、分类为空不是一回事。
                 val emptyText = when {
-                    state.total == 0 -> "我的菜单还是空的，点右下角加一个"
-                    state.query.isNotBlank() -> "没有搜到“${state.query.trim()}”，换个词试试？"
+                    state.total == 0 -> Copy.EMPTY_FOODS
+                    state.query.isNotBlank() -> Copy.emptySearchText(state.query.trim())
                     // 叠加条件先于单条件：以前分类筛把收藏/封印筛空时，文案还说“还没有收藏/封印”，
                     // 明明是被分类挡住了，不是真的没有。
                     state.category != null && state.tab == FoodsTab.FAVORITE ->
-                        "“${state.category}”里还没有收藏的爱吃，换个分类看看？"
+                        Copy.emptyFavoriteCategoryText(state.category as String)
                     state.category != null && state.tab == FoodsTab.BLOCKED ->
-                        "“${state.category}”里还没有封印的食物，换个分类看看？"
-                    state.tab == FoodsTab.FAVORITE -> "我还没有收藏的爱吃，去首页点一下爱心吧"
-                    state.tab == FoodsTab.BLOCKED -> "我还没有封印任何食物"
-                    state.tab == FoodsTab.ALL && state.category == null -> "我的菜单里只剩下被封印的食物了，去“永久封印”里看看？"
-                    else -> "这个分类下还没有东西，换个分类看看？"
+                        Copy.emptySealedCategoryText(state.category as String)
+                    state.tab == FoodsTab.FAVORITE -> Copy.EMPTY_FAVORITE_TAB
+                    state.tab == FoodsTab.BLOCKED -> Copy.EMPTY_SEALED_TAB
+                    state.tab == FoodsTab.ALL && state.category == null -> Copy.EMPTY_ONLY_SEALED
+                    else -> Copy.EMPTY_CATEGORY
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -237,15 +238,15 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
                     append(PriceLevel.label(food.priceLevel))
                     append(" · ")
                     append(SpicyLevel.label(food.spicy))
-                    if (food.kind == FoodKind.BRAND) append(" · 店")
+                    if (food.kind == FoodKind.BRAND) append(Copy.BRAND_SUFFIX)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onAddToKitchen) { Text("进小厨房", maxLines = 1) }
+        TextButton(onClick = onAddToKitchen) { Text(Copy.ADD_TO_KITCHEN, maxLines = 1) }
         IconButton(onClick = onEdit) {
-            Icon(Icons.Filled.Create, contentDescription = "编辑")
+            Icon(Icons.Filled.Create, contentDescription = Copy.EDIT)
         }
     }
 }

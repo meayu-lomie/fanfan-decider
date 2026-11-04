@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.foods
 
+import com.meayu.fanfan.domain.Copy
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -78,10 +79,10 @@ class FoodsViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { kitchenRepo.addFromFood(food) }
                 .onSuccess { id ->
                     _state.update {
-                        it.copy(message = if (id == null) "小厨房里已经有${food.name}了" else "已加入小厨房，去小厨房里补做法吧")
+                        it.copy(message = if (id == null) Copy.alreadyInKitchenText(food.name) else Copy.ADDED_TO_KITCHEN)
                     }
                 }
-                .onFailure { _state.update { it.copy(message = "加入小厨房失败，再试一次？") } }
+                .onFailure { _state.update { it.copy(message = Copy.ADD_TO_KITCHEN_FAILED) } }
         }
     }
 

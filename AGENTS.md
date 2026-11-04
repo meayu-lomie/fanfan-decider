@@ -17,10 +17,9 @@
 | 2 | 不用 `Vibrator`，触感一律 `LocalHapticFeedback` | 避免 `VIBRATE` 权限，保持“除饭点推送通知外不申请其他权限”的口径（0.6 起） |
 | 3 | 不用 `fallbackToDestructiveMigration()` | 用户数据只有这一份，升级清库等于丢历史 |
 | 4 | 阈值/文案/色值的**唯一事实源是 `docs/04-常量与文案ID.md`** | 同一个数字写两处必漂 |
-| 5 | 种子数据的**唯一事实源是 `docs/foods_seed.json`**，`app/src/main/assets/` 下的是构建产物 | 有 Gradle 任务自动同步，别手改 assets 里那份 |
-| 6 | 改 `seedKey` 等于新增条目 | 用户删过的条目会被"恢复推荐菜单"复活 |
-| 7 | 不升级 `kotlinx-serialization-json` 到 1.10+ | 见 §5 已知坑 |
-| 8 | 封面图片只存应用内部 `covers/`，不联网、不加图片库依赖；旧 JSON v1 只存路径、不存图片本身 | 换设备导入后原图不在时 UI 显示占位，不崩；0.8 起导出是 zip v2，封面由 covers.json 映射进包，导入时以新随机文件名拷回 |
+| 5 | 0.9.12 起已无内置食物库（`docs/foods_seed.json`、`SeedLoader` 等与 assets 同步任务均已删除），新装即空菜单；`AppDatabase` 种子清理靠 `FoodDao.deleteUntouchedSeeds()`（见 AppDatabase 注释） | 预置菜会让新装不是空的，也会让"恢复菜单"复活删掉的条目 |
+| 6 | 不升级 `kotlinx-serialization-json` 到 1.10+ | 见 §5 已知坑 |
+| 7 | 封面图片只存应用内部 `covers/`，不联网、不加图片库依赖；旧 JSON v1 只存路径、不存图片本身 | 换设备导入后原图不在时 UI 显示占位，不崩；0.8 起导出是 zip v2，封面由 covers.json 映射进包，导入时以新随机文件名拷回 |
 
 ## 3. 环境与命令（本机 Windows + PowerShell 7）
 
@@ -50,7 +49,7 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 ## 4. 代码约定
 
 - 包结构：`data/{room,prefs,seed,repo}`、`domain/`、`ui/{theme,home,foods,history,settings,common}`。
-- 单 Activity + Compose Navigation，4 个顶级 tab；结果页是首页状态机，不做独立路由。
+- 单 Activity + Compose Navigation，5 个顶级 tab（首页 / 食物库 / 历史 / 小厨房 / 设置）；结果页是首页状态机，不做独立路由。
 - 常量集中在 `domain/Constants.kt`（`MealBits` / `EngineConstants` / `RatingValue` / `PriceLevel` / `SpicyLevel` / `FoodKind`），
   数值必须与 `docs/04` 一致。
 - 文案集中在 `Copy.kt` 的具名常量里，不把中文句子散落在 UI 里（E/R/T 编号是文档概念编号，不是代码 ID）。
@@ -87,8 +86,8 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - 动了 UI：装到模拟器截图看一眼再提交，别只凭编译通过就宣布完成。
 - 动了文档：检查交叉引用（`§` 指向的章节真的存在）。
 - 提交信息用中文，格式 `feat/fix/docs/test/chore: 一句话`，正文列要点。**不加任何 AI 署名**。
-- 不提交：`local.properties`、`build/`、`.gradle/`、`assets/foods_seed.json`、`*.apk`。
-  **要提交**：`app/schemas/*.json`（Room 结构，写迁移的依据）。
+- 不提交：`local.properties`、`build/`、`.gradle/`、`*.apk`。
+  **要提交**：`app/schemas/*.json`（Room 结构，写迁移的依据；1/2/3.json 均由 KSP 真实导出，禁止手写占位 hash）。
 
 ## 7. 文档地图
 
@@ -98,7 +97,6 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 | `docs/02-技术设计.md` | 表结构、引擎伪代码、备份契约、构建命令、迁移策略 |
 | `docs/03-页面与文案.md` | 页面状态机、空状态、文案调性、配色与动效 |
 | `docs/04-常量与文案ID.md` | **改数值/文案/色值前必看**，含变更联动清单 |
-| `docs/foods_seed.json` | 菜单内容（待按对象口味定稿） |
 
 ## 8. 当前进度
 
@@ -107,5 +105,6 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] M2 推荐闭环（引擎 23 条单测、首页状态机、评价三态、历史页，模拟器全流程验证）
 - [x] M3 完整 v1（食物库 CRUD、编辑页、设置、菜单恢复/重置、备份导入导出，38 条单测 + 1 条设备端往返测试）
 - [x] M4 出包就绪（图标 + 启动页、竖屏布局验证、冷启动 1.0–1.5 s、APK 14 MB、权限断言通过）
-- [ ] 2026-11-03 改动待本地验证：食物封面、移除每日彩蛋、第一人称文案、0.2.0 打磨、0.3.0（主题 5 色×明暗、餐次记忆、历史统计、分享卡）、0.4.0（桌面小组件）、0.5.0（饭点提醒应用内横幅）、0.6.0（饭点推送通知）、0.7.0（外卖 deeplink）、0.7.1（外卖链路修正：美团、京东、淘宝闪购）、0.8.0（备份自动化与含封面 zip；数据库仍 v2，`schemas/2.json` 的 identityHash 以首次构建生成为准）、0.9.0（审查修复，数据库仍 v2）、0.9.1（编译修复：块注释嵌套、封面采样变量顺序、委托属性智能转换、分享卡配色提升，数据库仍 v2）、0.9.2（主题改食物名与舒适配色、删分享卡、设置页减说明、历史删除按钮防挤压、应用名改吃啥呢，数据库仍 v2）、0.9.3（UI/UX 两批：整行可点、搜索清除、收藏封印文字、评价反馈、空菜单去添加、编辑页顶部保存、滑杆数值徽标、横幅合并、统计 7/30 天、小组件跟深浅，数据库仍 v2）、0.9.4（外卖拆成美团/京东/淘宝闪购三个独立入口，不再自动串联兜底，数据库仍 v2）、0.9.5（分类标签筛选大修：能吃辣改硬过滤、便宜点给理由、标签逗号拆分与建议补全、首页分组标题、食物库空文案与默认分类，数据库仍 v2）、0.9.6（推荐算法主流式优化：好评指数衰减、一般降权、分类多样性重排、忌口补分类，数据库仍 v2）、0.9.7（小厨房第一批单机版：新表 kitchen_dishes、数据库升 v3、备份含小厨房、独立入口、主厨难度耗时食材步骤、今晚自己做、食物库一键加入）、0.9.8（小厨房第二批：主厨轮换、统计卡、两人分开忌口，仍单机不联机）、0.9.9（全项目批：通知小图标矢量、历史统计最常吃分类、食物库分类菜数）、0.9.10（0.9.9 构建修复：combine 六流退化、SettingsScreen 缺 RoundedCornerShape import、通知图标 tint 属性、推荐引擎单测三处过期断言）、0.9.11（用户实测反馈：首页整页滚动修底部遮挡、外卖按钮与提示文案淘宝闪购改淘宝、食物库分类改下拉）、0.9.12（去掉内置食物库：新装空菜单、启动清理没动过的预置菜、删除 SeedLoader 与恢复菜单入口）
+- [x] 0.2.0～0.9.12 已提交（commit 2a84626）：食物封面、移除每日彩蛋、第一人称文案、主题 5 色×明暗、餐次记忆、历史统计、桌面小组件、饭点提醒横幅与推送、外卖 deeplink 三入口、备份自动化与含封面 zip、数据库 v3（新增 kitchen_dishes 小厨房）、0.9.12 去掉内置食物库。已跑 `assembleDebug` + `testDebugUnitTest` 通过，85 条 JVM 单测全绿。
+- [x] 0.9.12 优化（2026-11-04，未提交）：移除 WorkManager 依赖（自动备份改 FanApp 启动时按约 7 天间隔检查触发），权限实测回到只有 DYNAMIC + POST_NOTIFICATIONS；Room schema 1/2/3 全部真实导出（2.json 用临时探针导出）；删除种子死代码（SeedLoader 等 4 个 kt + docs/foods_seed.json）；修导入回滚漏 kitchen_dishes；UI 文案全部收敛到 Copy.kt；文档同步到 0.9.12。迁移测试与真机落地页验证仍待做。
 - [ ] 装机验证并收反馈

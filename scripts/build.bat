@@ -1,5 +1,5 @@
 @echo off
-rem 饭饭决定器 · 双击即可打包（参数原样透传给 build.ps1）
+rem 吃啥呢 · 双击即可打包（参数原样透传给 build.ps1）
 setlocal
 where pwsh >nul 2>nul
 if %errorlevel%==0 (

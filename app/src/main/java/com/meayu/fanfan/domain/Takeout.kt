@@ -66,7 +66,3 @@ enum class TakeoutResult {
     COPIED_ONLY,
     COPY_FAILED,
 }
-
-/** 供调用方按结果拼提示文案（Copy.kt 里是最终文案，这里只做映射，不散落中文）。 */
-fun TakeoutResult.isCopied(): Boolean =
-    this == TakeoutResult.OPENED_SHANGOU_COPIED || this == TakeoutResult.COPIED_ONLY

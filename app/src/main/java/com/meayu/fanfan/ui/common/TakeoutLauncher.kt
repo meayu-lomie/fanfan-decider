@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.common
 
+import com.meayu.fanfan.domain.Copy
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -108,7 +109,7 @@ object TakeoutLauncher {
     private fun copyFoodName(context: Context, foodName: String): Boolean {
         return runCatching {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("菜名", foodName))
+            clipboard.setPrimaryClip(ClipData.newPlainText(Copy.CLIP_LABEL_DISH, foodName))
         }.onFailure { Log.w(TAG, "复制菜名失败", it) }.isSuccess
     }
 

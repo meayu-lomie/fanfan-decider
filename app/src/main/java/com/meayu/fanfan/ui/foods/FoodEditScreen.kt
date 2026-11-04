@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.foods
 
+import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.horizontalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -97,21 +98,21 @@ fun FoodEditScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(if (draft.id == 0L) "添加食物" else "编辑食物") },
+                title = { Text(if (draft.id == 0L) Copy.FOOD_ADD_TITLE else Copy.FOOD_EDIT_TITLE) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = Copy.BACK)
                     }
                 },
                 actions = {
                     // 保存以前只在页面最底下，长表单要滑到底才能存。
                     // 顶部也放一个保存，名字空时 vm.save 会给提示，不会静默失败。
                     IconButton(onClick = { vm.save() }) {
-                        Icon(Icons.Filled.Done, contentDescription = "保存")
+                        Icon(Icons.Filled.Done, contentDescription = Copy.SAVE)
                     }
                     if (draft.id != 0L) {
                         IconButton(onClick = { confirmDelete = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "删除")
+                            Icon(Icons.Filled.Delete, contentDescription = Copy.DELETE)
                         }
                     }
                 },
@@ -128,17 +129,17 @@ fun FoodEditScreen(
             OutlinedTextField(
                 value = draft.name,
                 onValueChange = vm::setName,
-                label = { Text("名字（必填）") },
+                label = { Text(Copy.FOOD_NAME_LABEL) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(16.dp))
-            SectionTitle("封面")
+            SectionTitle(Copy.COVER_TITLE)
             if (!draft.coverUri.isNullOrBlank()) {
                 FoodCoverImage(
                     coverUri = draft.coverUri,
-                    name = draft.name.ifBlank { "封面" },
+                    name = draft.name.ifBlank { Copy.COVER_TITLE },
                     modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)),
                     category = draft.category,
                     sampleTargetDp = 180.dp,
@@ -147,20 +148,20 @@ fun FoodEditScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { coverPicker.launch("image/*") }) {
-                    Text(if (draft.coverUri.isNullOrBlank()) "选择封面" else "更换封面")
+                    Text(if (draft.coverUri.isNullOrBlank()) Copy.SELECT_COVER else Copy.CHANGE_COVER)
                 }
                 if (!draft.coverUri.isNullOrBlank()) {
-                    TextButton(onClick = { vm.clearCover() }) { Text("移除封面") }
+                    TextButton(onClick = { vm.clearCover() }) { Text(Copy.REMOVE_COVER) }
                 }
             }
             Text(
-                text = "图片只存在这台手机，不会联网上传；备份是带封面的 zip 包，换设备导入后封面会一起回来，不用重新选图。",
+                text = Copy.COVER_HINT,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(16.dp))
-            SectionTitle("分类")
+            SectionTitle(Copy.CATEGORY_TITLE)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -175,13 +176,13 @@ fun FoodEditScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            SectionTitle("适合餐次（不选=不限）")
+            SectionTitle(Copy.MEAL_TYPES_TITLE)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    MealBits.BREAKFAST to "早餐",
-                    MealBits.LUNCH to "午餐",
-                    MealBits.DINNER to "晚餐",
-                    MealBits.LATE_NIGHT to "夜宵",
+                    MealBits.BREAKFAST to Copy.MEAL_BREAKFAST,
+                    MealBits.LUNCH to Copy.MEAL_LUNCH,
+                    MealBits.DINNER to Copy.MEAL_DINNER,
+                    MealBits.LATE_NIGHT to Copy.MEAL_LATE_NIGHT,
                 ).forEach { (bit, label) ->
                     FilterChip(
                         selected = (draft.mealTypes and bit) != 0,
@@ -192,26 +193,26 @@ fun FoodEditScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            SectionTitle("类型")
+            SectionTitle(Copy.FOOD_KIND_TITLE)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = draft.kind == FoodKind.DISH,
                     onClick = { vm.setKind(FoodKind.DISH) },
-                    label = { Text("菜品") },
+                    label = { Text(Copy.FOOD_KIND_DISH) },
                 )
                 FilterChip(
                     selected = draft.kind == FoodKind.BRAND,
                     onClick = { vm.setKind(FoodKind.BRAND) },
-                    label = { Text("店") },
+                    label = { Text(Copy.BRAND_LABEL) },
                 )
             }
 
             Spacer(Modifier.height(16.dp))
-            SectionTitle("标签")
+            SectionTitle(Copy.TAG_TITLE)
             // 标签只用于搜索：辣不辣看下面辣度档，贵不贵看价格档，打“辣”“便宜”标签不会改变推荐，
             // 这句话以前没写，用户很容易以为标签就是筛选条件。
             Text(
-                text = "只用于搜索，辣不辣、贵不贵看下面两档",
+                text = Copy.TAG_HINT,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -219,7 +220,7 @@ fun FoodEditScreen(
                 OutlinedTextField(
                     value = tagInput,
                     onValueChange = { tagInput = it },
-                    label = { Text("回车添加") },
+                    label = { Text(Copy.TAG_ADD_LABEL) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -232,7 +233,7 @@ fun FoodEditScreen(
                 TextButton(onClick = {
                     vm.addTag(tagInput)
                     tagInput = ""
-                }) { Text("添加") }
+                }) { Text(Copy.ADD) }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -256,7 +257,7 @@ fun FoodEditScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-            SectionTitle("辣度：${SpicyLevel.label(draft.spicy)}")
+            SectionTitle(Copy.spicyTitle(SpicyLevel.label(draft.spicy)))
             Slider(
                 value = draft.spicy.toFloat(),
                 onValueChange = { vm.setSpicy(it.toInt()) },
@@ -264,7 +265,7 @@ fun FoodEditScreen(
                 steps = 2,
             )
 
-            SectionTitle("价格：${PriceLevel.label(draft.priceLevel)}")
+            SectionTitle(Copy.priceTitle(PriceLevel.label(draft.priceLevel)))
             Slider(
                 value = draft.priceLevel.toFloat(),
                 onValueChange = { vm.setPrice(it.toInt()) },
@@ -277,7 +278,7 @@ fun FoodEditScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("收藏", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(Copy.FAVORITE, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = draft.isFavorite, onCheckedChange = { vm.toggleFavorite() })
             }
             Row(
@@ -285,9 +286,9 @@ fun FoodEditScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("永久封印", style = MaterialTheme.typography.bodyLarge)
+                    Text(Copy.SEAL_SWITCH_LABEL, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "永不推荐，但保留历史",
+                        Copy.SEAL_SWITCH_DESC,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -299,7 +300,7 @@ fun FoodEditScreen(
             Button(
                 onClick = { vm.save() },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("保存") }
+            ) { Text(Copy.SAVE) }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -307,13 +308,13 @@ fun FoodEditScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除这道菜？") },
+            title = { Text(Copy.DELETE_DISH_TITLE) },
             text = {
                 Text(
                     if (draft.seedKey != null) {
-                        "只是从我的菜单里移除，它的吃饭记录也会一起删除。以后不想再看到它，建议用永久封印。"
+                        Copy.DELETE_FOOD_TEXT_KEEP
                     } else {
-                        "删了就找不回来了，它的吃饭记录也会一起删除。"
+                        Copy.DELETE_FOOD_TEXT_GONE
                     },
                 )
             },
@@ -321,10 +322,10 @@ fun FoodEditScreen(
                 TextButton(onClick = {
                     confirmDelete = false
                     vm.delete()
-                }) { Text("删除") }
+                }) { Text(Copy.DELETE) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("算了") }
+                TextButton(onClick = { confirmDelete = false }) { Text(Copy.CANCEL) }
             },
         )
     }

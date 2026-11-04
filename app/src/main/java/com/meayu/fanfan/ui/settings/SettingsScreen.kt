@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.settings
 
+import com.meayu.fanfan.domain.Copy
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -124,9 +125,9 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            SectionTitle("外观")
+            SectionTitle(Copy.APPEARANCE_TITLE)
             Text(
-                text = "配色",
+                text = Copy.COLOR_SCHEME_LABEL,
                 style = MaterialTheme.typography.bodyLarge,
             )
             Row(
@@ -137,13 +138,23 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     FilterChip(
                         selected = settings.themeColor == color.id,
                         onClick = { vm.setThemeColor(color.id) },
-                        label = { Text(color.label) },
+                        label = {
+                            Text(
+                                when (color) {
+                                    ThemeColor.WARM -> Copy.THEME_WARM
+                                    ThemeColor.PINK -> Copy.THEME_PINK
+                                    ThemeColor.BLUE -> Copy.THEME_BLUE
+                                    ThemeColor.GREEN -> Copy.THEME_GREEN
+                                    ThemeColor.PURPLE -> Copy.THEME_PURPLE
+                                }
+                            )
+                        },
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "明暗",
+                text = Copy.DARK_MODE_LABEL,
                 style = MaterialTheme.typography.bodyLarge,
             )
             Row(
@@ -154,32 +165,40 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     FilterChip(
                         selected = settings.themeMode == mode.id,
                         onClick = { vm.setThemeMode(mode.id) },
-                        label = { Text(mode.label) },
+                        label = {
+                            Text(
+                                when (mode) {
+                                    ThemeMode.SYSTEM -> Copy.THEME_SYSTEM
+                                    ThemeMode.LIGHT -> Copy.THEME_LIGHT
+                                    ThemeMode.DARK -> Copy.THEME_DARK
+                                }
+                            )
+                        },
                     )
                 }
             }
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
-            SectionTitle("我的称呼")
+            SectionTitle(Copy.NICKNAME_TITLE)
             OutlinedTextField(
                 value = nickname ?: "",
                 onValueChange = {
                     nickname = it
                     vm.setNickname(it)
                 },
-                label = { Text("称呼") },
+                label = { Text(Copy.NICKNAME_LABEL) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
-            SectionTitle("口味偏好")
+            SectionTitle(Copy.TASTE_TITLE)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "辣度上限",
+                    text = Copy.SPICY_MAX_LABEL,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
@@ -194,7 +213,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "预算上限",
+                    text = Copy.BUDGET_MAX_LABEL,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
@@ -208,7 +227,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             )
 
             Spacer(Modifier.height(4.dp))
-            Text(text = "忌口（比如香菜、葱）", style = MaterialTheme.typography.bodyLarge)
+            Text(text = Copy.TABOO_TITLE, style = MaterialTheme.typography.bodyLarge)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -228,7 +247,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 OutlinedTextField(
                     value = tabooInput,
                     onValueChange = { tabooInput = it },
-                    label = { Text("加一个") },
+                    label = { Text(Copy.ADD_ONE) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -236,11 +255,11 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 TextButton(onClick = {
                     vm.addTaboo(tabooInput)
                     tabooInput = ""
-                }) { Text("添加") }
+                }) { Text(Copy.ADD) }
             }
 
             Spacer(Modifier.height(12.dp))
-            Text(text = "对象的忌口（小厨房做出来是两个人一起吃的，两边都要避）", style = MaterialTheme.typography.bodyLarge)
+            Text(text = Copy.PARTNER_TABOO_TITLE, style = MaterialTheme.typography.bodyLarge)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -260,7 +279,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 OutlinedTextField(
                     value = partnerTabooInput,
                     onValueChange = { partnerTabooInput = it },
-                    label = { Text("加一个") },
+                    label = { Text(Copy.ADD_ONE) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -268,21 +287,21 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 TextButton(onClick = {
                     vm.addPartnerTaboo(partnerTabooInput)
                     partnerTabooInput = ""
-                }) { Text("添加") }
+                }) { Text(Copy.ADD) }
             }
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
-            SectionTitle("推荐")
+            SectionTitle(Copy.RECOMMEND_TITLE)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "避免重复",
+                    text = Copy.AVOID_REPEAT_LABEL,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
                 SliderValueBadge(
-                    if (settings.avoidRepeatDays == 0) "不排除" else "${settings.avoidRepeatDays} 天"
+                    Copy.avoidRepeatText(settings.avoidRepeatDays)
                 )
             }
             Slider(
@@ -298,7 +317,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "跨天也记住上次的选择",
+                        text = Copy.REMEMBER_ACROSS_LABEL,
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -310,14 +329,14 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
-            SectionTitle("饭点推送")
+            SectionTitle(Copy.PUSH_TITLE)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "饭点推送提醒",
+                        text = Copy.PUSH_SWITCH_LABEL,
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -346,29 +365,29 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     FilterChip(
                         selected = settings.pushBreakfast,
                         onClick = { vm.setPushMeals(!settings.pushBreakfast, settings.pushLunch, settings.pushDinner, settings.pushLateNight) },
-                        label = { Text("早餐") },
+                        label = { Text(Copy.MEAL_BREAKFAST) },
                     )
                     FilterChip(
                         selected = settings.pushLunch,
                         onClick = { vm.setPushMeals(settings.pushBreakfast, !settings.pushLunch, settings.pushDinner, settings.pushLateNight) },
-                        label = { Text("午餐") },
+                        label = { Text(Copy.MEAL_LUNCH) },
                     )
                     FilterChip(
                         selected = settings.pushDinner,
                         onClick = { vm.setPushMeals(settings.pushBreakfast, settings.pushLunch, !settings.pushDinner, settings.pushLateNight) },
-                        label = { Text("晚餐") },
+                        label = { Text(Copy.MEAL_DINNER) },
                     )
                     FilterChip(
                         selected = settings.pushLateNight,
                         onClick = { vm.setPushMeals(settings.pushBreakfast, settings.pushLunch, settings.pushDinner, !settings.pushLateNight) },
-                        label = { Text("夜宵") },
+                        label = { Text(Copy.MEAL_LATE_NIGHT) },
                     )
                 }
                 if (permissionTick >= 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) {
                     Text(
-                        text = "通知权限已关，推送不会弹出；去系统设置打开通知后，推送开关不用重开，下次到点就会提醒。",
+                        text = Copy.NOTIFICATION_OFF_HINT,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -377,7 +396,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             if (pushDenied) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "通知权限被拒绝了，推送保持关闭；想用推送，去系统设置里打开通知，再回来打开这个开关。",
+                    text = Copy.NOTIFICATION_DENIED_HINT,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -387,12 +406,12 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                         putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
                     }
                     context.startActivity(intent)
-                }) { Text("去系统设置") }
+                }) { Text(Copy.GO_SYSTEM_SETTINGS) }
             }
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
-            SectionTitle("数据")
+            SectionTitle(Copy.DATA_TITLE)
 
             Button(
                 onClick = {
@@ -400,36 +419,38 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     exportLauncher.launch("fanfan-backup-$stamp.zip")
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("导出备份") }
+            ) { Text(Copy.EXPORT_BACKUP) }
 
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { confirmImport = true },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("导入备份") }
+            ) { Text(Copy.IMPORT_BACKUP) }
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = if (settings.lastBackupAt == 0L) "上次备份：从来没备过"
-                    else "上次备份：" + LocalDateTime.ofInstant(
-                        java.time.Instant.ofEpochMilli(settings.lastBackupAt),
-                        java.time.ZoneId.systemDefault(),
-                    ).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
+                text = if (settings.lastBackupAt == 0L) Copy.LAST_BACKUP_NEVER
+                    else Copy.lastBackupText(
+                        LocalDateTime.ofInstant(
+                            java.time.Instant.ofEpochMilli(settings.lastBackupAt),
+                            java.time.ZoneId.systemDefault(),
+                        ).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                    ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
-            SectionTitle("关于")
+            SectionTitle(Copy.ABOUT_TITLE)
 
             Text(
-                text = "版本 0.9.12（debug）",
+                text = Copy.VERSION_TEXT,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "备份是明文 zip（里面是 JSON 和封面图），存到我自己的网盘或电脑就好，别随手发群",
+                text = Copy.BACKUP_NOTE,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -440,16 +461,16 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     if (confirmImport) {
         AlertDialog(
             onDismissRequest = { confirmImport = false },
-            title = { Text("导入备份？") },
-            text = { Text("会覆盖当前全部数据（含吃饭历史），这一步不可撤销。") },
+            title = { Text(Copy.IMPORT_TITLE) },
+            text = { Text(Copy.IMPORT_TEXT) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmImport = false
                     importLauncher.launch(arrayOf("application/json", "application/zip", "application/octet-stream"))
-                }) { Text("选择文件") }
+                }) { Text(Copy.PICK_FILE) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmImport = false }) { Text("算了") }
+                TextButton(onClick = { confirmImport = false }) { Text(Copy.CANCEL) }
             },
         )
     }

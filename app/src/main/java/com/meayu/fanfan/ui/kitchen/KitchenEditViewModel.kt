@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.kitchen
 
+import com.meayu.fanfan.domain.Copy
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -79,7 +80,7 @@ class KitchenEditViewModel(app: Application) : AndroidViewModel(app) {
     fun save() {
         val d = _draft.value
         if (d.name.isBlank()) {
-            _message.value = "先给这道菜起个名字吧"
+            _message.value = Copy.DISH_NAME_EMPTY
             return
         }
         viewModelScope.launch {
@@ -97,7 +98,7 @@ class KitchenEditViewModel(app: Application) : AndroidViewModel(app) {
                     ),
                 )
             }.onSuccess { _done.value = true }
-                .onFailure { _message.value = "保存失败，再试一次？" }
+                .onFailure { _message.value = Copy.SAVE_FAILED }
         }
     }
 
@@ -110,7 +111,7 @@ class KitchenEditViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { repo.get(d.id)?.let { repo.delete(it) } }
                 .onSuccess { _done.value = true }
-                .onFailure { _message.value = "删除失败，再试一次？" }
+                .onFailure { _message.value = Copy.DELETE_FAILED }
         }
     }
 }

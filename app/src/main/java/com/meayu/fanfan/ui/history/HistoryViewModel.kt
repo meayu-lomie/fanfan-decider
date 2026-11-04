@@ -95,7 +95,7 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
                                     HistoryRow(
                                         recordId = record.id,
                                         foodId = record.foodId,
-                                        foodName = nameById[record.foodId] ?: "（已删除）",
+                                        foodName = nameById[record.foodId] ?: Copy.DELETED_FOOD_NAME,
                                         mealLabel = Copy.mealLabel(record.mealType),
                                         rating = record.rating,
                                         coverUri = coverById[record.foodId],
@@ -125,7 +125,7 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
     fun rate(recordId: Long, rating: Int) {
         viewModelScope.launch {
             runCatching { db.eatRecordDao().updateRating(recordId, rating, System.currentTimeMillis()) }
-                .onFailure { _state.value = _state.value.copy(message = "评价没存上，再试一次？") }
+                .onFailure { _state.value = _state.value.copy(message = Copy.RATE_SAVE_FAILED) }
         }
     }
 
@@ -144,16 +144,12 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
                     db.eatRecordDao().deleteById(recordId)
                     db.foodDao().recomputeAggregates()
                 }
-            }.onFailure { _state.value = _state.value.copy(message = "删除失败，再试一次？") }
+            }.onFailure { _state.value = _state.value.copy(message = Copy.DELETE_FAILED) }
         }
     }
 
     private fun formatDate(date: LocalDate): String {
-        val week = WEEKDAYS[date.dayOfWeek.value - 1]
-        return "${date.year}年${date.monthValue}月${date.dayOfMonth}日 · $week"
-    }
-
-    private companion object {
-        val WEEKDAYS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+        val week = Copy.WEEKDAY_LABELS[date.dayOfWeek.value - 1]
+        return Copy.dateLabelText(date.year, date.monthValue, date.dayOfMonth, week)
     }
 }

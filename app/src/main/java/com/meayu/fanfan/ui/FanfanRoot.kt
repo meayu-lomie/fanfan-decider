@@ -24,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.ui.foods.FoodEditScreen
 import com.meayu.fanfan.ui.kitchen.KitchenEditScreen
 import com.meayu.fanfan.ui.kitchen.KitchenScreen
@@ -39,12 +40,12 @@ private data class TabItem(
 )
 
 private val tabs = listOf(
-    TabItem("home", "首页") { Icon(Icons.Filled.Home, contentDescription = null) },
-    TabItem("foods", "食物库") { Icon(Icons.Filled.List, contentDescription = null) },
+    TabItem("home", Copy.TAB_HOME) { Icon(Icons.Filled.Home, contentDescription = null) },
+    TabItem("foods", Copy.TAB_FOODS) { Icon(Icons.Filled.List, contentDescription = null) },
     // 核心图标库里没有做饭图标，小厨房用 emoji 当图标，不为这一个图标拉 extended 图标库。
-    TabItem("kitchen", "小厨房") { Text("🍳", fontSize = 24.sp) },
-    TabItem("history", "历史") { Icon(Icons.Filled.DateRange, contentDescription = null) },
-    TabItem("settings", "设置") { Icon(Icons.Filled.Settings, contentDescription = null) },
+    TabItem("kitchen", Copy.TAB_KITCHEN) { Text("🍳", fontSize = 24.sp) },
+    TabItem("history", Copy.TAB_HISTORY) { Icon(Icons.Filled.DateRange, contentDescription = null) },
+    TabItem("settings", Copy.TAB_SETTINGS) { Icon(Icons.Filled.Settings, contentDescription = null) },
 )
 
 @Composable

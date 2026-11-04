@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    饭饭决定器 · 一键打包脚本
+    吃啥呢 · 一键打包脚本
 
 .DESCRIPTION
     检查环境 → 跑单测 → 打 debug APK → 权限断言 → 复制到 dist/ 并输出摘要。
@@ -158,7 +158,7 @@ try {
         # apkanalyzer 缺失时不能假装断言通过：明确标注未执行，让看摘要的人知道产物未经权限检查。
         Write-Warn "权限断言未执行：找不到 apkanalyzer，产物未经权限检查"
     } elseif ($allowed.Count -gt 0) {
-        Write-Ok "只剩自动生成的 $($allowed.Count) 条 signature 级权限（androidx.core 注册广播用）"
+        Write-Ok "权限断言通过：只有自动生成的 DYNAMIC 和饭点推送 POST_NOTIFICATIONS（共 $($allowed.Count) 条）"
     } else {
         Write-Ok "没有任何权限"
     }

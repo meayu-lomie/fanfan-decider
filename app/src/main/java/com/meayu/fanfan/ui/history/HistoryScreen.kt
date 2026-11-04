@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.history
 
+import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -56,7 +57,7 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "我还没有记录，去首页决定一顿吧",
+                text = Copy.HISTORY_EMPTY,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -89,7 +90,7 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = vm::consumeMessage) { Text("知道了") }
+                        TextButton(onClick = vm::consumeMessage) { Text(Copy.GOT_IT) }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -97,7 +98,7 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
         }
         item {
             Text(
-                text = "共记录 ${state.total} 顿",
+                text = Copy.historyTotalText(state.total),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -108,19 +109,19 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
                 FilterChip(
                     selected = state.statsWindowDays == 7,
                     onClick = { vm.setStatsWindow(7) },
-                    label = { Text("最近 7 天") },
+                    label = { Text(Copy.RECENT_7_DAYS) },
                 )
                 FilterChip(
                     selected = state.statsWindowDays == 30,
                     onClick = { vm.setStatsWindow(30) },
-                    label = { Text("最近 30 天") },
+                    label = { Text(Copy.RECENT_30_DAYS) },
                 )
             }
             Spacer(Modifier.height(12.dp))
             val stats = state.stats
             if (stats == null) {
                 Text(
-                    text = "最近 ${state.statsWindowDays} 天我还没有记录",
+                    text = Copy.historyWindowEmptyText(state.statsWindowDays),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -136,20 +137,20 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            text = "最近 ${stats.windowDays} 天",
+                            text = Copy.historyWindowText(stats.windowDays),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "我吃了 ${stats.totalInWindow} 顿 · 连续记录 ${stats.streakDays} 天",
+                            text = Copy.historySummaryText(stats.totalInWindow, stats.streakDays),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         if (stats.topCategories.isNotEmpty()) {
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                text = "最常吃分类：" + stats.topCategories.joinToString(" · ") { "${it.name} ${it.count} 次" },
+                                text = Copy.TOP_CATEGORY_PREFIX + stats.topCategories.joinToString(" · ") { Copy.topCategoryText(it.name, it.count) },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -157,7 +158,7 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
                         if (stats.topFoods.isNotEmpty()) {
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                text = "最常吃",
+                                text = Copy.TOP_FOOD_TITLE,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -176,7 +177,7 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        text = "${top.count} 次",
+                                        text = Copy.topFoodTimesText(top.count),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
@@ -205,7 +206,7 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
                     onRate = { rating -> vm.rate(row.recordId, rating) },
                     onDelete = { deleteTarget = row.recordId },
                     // 已删除的菜点进去是空白新增页，误导，所以只给还在菜单里的菜开入口。
-                    onFoodClick = if (row.foodName == "（已删除）") null else ({ onFoodClick(row.foodId) }),
+                    onFoodClick = if (row.foodName == Copy.DELETED_FOOD_NAME) null else ({ onFoodClick(row.foodId) }),
                 )
             }
         }
@@ -214,16 +215,16 @@ fun HistoryScreen(vm: HistoryViewModel = viewModel(), onFoodClick: (Long) -> Uni
     if (deleteTarget != null) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("删除这条记录？") },
-            text = { Text("只删这一顿的记录，不会删掉这道菜，以后还能再推它。") },
+            title = { Text(Copy.DELETE_RECORD_TITLE) },
+            text = { Text(Copy.DELETE_RECORD_TEXT) },
             confirmButton = {
                 TextButton(onClick = {
                     deleteTarget?.let(vm::deleteRecord)
                     deleteTarget = null
-                }) { Text("删除") }
+                }) { Text(Copy.DELETE) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("算了") }
+                TextButton(onClick = { deleteTarget = null }) { Text(Copy.CANCEL) }
             },
         )
     }
@@ -271,14 +272,14 @@ private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> 
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RatingChip("好吃", row.rating == RatingValue.GOOD) { onRate(RatingValue.GOOD) }
-                    RatingChip("一般", row.rating == RatingValue.SOSO) { onRate(RatingValue.SOSO) }
-                    RatingChip("不想再吃", row.rating == RatingValue.NEVER) { onRate(RatingValue.NEVER) }
+                    RatingChip(Copy.RATING_GOOD, row.rating == RatingValue.GOOD) { onRate(RatingValue.GOOD) }
+                    RatingChip(Copy.RATING_SOSO, row.rating == RatingValue.SOSO) { onRate(RatingValue.SOSO) }
+                    RatingChip(Copy.RATING_NEVER, row.rating == RatingValue.NEVER) { onRate(RatingValue.NEVER) }
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Filled.Delete,
-                        contentDescription = "删除这条记录",
+                        contentDescription = Copy.DELETE_RECORD_DESC,
                         tint = MaterialTheme.colorScheme.error,
                     )
                 }

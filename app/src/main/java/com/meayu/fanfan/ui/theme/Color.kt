@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * 主题配色：色值权威表见 docs/04-常量与文案ID.md §7，改这里要同步改文档。
+ * 枚举只保留 id（存量设置用的稳定标识）；显示名在 domain/Copy.kt（THEME_*），
+ * 这里不再存中文，避免文案两份事实源。
  * 两维：配色（番茄/草莓/蓝莓/抹茶/葡萄）× 明暗（跟随系统/浅色/深色）。
  * 每套配色各有一套浅色和一套深色，避免深色下直接复用浅色底刺眼、
  * 或浅色主色在深底上对比度不够。深色主色取亮版、按钮字取深版，
@@ -12,22 +14,22 @@ import androidx.compose.ui.graphics.Color
  * 保证白字对比度仍在 4.5:1 以上；浅色容器改浅改淡、深色主色降饱和，
  * 亮黄/亮粉那类跳色的辅助色改成同色系柔和色，不再抢眼。
  */
-enum class ThemeColor(val id: String, val label: String) {
-    WARM("warm", "番茄"),
-    PINK("pink", "草莓"),
-    BLUE("blue", "蓝莓"),
-    GREEN("green", "抹茶"),
-    PURPLE("purple", "葡萄");
+enum class ThemeColor(val id: String) {
+    WARM("warm"),
+    PINK("pink"),
+    BLUE("blue"),
+    GREEN("green"),
+    PURPLE("purple");
 
     companion object {
         fun fromId(id: String?): ThemeColor = entries.firstOrNull { it.id == id } ?: WARM
     }
 }
 
-enum class ThemeMode(val id: String, val label: String) {
-    SYSTEM("system", "跟随系统"),
-    LIGHT("light", "浅色"),
-    DARK("dark", "深色");
+enum class ThemeMode(val id: String) {
+    SYSTEM("system"),
+    LIGHT("light"),
+    DARK("dark");
 
     companion object {
         fun fromId(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: SYSTEM

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "REGENERATED_ON_FIRST_BUILD",
+    "identityHash": "557e88389072bc1a97e651d499c77fc5",
     "entities": [
       {
         "tableName": "foods",
@@ -308,7 +308,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f2f537958c8dade7433bee33827cbc82')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '557e88389072bc1a97e651d499c77fc5')"
     ]
   }
 }

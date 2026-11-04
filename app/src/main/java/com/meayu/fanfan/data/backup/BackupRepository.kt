@@ -262,11 +262,13 @@ class BackupRepository(
     ): BackupSummary {
         // planImport 先做全部内容校验：它抛异常时原数据还没动，这是“导入失败原数据没动”的第一道防线。
         val plan = BackupMapper.planImport(file, System.currentTimeMillis())
-        // 快照：清库前把当前食物、历史、设置记下来。Room 事务只包得住数据库，
+        // 快照：清库前把当前食物、历史、设置、小厨房记下来。Room 事务只包得住数据库，
         // 设置和封面写回在事务外，万一事后步骤失败，用快照把数据库和设置恢复回去，
-        // 不再出现“界面报失败、旧数据其实已经没了”的状态。
+        // 不再出现“界面报失败、旧数据其实已经没了”的状态。小厨房也要进快照/恢复，
+        // 否则事后步骤抛异常时小厨房会被导入内容替换，“原数据没动”就不成立。
         val snapshotFoods = db.foodDao().allOnce()
         val snapshotRecords = db.eatRecordDao().allOnce()
+        val snapshotKitchenDishes = db.kitchenDishDao().allOnce()
         val snapshotSettings = settingsStore.flow.first()
         val snapshotLastBackupAt = snapshotSettings.lastBackupAt
         // v1 旧 JSON 的 coverUri 只接受内部 covers/ 下的路径，其余置空变占位。
@@ -369,6 +371,8 @@ class BackupRepository(
                 db.withTransaction {
                     db.eatRecordDao().clear()
                     db.foodDao().clear()
+                    db.kitchenDishDao().clear()
+                    snapshotKitchenDishes.forEach { db.kitchenDishDao().insert(it) }
                     db.foodDao().insertAll(snapshotFoods)
                     snapshotRecords.forEach { db.eatRecordDao().insert(it) }
                     db.foodDao().recomputeAggregates()

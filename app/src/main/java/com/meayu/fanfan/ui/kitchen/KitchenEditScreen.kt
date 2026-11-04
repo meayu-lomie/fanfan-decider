@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.kitchen
 
+import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,19 +74,19 @@ fun KitchenEditScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(if (dishId <= 0L) "加一道会做的菜" else "改这道菜") },
+                title = { Text(if (dishId <= 0L) Copy.KITCHEN_ADD_TITLE else Copy.KITCHEN_EDIT_TITLE) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = Copy.BACK)
                     }
                 },
                 actions = {
                     IconButton(onClick = { vm.save() }) {
-                        Icon(Icons.Filled.Done, contentDescription = "保存")
+                        Icon(Icons.Filled.Done, contentDescription = Copy.SAVE)
                     }
                     if (dishId > 0L) {
                         IconButton(onClick = { confirmDelete = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "删除")
+                            Icon(Icons.Filled.Delete, contentDescription = Copy.DELETE)
                         }
                     }
                 },
@@ -102,19 +103,19 @@ fun KitchenEditScreen(
             OutlinedTextField(
                 value = draft.name,
                 onValueChange = vm::setName,
-                label = { Text("菜名") },
+                label = { Text(Copy.CLIP_LABEL_DISH) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(16.dp))
-            Text(text = "谁会做", style = MaterialTheme.typography.bodyMedium)
+            Text(text = Copy.WHO_COOKS, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    KitchenChef.ME to "我会",
-                    KitchenChef.PARTNER to "对象会",
-                    KitchenChef.BOTH to "两个都会",
+                    KitchenChef.ME to Copy.CHEF_ME,
+                    KitchenChef.PARTNER to Copy.CHEF_PARTNER,
+                    KitchenChef.BOTH to Copy.CHEF_BOTH,
                 ).forEach { (chef, label) ->
                     FilterChip(
                         selected = draft.chef == chef,
@@ -125,7 +126,7 @@ fun KitchenEditScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text(text = "难度", style = MaterialTheme.typography.bodyMedium)
+            Text(text = Copy.DIFFICULTY_TITLE, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1, 2, 3).forEach { level ->
@@ -141,14 +142,14 @@ fun KitchenEditScreen(
             OutlinedTextField(
                 value = draft.minutesText,
                 onValueChange = vm::setMinutesText,
-                label = { Text("耗时（分钟，空着就是未填）") },
+                label = { Text(Copy.TIME_LABEL) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(16.dp))
-            Text(text = "食材（一行一种）", style = MaterialTheme.typography.bodyMedium)
+            Text(text = Copy.INGREDIENTS_TITLE, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = draft.ingredientsText,
@@ -157,7 +158,7 @@ fun KitchenEditScreen(
             )
 
             Spacer(Modifier.height(16.dp))
-            Text(text = "做法（一行一步）", style = MaterialTheme.typography.bodyMedium)
+            Text(text = Copy.STEPS_TITLE, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = draft.stepsText,
@@ -169,7 +170,7 @@ fun KitchenEditScreen(
             Button(
                 onClick = { vm.save() },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("保存") }
+            ) { Text(Copy.SAVE) }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -177,16 +178,16 @@ fun KitchenEditScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除这道菜？") },
-            text = { Text("从小厨房里移除，删了就找不回来了。") },
+            title = { Text(Copy.DELETE_DISH_TITLE) },
+            text = { Text(Copy.DELETE_DISH_TEXT) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     vm.delete()
-                }) { Text("删除") }
+                }) { Text(Copy.DELETE) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("算了") }
+                TextButton(onClick = { confirmDelete = false }) { Text(Copy.CANCEL) }
             },
         )
     }

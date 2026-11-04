@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.common
 
+import com.meayu.fanfan.domain.Copy
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -112,7 +113,7 @@ fun FoodCoverImage(
     if (loaded != null) {
         Image(
             bitmap = loaded.asImageBitmap(),
-            contentDescription = "$name 的封面",
+            contentDescription = Copy.coverDescText(name),
             modifier = modifier,
             contentScale = ContentScale.Crop,
         )
@@ -131,7 +132,7 @@ fun FoodCoverImage(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = name.firstOrNull()?.toString() ?: "饭",
+                text = name.firstOrNull()?.toString() ?: Copy.PLACEHOLDER_FIRST_CHAR,
                 style = MaterialTheme.typography.titleLarge,
                 color = foreground,
             )

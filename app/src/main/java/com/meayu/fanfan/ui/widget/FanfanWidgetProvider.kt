@@ -195,19 +195,19 @@ class FanfanWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.widget_reason, 0xFFA8A29E.toInt())
         }
         val title = when {
-            state.confirmed -> "就吃这个！"
+            state.confirmed -> Copy.CONFIRMED_TEXT
             state.foodName != null -> Copy.mealLabel(state.mealBit)
-            else -> "今天吃什么呀"
+            else -> Copy.HOME_GREETING_EMPTY
         }
         views.setTextViewText(R.id.widget_meal, title)
-        views.setTextViewText(R.id.widget_food, state.foodName ?: "点一下，帮我决定")
+        views.setTextViewText(R.id.widget_food, state.foodName ?: Copy.WIDGET_DECIDE)
         views.setTextViewText(
             R.id.widget_reason,
             when {
-                state.confirmed -> "已记录，去 App 里评价"
+                state.confirmed -> Copy.WIDGET_RATED
                 state.reason != null -> state.reason
                 state.prompt != null -> state.prompt
-                else -> "我来帮你挑，不纠结"
+                else -> Copy.WIDGET_PICK
             },
         )
         val hasResult = state.foodName != null && !state.confirmed

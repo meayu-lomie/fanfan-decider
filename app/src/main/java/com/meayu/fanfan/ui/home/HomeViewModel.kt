@@ -235,7 +235,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }.onFailure {
-                _state.update { it.copy(message = "写入失败，再试一次？") }
+                _state.update { it.copy(message = Copy.WRITE_FAILED) }
             }
         }
     }
@@ -257,7 +257,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     resetToIdle()
                 }
             }.onFailure {
-                _state.update { it.copy(message = "评价没存上，再试一次？") }
+                _state.update { it.copy(message = Copy.RATE_SAVE_FAILED) }
             }
         }
     }
@@ -272,13 +272,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     .onSuccess {
                         // 评价后封印也给撤销入口：resetToIdle 不清 message 与 undo 字段。
                         _state.update {
-                            it.copy(undoSealFood = food, message = "已封印：${food.name}")
+                            it.copy(undoSealFood = food, message = Copy.sealedText(food.name))
                         }
                         resetToIdle()
                     }
                     .onFailure {
                         // 封印失败时不要关对话框、不要假装已封印，让用户能再点一次。
-                        _state.update { it.copy(message = "封印失败，再试一次？") }
+                        _state.update { it.copy(message = Copy.SEAL_FAILED) }
                     }
             } else {
                 resetToIdle()
@@ -294,7 +294,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess { _state.update { it.copy(undoSealFood = null, message = null) } }
                 .onFailure {
                     // 解封失败时撤销入口必须留着，否则用户连重试的入口都没了。
-                    _state.update { it.copy(message = "解封失败，再试一次？") }
+                    _state.update { it.copy(message = Copy.UNSEAL_FAILED) }
                 }
         }
     }
@@ -316,7 +316,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         st.copy(card = updated)
                     }
                 }
-                .onFailure { _state.update { it.copy(message = "收藏没改上，再试一次？") } }
+                .onFailure { _state.update { it.copy(message = Copy.FAVORITE_UPDATE_FAILED) } }
         }
     }
 
@@ -331,14 +331,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                             phase = HomePhase.IDLE,
                             card = null,
                             undoSealFood = food,
-                            message = "已封印：${food.name}",
+                            message = Copy.sealedText(food.name),
                             reasonText = "",
                             shownCount = 0,
                             teaseText = null,
                         )
                     }
                 }
-                .onFailure { _state.update { it.copy(message = "封印失败，再试一次？") } }
+                .onFailure { _state.update { it.copy(message = Copy.SEAL_FAILED) } }
         }
     }
 
@@ -455,7 +455,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                 settingsStore.setBackupBannerDismissedDate(LocalDate.now().toString())
-            }.onFailure { _state.update { it.copy(message = "没关上，再试一次？") } }
+            }.onFailure { _state.update { it.copy(message = Copy.CLOSE_FAILED) } }
         }
     }
 
@@ -464,7 +464,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                 settingsStore.saveDismissedReminder(meal, LocalDate.now().toString())
-            }.onFailure { _state.update { it.copy(message = "没关上，再试一次？") } }
+            }.onFailure { _state.update { it.copy(message = Copy.CLOSE_FAILED) } }
         }
     }
 

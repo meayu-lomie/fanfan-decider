@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.kitchen
 
+import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +78,7 @@ fun KitchenScreen(
             ExtendedFloatingActionButton(
                 onClick = onAdd,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("添加") },
+                text = { Text(Copy.ADD) },
             )
         },
     ) { inner ->
@@ -88,11 +89,11 @@ fun KitchenScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Text(
-                text = "我们的小厨房",
+                text = Copy.KITCHEN_TITLE,
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                text = "只存我们会做的菜，不含外卖和店",
+                text = Copy.KITCHEN_SUBTITLE,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -107,23 +108,23 @@ fun KitchenScreen(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(
-                            text = "我家小厨房：${state.stats.totalDishes} 道菜，共做过 ${state.stats.cookedTotal} 次",
+                            text = Copy.kitchenSummaryText(state.stats.totalDishes, state.stats.cookedTotal),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = buildString {
-                                append("我会 ${state.stats.dishesByChef[KitchenChef.ME] ?: 0} 道 · ")
-                                append("对象会 ${state.stats.dishesByChef[KitchenChef.PARTNER] ?: 0} 道 · ")
-                                append("两个都会 ${state.stats.dishesByChef[KitchenChef.BOTH] ?: 0} 道")
-                            },
+                            text = Copy.chefCountsText(
+                                state.stats.dishesByChef[KitchenChef.ME] ?: 0,
+                                state.stats.dishesByChef[KitchenChef.PARTNER] ?: 0,
+                                state.stats.dishesByChef[KitchenChef.BOTH] ?: 0,
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         state.stats.topDish?.let { top ->
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "拿手菜：${top.name}（已做 ${top.cookedCount} 次）",
+                                text = Copy.topDishText(top.name, top.cookedCount),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -136,7 +137,7 @@ fun KitchenScreen(
             Button(
                 onClick = vm::pickTonight,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("今晚自己做") }
+            ) { Text(Copy.COOK_TONIGHT) }
 
             state.picked?.let { dish ->
                 Spacer(Modifier.height(12.dp))
@@ -152,15 +153,15 @@ fun KitchenScreen(
                                 append(KitchenChef.label(dish.chef))
                                 append(" · ")
                                 append(KitchenDifficulty.label(dish.difficulty))
-                                if (dish.minutes > 0) append(" · 约${dish.minutes}分钟")
-                                if (dish.cookedCount > 0) append(" · 已做${dish.cookedCount}次")
+                                if (dish.minutes > 0) append(Copy.dishMinutesText(dish.minutes))
+                                if (dish.cookedCount > 0) append(Copy.dishCookedText(dish.cookedCount))
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (dish.ingredients.isNotBlank()) {
                             Spacer(Modifier.height(8.dp))
-                            Text(text = "食材：${dish.ingredients.replace("\n", "、")}", style = MaterialTheme.typography.bodyMedium)
+                            Text(text = Copy.ingredientsText(dish.ingredients.replace("\n", "、")), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (dish.steps.isNotBlank()) {
                             Spacer(Modifier.height(8.dp))
@@ -168,10 +169,10 @@ fun KitchenScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Row {
-                            Button(onClick = vm::cookPicked) { Text("就做这个") }
+                            Button(onClick = vm::cookPicked) { Text(Copy.COOK_THIS) }
                             Spacer(Modifier.padding(horizontal = 4.dp))
-                            OutlinedButton(onClick = vm::pickTonight) { Text("换一个") }
-                            TextButton(onClick = vm::clearPicked) { Text("算了") }
+                            OutlinedButton(onClick = vm::pickTonight) { Text(Copy.SWAP_ONE) }
+                            TextButton(onClick = vm::clearPicked) { Text(Copy.CANCEL) }
                         }
                     }
                 }
@@ -183,12 +184,12 @@ fun KitchenScreen(
                 onValueChange = vm::setQuery,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("搜菜名或食材") },
+                placeholder = { Text(Copy.SEARCH_DISH_HINT) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotBlank()) {
                         IconButton(onClick = { vm.setQuery("") }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "清除搜索")
+                            Icon(Icons.Filled.Clear, contentDescription = Copy.CLEAR_SEARCH)
                         }
                     }
                 },
@@ -200,10 +201,10 @@ fun KitchenScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(
-                    KitchenChefFilter.ALL to "全部",
-                    KitchenChefFilter.ME to "我会",
-                    KitchenChefFilter.PARTNER to "对象会",
-                    KitchenChefFilter.BOTH to "两个都会",
+                    KitchenChefFilter.ALL to Copy.TAB_ALL,
+                    KitchenChefFilter.ME to Copy.CHEF_ME,
+                    KitchenChefFilter.PARTNER to Copy.CHEF_PARTNER,
+                    KitchenChefFilter.BOTH to Copy.CHEF_BOTH,
                 ).forEach { (filter, label) ->
                     FilterChip(
                         selected = state.chefFilter == filter,
@@ -218,9 +219,9 @@ fun KitchenScreen(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = if (state.query.isNotBlank()) {
-                            "没有搜到“${state.query.trim()}”，换个词试试？"
+                            Copy.emptySearchText(state.query.trim())
                         } else {
-                            "小厨房还是空的，点右下角加一道会做的菜"
+                            Copy.KITCHEN_EMPTY
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -258,8 +259,8 @@ private fun KitchenRow(dish: KitchenDish, onEdit: () -> Unit) {
                     append(KitchenChef.label(dish.chef))
                     append(" · ")
                     append(KitchenDifficulty.label(dish.difficulty))
-                    if (dish.minutes > 0) append(" · 约${dish.minutes}分钟")
-                    if (dish.cookedCount > 0) append(" · 已做${dish.cookedCount}次")
+                    if (dish.minutes > 0) append(Copy.dishMinutesText(dish.minutes))
+                    if (dish.cookedCount > 0) append(Copy.dishCookedText(dish.cookedCount))
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
