@@ -4,6 +4,9 @@
     <!-- 0.6 起新增通知权限（仅用于饭点推送提醒，用户在设置里主动打开才申请；仍无 INTERNET、无 VIBRATE、无存储权限） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 0.9.13 起新增拍照同步：把照片传到 R2（仅在用户点上传时联网）；仍无存储/相机/VIBRATE 权限 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- 外卖跳转的包可见性声明（Android 11 起必须有，否则即使装了 App 也查不到）：
          只声明 scheme，不声明包名、不做任何读取已安装应用列表的操作 -->
     <queries>

@@ -51,6 +51,13 @@ class FanApp : Application() {
             runCatching { com.meayu.fanfan.ui.reminder.ReminderScheduler.rescheduleAll(this@FanApp) }
                 .onFailure { Log.w(TAG, "饭点推送排班失败", it) }
         }
+        // 拍照同步断点续传（0.9.13）：上次没传成的照片，打开 App 时补传一次；失败保留下次再试。
+        // 不用 WorkManager（理由同上，权限口径不能脏），也不弹提示，结果留在设置页看。
+        appScope.launch {
+            runCatching {
+                com.meayu.fanfan.data.r2.R2Uploader.retryPendingIfAny(this@FanApp, settings)
+            }.onFailure { Log.w(TAG, "拍照同步断点续传失败", it) }
+        }
     }
 
     private companion object {

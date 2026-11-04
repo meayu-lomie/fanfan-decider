@@ -48,7 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.meayu.fanfan.domain.PriceLevel
+import com.meayu.fanfan.data.r2.R2Upload
 import com.meayu.fanfan.ui.theme.ThemeColor
 import com.meayu.fanfan.ui.theme.ThemeMode
 import com.meayu.fanfan.domain.SpicyLevel
@@ -72,6 +74,18 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     var partnerTabooInput by remember { mutableStateOf("") }
     var confirmImport by remember { mutableStateOf(false) }
     var pushDenied by rememberSaveable { mutableStateOf(false) }
+    // 拍照同步（R2）：R2 五件套本地态，随手填即时保存（与 nickname 同一模式）
+    var r2Account by remember { mutableStateOf<String?>(null) }
+    var r2KeyId by remember { mutableStateOf<String?>(null) }
+    var r2Secret by remember { mutableStateOf<String?>(null) }
+    var r2Bucket by remember { mutableStateOf<String?>(null) }
+    var r2Prefix by remember { mutableStateOf<String?>(null) }
+    val r2Uploading by vm.r2Uploading.collectAsStateWithLifecycle()
+    val r2PendingLarge by vm.r2PendingLarge.collectAsStateWithLifecycle()
+    val r2PendingRetry by vm.r2PendingRetry.collectAsStateWithLifecycle()
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.onPhotoPicked(uri)
+    }
     val context = LocalContext.current
     // 回到前台时重查通知权限：用户在系统设置里改完权限回来，若组合不重组，
     // 旧的“被拒绝了 / 权限已关”提示会一直残留。resume 时递增一个状态，强制重组一次。
@@ -98,6 +112,11 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
     // 首次拿到真实偏好后再灌进输入框，避免打字时光标被回写打断
     if (nickname == null && settings.nickname.isNotEmpty()) nickname = settings.nickname
+    if (r2Account == null && settings.r2AccountId.isNotEmpty()) r2Account = settings.r2AccountId
+    if (r2KeyId == null && settings.r2AccessKeyId.isNotEmpty()) r2KeyId = settings.r2AccessKeyId
+    if (r2Secret == null && settings.r2SecretAccessKey.isNotEmpty()) r2Secret = settings.r2SecretAccessKey
+    if (r2Bucket == null && settings.r2Bucket.isNotEmpty()) r2Bucket = settings.r2Bucket
+    if (r2Prefix == null && settings.r2Prefix.isNotEmpty()) r2Prefix = settings.r2Prefix
 
     LaunchedEffect(message) {
         message?.let {
@@ -411,6 +430,83 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
+            SectionTitle(Copy.PHOTO_SYNC_TITLE)
+            Text(
+                text = Copy.PHOTO_SYNC_DESC,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = r2Account ?: "",
+                onValueChange = { r2Account = it; vm.setR2AccountId(it) },
+                label = { Text(Copy.R2_ACCOUNT_ID_LABEL) },
+                placeholder = { Text(Copy.R2_ACCOUNT_ID_HINT) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = r2KeyId ?: "",
+                onValueChange = { r2KeyId = it; vm.setR2AccessKeyId(it) },
+                label = { Text(Copy.R2_KEY_ID_LABEL) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = r2Secret ?: "",
+                onValueChange = { r2Secret = it; vm.setR2SecretAccessKey(it) },
+                label = { Text(Copy.R2_SECRET_LABEL) },
+                placeholder = { Text(Copy.R2_SECRET_HINT) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = r2Bucket ?: "",
+                onValueChange = { r2Bucket = it; vm.setR2Bucket(it) },
+                label = { Text(Copy.R2_BUCKET_LABEL) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = r2Prefix ?: "",
+                onValueChange = { r2Prefix = it; vm.setR2Prefix(it) },
+                label = { Text(Copy.R2_PREFIX_LABEL) },
+                placeholder = { Text(Copy.R2_PREFIX_HINT) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { photoPicker.launch("image/*") },
+                enabled = !r2Uploading,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (r2Uploading) Copy.R2_UPLOADING else Copy.R2_PICK_PHOTO)
+            }
+            if (r2PendingRetry != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = Copy.R2_PENDING_TEXT,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { vm.retryPending() }, enabled = !r2Uploading) {
+                        Text(Copy.R2_RETRY)
+                    }
+                    TextButton(onClick = { vm.abandonPending() }, enabled = !r2Uploading) {
+                        Text(Copy.R2_CANCEL_PENDING)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            HorizontalDivider()
             SectionTitle(Copy.DATA_TITLE)
 
             Button(
@@ -471,6 +567,22 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmImport = false }) { Text(Copy.CANCEL) }
+            },
+        )
+    }
+
+    // >20MB 的照片：先确认再传（手机流量上传慢）
+    val largePhoto = r2PendingLarge
+    if (largePhoto != null) {
+        AlertDialog(
+            onDismissRequest = { vm.cancelLarge() },
+            title = { Text(Copy.R2_LARGE_TITLE) },
+            text = { Text(Copy.r2LargeText(R2Upload.formatBytes(largePhoto.size))) },
+            confirmButton = {
+                TextButton(onClick = { vm.confirmLargeAndUpload() }) { Text(Copy.R2_LARGE_OK) }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.cancelLarge() }) { Text(Copy.R2_LARGE_CANCEL) }
             },
         )
     }

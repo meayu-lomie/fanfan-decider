@@ -13,8 +13,8 @@ android {
         applicationId = "com.meayu.fanfan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 22
-        versionName = "0.9.12"
+        versionCode = 23
+        versionName = "0.9.13"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -55,6 +55,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
+    // 0.9.13 拍照同步：只用它读原图的拍摄时间（DateTimeOriginal），不解析、不转码。
+    implementation(libs.androidx.exifinterface)
 
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)

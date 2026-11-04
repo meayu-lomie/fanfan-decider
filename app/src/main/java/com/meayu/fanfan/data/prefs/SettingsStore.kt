@@ -52,6 +52,13 @@ data class Settings(
     val lastBackupAt: Long = 0L,
     // 0.8 备份横幅当天已关闭的日期，空=没关过；只关当天，第二天还会再提醒。
     val backupBannerDismissedDate: String = "",
+    // 0.9.13 拍照同步（R2 上传）：五件套 + 待重传/去重记录。
+    // 这组字段**故意不进备份**（见下方 applyAll 的注释），导入导出都不碰它们。
+    val r2AccountId: String = "",
+    val r2AccessKeyId: String = "",
+    val r2SecretAccessKey: String = "",
+    val r2Bucket: String = "",
+    val r2Prefix: String = "fanfan/",
 )
 
 class SettingsStore(private val context: Context) {
@@ -83,6 +90,18 @@ class SettingsStore(private val context: Context) {
         val PUSH_LATE_NIGHT = booleanPreferencesKey("pushLateNight")
         val LAST_BACKUP_AT = longPreferencesKey("lastBackupAt")
         val BACKUP_BANNER_DISMISSED_DATE = stringPreferencesKey("backupBannerDismissedDate")
+        // R2 拍照同步（0.9.13）：五件套 + 断点续传记录 + 已传指纹。都不进备份。
+        val R2_ACCOUNT_ID = stringPreferencesKey("r2AccountId")
+        val R2_ACCESS_KEY_ID = stringPreferencesKey("r2AccessKeyId")
+        val R2_SECRET_ACCESS_KEY = stringPreferencesKey("r2SecretAccessKey")
+        val R2_BUCKET = stringPreferencesKey("r2Bucket")
+        val R2_PREFIX = stringPreferencesKey("r2Prefix")
+        val R2_PENDING_PATH = stringPreferencesKey("r2PendingPath")
+        val R2_PENDING_KEY = stringPreferencesKey("r2PendingKey")
+        val R2_PENDING_SIZE = longPreferencesKey("r2PendingSize")
+        val R2_PENDING_TAKEN_AT = longPreferencesKey("r2PendingTakenAt")
+        val R2_PENDING_CONTENT_TYPE = stringPreferencesKey("r2PendingContentType")
+        val R2_UPLOADED_FINGERPRINTS = stringSetPreferencesKey("r2UploadedFingerprints")
     }
 
     val flow: Flow<Settings> = context.settingsDataStore.data.map { p ->
@@ -113,6 +132,11 @@ class SettingsStore(private val context: Context) {
             pushLateNight = p[Keys.PUSH_LATE_NIGHT] ?: false,
             lastBackupAt = p[Keys.LAST_BACKUP_AT] ?: 0L,
             backupBannerDismissedDate = p[Keys.BACKUP_BANNER_DISMISSED_DATE] ?: "",
+            r2AccountId = p[Keys.R2_ACCOUNT_ID] ?: "",
+            r2AccessKeyId = p[Keys.R2_ACCESS_KEY_ID] ?: "",
+            r2SecretAccessKey = p[Keys.R2_SECRET_ACCESS_KEY] ?: "",
+            r2Bucket = p[Keys.R2_BUCKET] ?: "",
+            r2Prefix = p[Keys.R2_PREFIX] ?: "fanfan/",
         )
     }
 
@@ -178,6 +202,70 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setBackupBannerDismissedDate(value: String) {
         context.settingsDataStore.edit { it[Keys.BACKUP_BANNER_DISMISSED_DATE] = value }
+    }
+
+    suspend fun setR2AccountId(value: String) {
+        context.settingsDataStore.edit { it[Keys.R2_ACCOUNT_ID] = value }
+    }
+
+    suspend fun setR2AccessKeyId(value: String) {
+        context.settingsDataStore.edit { it[Keys.R2_ACCESS_KEY_ID] = value }
+    }
+
+    suspend fun setR2SecretAccessKey(value: String) {
+        context.settingsDataStore.edit { it[Keys.R2_SECRET_ACCESS_KEY] = value }
+    }
+
+    suspend fun setR2Bucket(value: String) {
+        context.settingsDataStore.edit { it[Keys.R2_BUCKET] = value }
+    }
+
+    suspend fun setR2Prefix(value: String) {
+        context.settingsDataStore.edit { it[Keys.R2_PREFIX] = value }
+    }
+
+    /** 断点续传记录：上传失败时记下内部临时文件的路径与它要用的 key，重启后还能续。 */
+    val r2Pending: Flow<com.meayu.fanfan.data.r2.PendingPhoto?> =
+        context.settingsDataStore.data.map { p ->
+            val path = p[Keys.R2_PENDING_PATH]?.takeIf { it.isNotBlank() } ?: return@map null
+            com.meayu.fanfan.data.r2.PendingPhoto(
+                filePath = path,
+                key = p[Keys.R2_PENDING_KEY] ?: "",
+                size = p[Keys.R2_PENDING_SIZE] ?: 0L,
+                takenAtUnix = p[Keys.R2_PENDING_TAKEN_AT]?.takeIf { it > 0L },
+                contentType = p[Keys.R2_PENDING_CONTENT_TYPE] ?: "",
+            )
+        }
+
+    suspend fun setR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto?) {
+        context.settingsDataStore.edit { p ->
+            if (photo == null) {
+                p.remove(Keys.R2_PENDING_PATH)
+                p.remove(Keys.R2_PENDING_KEY)
+                p.remove(Keys.R2_PENDING_SIZE)
+                p.remove(Keys.R2_PENDING_TAKEN_AT)
+                p.remove(Keys.R2_PENDING_CONTENT_TYPE)
+            } else {
+                p[Keys.R2_PENDING_PATH] = photo.filePath
+                p[Keys.R2_PENDING_KEY] = photo.key
+                p[Keys.R2_PENDING_SIZE] = photo.size
+                p[Keys.R2_PENDING_TAKEN_AT] = photo.takenAtUnix ?: 0L
+                p[Keys.R2_PENDING_CONTENT_TYPE] = photo.contentType
+            }
+        }
+    }
+
+    /** 已传指纹（内容 SHA-256），防同一张照片重复上传。 */
+    val r2Fingerprints: Flow<Set<String>> =
+        context.settingsDataStore.data.map { it[Keys.R2_UPLOADED_FINGERPRINTS] ?: emptySet() }
+
+    suspend fun addR2Fingerprint(fingerprint: String) {
+        context.settingsDataStore.edit { p ->
+            val next = (p[Keys.R2_UPLOADED_FINGERPRINTS] ?: emptySet()) + fingerprint
+            // Set 无序，超过上限就整体裁掉一半：这是“近似去重”的登记，不可一条条删。
+            p[Keys.R2_UPLOADED_FINGERPRINTS] =
+                if (next.size > 500) next.take(250).toSet() else next
+        }
     }
 
     suspend fun setRememberCrossDay(value: Boolean) {
