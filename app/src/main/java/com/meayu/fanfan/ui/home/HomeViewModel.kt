@@ -400,6 +400,30 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         saveSelection(_state.value.mealBit, next)
     }
 
+    /** 小厨房推荐：从 kitchen_dishes 挑一道今晚自己做 */
+    fun cookTonightDish() {
+        viewModelScope.launch {
+            runCatching {
+                val now = System.currentTimeMillis()
+                val dishes = fanApp.database.kitchenDishDao().allOnce()
+                val taboo = prefs.tabooWords
+                val lastChef: String? = null // 本期不追踪上次主厨，仅按久没做权重
+                val pick = com.meayu.fanfan.domain.KitchenRecommend.pickCombinedKitchenDish(
+                    dishes = dishes, shown = emptySet(), now = now,
+                    random = random, tabooWords = taboo, lastChef = lastChef,
+                ) ?: throw IllegalStateException("no dish")
+                fanApp.database.kitchenDishDao().markCooked(pick.id, now)
+                _state.update { it.copy(message = Copy.cookedTonightText(pick.name)) }
+            }.onFailure { e ->
+                if (e is IllegalStateException) {
+                    _state.update { it.copy(message = Copy.KITCHEN_TABOO_HINT) }
+                } else {
+                    _state.update { it.copy(message = Copy.SAVE_FAILED) }
+                }
+            }
+        }
+    }
+
     /** 空菜单时 offered 示例包：一键导入 10 条 starter，可删（幂等：已导入按 seedKey 跳过） */
     fun importStarter() {
         viewModelScope.launch {

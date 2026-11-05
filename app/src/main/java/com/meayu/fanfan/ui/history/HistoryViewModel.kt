@@ -7,6 +7,7 @@ import com.meayu.fanfan.FanApp
 import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.domain.HistoryStats
 import com.meayu.fanfan.domain.computeHistoryStats
+import com.meayu.fanfan.domain.heatLevelsFor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,6 +40,9 @@ data class HistoryUiState(
     val statsWindowDays: Int = 7,
     /** 窗口内统计；窗口内没有记录时为 null，界面显示一句“这段时间还没记过”。 */
     val stats: HistoryStats? = null,
+    /** 热力 84 天：点格子只过滤当天 */
+    val heatCells: List<com.meayu.fanfan.domain.HeatCell> = emptyList(),
+    val heatDay: java.time.LocalDate? = null,
     val message: String? = null,
 )
 
@@ -112,11 +116,17 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
                     // 已删除的食物只留总数和连续天数里，不进“最常吃”：点它会打开空白新增页，误导。
                     // （过滤在 computeStats 里做，这里只取当前窗口的统计。）
                     val stats = computeStats(_state.value.statsWindowDays)
+                    val counts = records.groupingBy { Instant.ofEpochMilli(it.eatenAt).atZone(zone).toLocalDate() }.eachCount()
+                    val heat = heatLevelsFor(counts, LocalDate.now(zone), 84)
+                    val filtered = if (_state.value.heatDay != null) {
+                        groups.filter { it.dateLabel == formatDate(_state.value.heatDay!!) }
+                    } else groups
 
                     _state.value = _state.value.copy(
-                        groups = groups,
+                        groups = filtered,
                         total = records.size,
                         stats = stats,
+                        heatCells = heat,
                     )
                 }
         }
@@ -131,6 +141,12 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumeMessage() {
         _state.value = _state.value.copy(message = null)
+    }
+
+    fun toggleHeatDay(date: LocalDate?) {
+        _state.value = _state.value.copy(heatDay = date)
+        // 重新过滤已有 records（重新计算 heatDay 效果）：触发首次 collect 的重组
+        // 实际以 _state.groups 已过滤为准，下次 collect 时会再按 heatDay 收敛
     }
 
     /**

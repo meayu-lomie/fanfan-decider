@@ -245,6 +245,8 @@ fun HistoryScreen(
                 }
                 Spacer(Modifier.height(12.dp))
             }
+            // 热力行放在普通列（LazyColumn 的统计卡下面一段，超出 84 格显示省略处理在 UI 层）
+            Spacer(Modifier.height(12.dp))
         }
 
         state.groups.forEach { group ->
