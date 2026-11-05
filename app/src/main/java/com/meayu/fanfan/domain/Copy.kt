@@ -147,6 +147,9 @@ object Copy {
     fun homeGreeting(nickname: String) = "今天吃什么呀，$nickname"
     const val HOME_MEAL_TITLE = "餐次"
     const val HOME_FILTER_TITLE = "筛选（清淡与能吃辣只能二选一）"
+    fun homeSubtitleLine(dateText: String, mealText: String) = "$dateText · 这一顿是$mealText"
+    const val QUICK_DECIDE = "随便吃一个"
+    const val BROWSE_MENU = "看看菜单"
     const val SHARE_LATEST_BACKUP = "分享最新备份"
     const val DECIDE_FOR_ME = "帮我决定"
     const val HOME_EMPTY_DECIDE = "点下面那个大按钮\n帮我挑一个"
@@ -343,12 +346,31 @@ object Copy {
     }
     fun importFailedText(detail: String) = "导入失败，原数据没动：$detail"
 
+    // 价格 / 辣度标签（PriceLevel / SpicyLevel 委托到这里，docs/04 §1.4/§1.5）
+    const val PRICE_CHEAP = "便宜"
+    const val PRICE_MEDIUM = "适中"
+    const val PRICE_EXPENSIVE = "贵"
+    const val PRICE_UNKNOWN = "未知"
+    const val SPICY_NONE = "不辣"
+    const val SPICY_MILD = "微辣"
+    const val SPICY_MEDIUM = "中辣"
+    const val SPICY_HOT = "特辣"
+    const val SPICY_UNKNOWN = "未知"
+
+    // 历史统计单位（History 直接用，别手写“顿”）
+    const val HISTORY_MEAL_UNIT = "顿"
+    const val HISTORY_STREAK_UNIT = "连续天"
+
     // 主题（移动端设置页显示用；枚举 label 仅作内部标识，不再是显示文案的事实源）
-    const val THEME_WARM = "番茄"
-    const val THEME_PINK = "草莓"
-    const val THEME_BLUE = "蓝莓"
-    const val THEME_GREEN = "抹茶"
-    const val THEME_PURPLE = "葡萄"
+    const val THEME_MIST = "雾蓝"
+    const val THEME_DAIQING = "黛青"
+    const val THEME_DUSK = "暮紫"
+    const val THEME_TURQUOISE = "松石"
+    const val THEME_AMBER = "琥珀"
+    const val THEME_GRAPHITE = "石墨"
+    const val THEME_PINK = "浅粉"
+    const val THEME_WALLPAPER = "跟随壁纸"
+    const val THEME_WALLPAPER_HINT = "仅安卓 12 及以上跟随壁纸，低版本回退雾蓝"
     const val THEME_SYSTEM = "跟随系统"
     const val THEME_LIGHT = "浅色"
     const val THEME_DARK = "深色"

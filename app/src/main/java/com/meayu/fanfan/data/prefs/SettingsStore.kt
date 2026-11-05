@@ -26,8 +26,8 @@ data class Settings(
     val avoidRepeatDays: Int = 3,
     val seedVersion: Int = 0,
     val removedSeedKeys: Set<String> = emptySet(),
-    // 0.3 主题：配色 id（warm/pink/blue/green/purple）、明暗 id（system/light/dark）。
-    val themeColor: String = "warm",
+    // 0.3 主题：配色 id（mist/daiqing/dusk/turquoise/amber/graphite/wallpaper/pink）、明暗 id（system/light/dark）。
+    val themeColor: String = "pink",
     val themeMode: String = "system",
     // 0.3 餐次记忆：跨天开关默认关；上次选择默认 -1/空日期表示没存过。
     val rememberCrossDay: Boolean = false,
@@ -114,7 +114,7 @@ class SettingsStore(private val context: Context) {
             avoidRepeatDays = p[Keys.AVOID_REPEAT_DAYS] ?: 3,
             seedVersion = p[Keys.SEED_VERSION] ?: 0,
             removedSeedKeys = p[Keys.REMOVED_SEED_KEYS] ?: emptySet(),
-            themeColor = p[Keys.THEME_COLOR] ?: "warm",
+            themeColor = p[Keys.THEME_COLOR] ?: "pink",
             themeMode = p[Keys.THEME_MODE] ?: "system",
             rememberCrossDay = p[Keys.REMEMBER_CROSS_DAY] ?: false,
             lastMealBit = p[Keys.LAST_MEAL_BIT] ?: -1,

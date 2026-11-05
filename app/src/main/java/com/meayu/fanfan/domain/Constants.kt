@@ -64,10 +64,10 @@ object PriceLevel {
     const val EXPENSIVE = 3
 
     fun label(level: Int): String = when (level) {
-        CHEAP -> "便宜"
-        MEDIUM -> "适中"
-        EXPENSIVE -> "贵"
-        else -> "未知"
+        CHEAP -> Copy.PRICE_CHEAP
+        MEDIUM -> Copy.PRICE_MEDIUM
+        EXPENSIVE -> Copy.PRICE_EXPENSIVE
+        else -> Copy.PRICE_UNKNOWN
     }
 }
 
@@ -79,11 +79,11 @@ object SpicyLevel {
     const val HOT = 3
 
     fun label(level: Int): String = when (level) {
-        NONE -> "不辣"
-        MILD -> "微辣"
-        MEDIUM -> "中辣"
-        HOT -> "特辣"
-        else -> "未知"
+        NONE -> Copy.SPICY_NONE
+        MILD -> Copy.SPICY_MILD
+        MEDIUM -> Copy.SPICY_MEDIUM
+        HOT -> Copy.SPICY_HOT
+        else -> Copy.SPICY_UNKNOWN
     }
 }
 

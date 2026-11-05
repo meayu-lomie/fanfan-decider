@@ -94,7 +94,7 @@ fun FoodEditScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
@@ -124,7 +124,7 @@ fun FoodEditScreen(
                 .fillMaxSize()
                 .padding(inner)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             OutlinedTextField(
                 value = draft.name,
@@ -132,6 +132,7 @@ fun FoodEditScreen(
                 label = { Text(Copy.FOOD_NAME_LABEL) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
             )
 
             Spacer(Modifier.height(16.dp))
@@ -140,7 +141,7 @@ fun FoodEditScreen(
                 FoodCoverImage(
                     coverUri = draft.coverUri,
                     name = draft.name.ifBlank { Copy.COVER_TITLE },
-                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)),
+                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(20.dp)),
                     category = draft.category,
                     sampleTargetDp = 180.dp,
                 )
@@ -228,6 +229,7 @@ fun FoodEditScreen(
                         tagInput = ""
                     }),
                     modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
                 )
                 Spacer(Modifier.padding(horizontal = 6.dp))
                 TextButton(onClick = {
@@ -263,6 +265,13 @@ fun FoodEditScreen(
                 onValueChange = { vm.setSpicy(it.toInt()) },
                 valueRange = 0f..3f,
                 steps = 2,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTickColor = MaterialTheme.colorScheme.primary,
+                    inactiveTickColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                ),
             )
 
             SectionTitle(Copy.priceTitle(PriceLevel.label(draft.priceLevel)))
@@ -271,6 +280,13 @@ fun FoodEditScreen(
                 onValueChange = { vm.setPrice(it.toInt()) },
                 valueRange = 1f..3f,
                 steps = 1,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTickColor = MaterialTheme.colorScheme.primary,
+                    inactiveTickColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                ),
             )
 
             Spacer(Modifier.height(8.dp))
@@ -299,7 +315,7 @@ fun FoodEditScreen(
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { vm.save() },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text(Copy.SAVE) }
             Spacer(Modifier.height(24.dp))
         }
@@ -308,6 +324,8 @@ fun FoodEditScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
+            shape = RoundedCornerShape(28.dp),
+            tonalElevation = 0.dp,
             title = { Text(Copy.DELETE_DISH_TITLE) },
             text = {
                 Text(
@@ -319,10 +337,16 @@ fun FoodEditScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    vm.delete()
-                }) { Text(Copy.DELETE) }
+                Button(
+                    onClick = {
+                        confirmDelete = false
+                        vm.delete()
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text(Copy.DELETE) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text(Copy.CANCEL) }
@@ -335,7 +359,7 @@ fun FoodEditScreen(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium,
+        style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(4.dp))

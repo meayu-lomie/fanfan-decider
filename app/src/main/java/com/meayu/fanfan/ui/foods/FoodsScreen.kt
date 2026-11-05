@@ -17,19 +17,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +64,7 @@ import com.meayu.fanfan.domain.CATEGORIES
 import com.meayu.fanfan.domain.FoodKind
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.ui.common.FoodCoverImage
+import com.meayu.fanfan.ui.common.SpicyFlames
 import com.meayu.fanfan.domain.SpicyLevel
 
 @Composable
@@ -76,13 +83,14 @@ fun FoodsScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text(Copy.ADD) },
+                shape = RoundedCornerShape(20.dp),
             )
         },
     ) { inner ->
@@ -97,7 +105,9 @@ fun FoodsScreen(
                 onValueChange = vm::setQuery,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
                 placeholder = { Text(Copy.SEARCH_HINT) },
+                label = { Text(Copy.SEARCH_HINT) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotBlank()) {
@@ -145,20 +155,20 @@ fun FoodsScreen(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
+                com.meayu.fanfan.ui.common.SelectedChip(
                     selected = state.tab == FoodsTab.ALL,
                     onClick = { vm.setTab(FoodsTab.ALL) },
-                    label = { Text(Copy.TAB_ALL) },
+                    label = Copy.TAB_ALL,
                 )
-                FilterChip(
+                com.meayu.fanfan.ui.common.SelectedChip(
                     selected = state.tab == FoodsTab.FAVORITE,
                     onClick = { vm.setTab(FoodsTab.FAVORITE) },
-                    label = { Text(Copy.TAB_FAVORITE) },
+                    label = Copy.TAB_FAVORITE,
                 )
-                FilterChip(
+                com.meayu.fanfan.ui.common.SelectedChip(
                     selected = state.tab == FoodsTab.BLOCKED,
                     onClick = { vm.setTab(FoodsTab.BLOCKED) },
-                    label = { Text(Copy.SEAL_SWITCH_LABEL) },
+                    label = Copy.SEAL_SWITCH_LABEL,
                 )
             }
 
@@ -180,22 +190,66 @@ fun FoodsScreen(
                     state.tab == FoodsTab.ALL && state.category == null -> Copy.EMPTY_ONLY_SEALED
                     else -> Copy.EMPTY_CATEGORY
                 }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = emptyText,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+                    if (state.total == 0) {
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = onAdd) { Text(Copy.GO_ADD) }
+                    }
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 88.dp),
                 ) {
-                    items(state.items, key = { it.id }) { food ->
-                        FoodRow(food = food, onEdit = { onEdit(food.id) }, onAddToKitchen = { vm.addToKitchen(food) })
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    itemsIndexed(state.items, key = { _, it -> it.id }) { index, food ->
+                        // 列表错峰（dsh-go stagger 30ms / 上升 8dp，前 8 项）：只做装饰，不阻塞点击。
+                        // 减少动效时跳过，不重播（滚动回滚不再重放）。
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val animatorScale = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+                        val anim = remember(food.id) { androidx.compose.animation.core.Animatable(1f) }
+                        androidx.compose.runtime.LaunchedEffect(food.id) {
+                            if (animatorScale == 0f) {
+                                anim.snapTo(1f)
+                            } else {
+                                anim.snapTo(0f)
+                                anim.animateTo(
+                                    1f,
+                                    androidx.compose.animation.core.tween(
+                                        durationMillis = com.meayu.fanfan.ui.theme.AppMotion.QUICK_MS,
+                                        delayMillis = minOf(index, com.meayu.fanfan.ui.theme.AppMotion.STAGGER_LIMIT) * com.meayu.fanfan.ui.theme.AppMotion.STAGGER_MS,
+                                    ),
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier.graphicsLayer {
+                                val p = anim.value
+                                scaleX = 0.97f + 0.03f * p
+                                scaleY = 0.97f + 0.03f * p
+                                alpha = p
+                                translationY = (1f - p) * 8f
+                            },
+                        ) {
+                            FoodRow(food = food, onEdit = { onEdit(food.id) }, onAddToKitchen = { vm.addToKitchen(food) })
+                        }
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
@@ -205,48 +259,80 @@ fun FoodsScreen(
 
 @Composable
 private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) {
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onEdit() }
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable { onEdit() },
+        colors = CardDefaults.cardColors(
+            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
+            } else {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
+            },
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            0.5.dp,
+            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            },
+        ),
+        shape = RoundedCornerShape(14.dp),
     ) {
-        FoodCoverImage(
-            coverUri = food.coverUri,
-            name = food.name,
-            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
-            category = food.category,
-            sampleTargetDp = 56.dp,
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = food.name, style = MaterialTheme.typography.bodyLarge)
-                if (food.isFavorite) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FoodCoverImage(
+                coverUri = food.coverUri,
+                name = food.name,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)),
+                category = food.category,
+                sampleTargetDp = 64.dp,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = food.name, style = MaterialTheme.typography.bodyLarge)
+                    if (food.isFavorite) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = Copy.FAVORITE_DONE,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = " ❤",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = buildString {
+                            append(food.category)
+                            append(" · ")
+                            append(PriceLevel.label(food.priceLevel))
+                            append(" · ")
+                            append(SpicyLevel.label(food.spicy))
+                            if (food.kind == FoodKind.BRAND) append(Copy.BRAND_SUFFIX)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (food.spicy > 0) {
+                        Spacer(Modifier.width(6.dp))
+                        SpicyFlames(level = food.spicy)
+                    }
                 }
             }
-            Text(
-                text = buildString {
-                    append(food.category)
-                    append(" · ")
-                    append(PriceLevel.label(food.priceLevel))
-                    append(" · ")
-                    append(SpicyLevel.label(food.spicy))
-                    if (food.kind == FoodKind.BRAND) append(Copy.BRAND_SUFFIX)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        TextButton(onClick = onAddToKitchen) { Text(Copy.ADD_TO_KITCHEN, maxLines = 1) }
-        IconButton(onClick = onEdit) {
-            Icon(Icons.Filled.Create, contentDescription = Copy.EDIT)
+            TextButton(onClick = onAddToKitchen) { Text(Copy.ADD_TO_KITCHEN, maxLines = 1) }
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Filled.Create, contentDescription = Copy.EDIT)
+            }
         }
     }
 }

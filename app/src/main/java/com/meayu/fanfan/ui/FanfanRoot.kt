@@ -1,6 +1,14 @@
 package com.meayu.fanfan.ui
 
+import android.provider.Settings
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -15,9 +23,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -32,6 +42,7 @@ import com.meayu.fanfan.ui.foods.FoodsScreen
 import com.meayu.fanfan.ui.history.HistoryScreen
 import com.meayu.fanfan.ui.home.HomeScreen
 import com.meayu.fanfan.ui.settings.SettingsScreen
+import com.meayu.fanfan.R
 
 private data class TabItem(
     val route: String,
@@ -40,12 +51,11 @@ private data class TabItem(
 )
 
 private val tabs = listOf(
-    TabItem("home", Copy.TAB_HOME) { Icon(Icons.Filled.Home, contentDescription = null) },
-    TabItem("foods", Copy.TAB_FOODS) { Icon(Icons.Filled.List, contentDescription = null) },
-    // 核心图标库里没有做饭图标，小厨房用 emoji 当图标，不为这一个图标拉 extended 图标库。
-    TabItem("kitchen", Copy.TAB_KITCHEN) { Text("🍳", fontSize = 24.sp) },
-    TabItem("history", Copy.TAB_HISTORY) { Icon(Icons.Filled.DateRange, contentDescription = null) },
-    TabItem("settings", Copy.TAB_SETTINGS) { Icon(Icons.Filled.Settings, contentDescription = null) },
+    TabItem("home", Copy.TAB_HOME) { Icon(Icons.Filled.Home, contentDescription = Copy.TAB_HOME) },
+    TabItem("foods", Copy.TAB_FOODS) { Icon(Icons.Filled.List, contentDescription = Copy.TAB_FOODS) },
+    TabItem("kitchen", Copy.TAB_KITCHEN) { Icon(painterResource(R.drawable.ic_kitchen), contentDescription = Copy.TAB_KITCHEN) },
+    TabItem("history", Copy.TAB_HISTORY) { Icon(Icons.Filled.DateRange, contentDescription = Copy.TAB_HISTORY) },
+    TabItem("settings", Copy.TAB_SETTINGS) { Icon(Icons.Filled.Settings, contentDescription = Copy.TAB_SETTINGS) },
 )
 
 @Composable
@@ -53,17 +63,25 @@ fun FanfanRoot() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val context = LocalContext.current
+    val animatorScale = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }
+    val enterMs = if (animatorScale == 0f) 0 else com.meayu.fanfan.ui.theme.AppMotion.QUICK_MS
+    val exitMs = if (animatorScale == 0f) 0 else com.meayu.fanfan.ui.theme.AppMotion.QUICK_MS
+    val pushMs = if (animatorScale == 0f) 0 else com.meayu.fanfan.ui.theme.AppMotion.PUSH_MS
 
     val showBottomBar = currentRoute?.startsWith("foodEdit") != true && currentRoute?.startsWith("kitchenEdit") != true
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
             if (showBottomBar) {
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 tonalElevation = 0.dp,
-            ) {
-                tabs.forEach { tab ->
+                modifier = androidx.compose.ui.Modifier.height(64.dp),
+            ) {                tabs.forEach { tab ->
                     NavigationBarItem(
                         selected = currentRoute == tab.route,
                         onClick = {
@@ -73,11 +91,11 @@ fun FanfanRoot() {
                                 restoreState = true
                             }
                         },
-                        icon = tab.icon,
+                        icon = { tab.icon() },
                         label = { Text(tab.label) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -92,8 +110,17 @@ fun FanfanRoot() {
             navController = navController,
             startDestination = "home",
             modifier = Modifier.padding(inner),
+            enterTransition = { fadeIn(tween(enterMs)) },
+            exitTransition = { fadeOut(tween(exitMs)) },
+            popEnterTransition = { fadeIn(tween(enterMs)) },
+            popExitTransition = { fadeOut(tween(exitMs)) },
         ) {
-            composable("home") { HomeScreen(onAddFood = { navController.navigate("foodEdit?foodId=-1") }) }
+            composable("home") {
+                HomeScreen(
+                    onAddFood = { navController.navigate("foodEdit?foodId=-1") },
+                    onBrowseFoods = { navController.navigate("foods") { launchSingleTop = true } },
+                )
+            }
             composable("foods") {
                 FoodsScreen(
                     onEdit = { id -> navController.navigate("foodEdit?foodId=$id") },
@@ -108,6 +135,10 @@ fun FanfanRoot() {
                         defaultValue = -1L
                     },
                 ),
+                enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
+                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
+                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
+                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
             ) { entry ->
                 val foodId = entry.arguments?.getLong("foodId") ?: -1L
                 FoodEditScreen(
@@ -129,6 +160,10 @@ fun FanfanRoot() {
                         defaultValue = -1L
                     },
                 ),
+                enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
+                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
+                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
+                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
             ) { entry ->
                 val dishId = entry.arguments?.getLong("dishId") ?: -1L
                 KitchenEditScreen(
@@ -139,6 +174,7 @@ fun FanfanRoot() {
             composable("history") {
                 HistoryScreen(
                     onFoodClick = { id -> navController.navigate("foodEdit?foodId=$id") },
+                    onGoHome = { navController.navigate("home") { launchSingleTop = true } },
                 )
             }
             composable("settings") { SettingsScreen() }

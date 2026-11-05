@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -134,7 +136,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     ) { uri -> uri?.let(vm::import) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { inner ->
         Column(
@@ -142,7 +144,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(inner)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
         ) {
             SectionTitle(Copy.APPEARANCE_TITLE)
             Text(
@@ -160,17 +162,26 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                         label = {
                             Text(
                                 when (color) {
-                                    ThemeColor.WARM -> Copy.THEME_WARM
+                                    ThemeColor.MIST -> Copy.THEME_MIST
+                                    ThemeColor.DAIQING -> Copy.THEME_DAIQING
+                                    ThemeColor.DUSK -> Copy.THEME_DUSK
+                                    ThemeColor.TURQUOISE -> Copy.THEME_TURQUOISE
+                                    ThemeColor.AMBER -> Copy.THEME_AMBER
+                                    ThemeColor.GRAPHITE -> Copy.THEME_GRAPHITE
                                     ThemeColor.PINK -> Copy.THEME_PINK
-                                    ThemeColor.BLUE -> Copy.THEME_BLUE
-                                    ThemeColor.GREEN -> Copy.THEME_GREEN
-                                    ThemeColor.PURPLE -> Copy.THEME_PURPLE
+                                    ThemeColor.WALLPAPER -> Copy.THEME_WALLPAPER
                                 }
                             )
                         },
                     )
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = Copy.THEME_WALLPAPER_HINT,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = Copy.DARK_MODE_LABEL,
@@ -228,6 +239,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 onValueChange = { vm.setMaxSpicy(it.toInt()) },
                 valueRange = 0f..3f,
                 steps = 2,
+                modifier = Modifier.semantics { contentDescription = Copy.SPICY_MAX_LABEL + "：" + SpicyLevel.label(settings.maxSpicy) },
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,6 +255,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 onValueChange = { vm.setMaxPrice(it.toInt()) },
                 valueRange = 1f..3f,
                 steps = 1,
+                modifier = Modifier.semantics { contentDescription = Copy.BUDGET_MAX_LABEL + "：" + PriceLevel.label(settings.maxPrice) },
             )
 
             Spacer(Modifier.height(4.dp))
@@ -557,6 +570,8 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     if (confirmImport) {
         AlertDialog(
             onDismissRequest = { confirmImport = false },
+            shape = RoundedCornerShape(28.dp),
+            tonalElevation = 0.dp,
             title = { Text(Copy.IMPORT_TITLE) },
             text = { Text(Copy.IMPORT_TEXT) },
             confirmButton = {
@@ -576,6 +591,8 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     if (largePhoto != null) {
         AlertDialog(
             onDismissRequest = { vm.cancelLarge() },
+            shape = RoundedCornerShape(28.dp),
+            tonalElevation = 0.dp,
             title = { Text(Copy.R2_LARGE_TITLE) },
             text = { Text(Copy.r2LargeText(R2Upload.formatBytes(largePhoto.size))) },
             confirmButton = {
@@ -594,7 +611,7 @@ private fun SliderValueBadge(text: String) {
     // 滑的时候标题和数值都在视线里，不用松手看。
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
     ) {
         Text(
             text = text,
@@ -610,7 +627,8 @@ private fun SectionTitle(text: String) {
     Spacer(Modifier.height(12.dp))
     Text(
         text = text,
-        style = MaterialTheme.typography.titleLarge,
+        style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(8.dp))
 }

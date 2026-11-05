@@ -1,9 +1,12 @@
 package com.meayu.fanfan.ui.home
 
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,16 +24,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -46,8 +56,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +69,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.ui.common.FoodCoverImage
+import com.meayu.fanfan.ui.common.SpicyFlames
 import com.meayu.fanfan.domain.FoodKind
 import com.meayu.fanfan.domain.MealBits
 import com.meayu.fanfan.domain.TakeoutPlatform
@@ -64,7 +78,7 @@ import com.meayu.fanfan.domain.RatingValue
 import com.meayu.fanfan.domain.SpicyLevel
 
 @Composable
-fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
+fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBrowseFoods: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val haptics = LocalHapticFeedback.current
@@ -95,8 +109,15 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(snackbar) { snackbarData ->
+                Snackbar(
+                    snackbarData = snackbarData,
+                    shape = RoundedCornerShape(14.dp),
+                )
+            }
+        },
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
     ) { inner ->
         // 0.9.11 起整页滚动：以前只有结果卡那块 Box（weight=1f）内部滚动，
         // 上面标题、餐次、筛选固定占高，卡片一高（带封面 + 外卖三按钮）底部就容易被挤出可视区，
@@ -106,12 +127,25 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
+            val today = remember { java.time.LocalDate.now() }
+            val weekday = remember(today) {
+                Copy.WEEKDAY_LABELS[(today.dayOfWeek.value - 1).coerceIn(0, 6)]
+            }
             Text(
                 text = if (state.nickname.isBlank()) Copy.HOME_GREETING_EMPTY else Copy.homeGreeting(state.nickname),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = Copy.homeSubtitleLine(
+                    Copy.dateLabelText(today.year, today.monthValue, today.dayOfMonth, weekday),
+                    Copy.mealLabel(state.mealBit),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(16.dp))
@@ -120,7 +154,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
             // 互斥也在分组里说清楚了：清淡和能吃辣同属口味，点一个另一个自动取消。
             Text(
                 text = Copy.HOME_MEAL_TITLE,
-                style = MaterialTheme.typography.bodyMedium,
+                style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
@@ -129,7 +163,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
             Spacer(Modifier.height(12.dp))
             Text(
                 text = Copy.HOME_FILTER_TITLE,
-                style = MaterialTheme.typography.bodyMedium,
+                style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
@@ -148,7 +182,12 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
-                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         if (showBackupBanner) {
@@ -193,7 +232,15 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
             Spacer(Modifier.height(16.dp))
 
             when (state.phase) {
-                HomePhase.IDLE -> IdleHint(hasFoods = state.hasFoods, onAddFood = onAddFood)
+                HomePhase.IDLE -> IdleHint(
+                    hasFoods = state.hasFoods,
+                    onAddFood = onAddFood,
+                    onDecide = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vm.decide()
+                    },
+                    onBrowse = onBrowseFoods,
+                )
 
                 HomePhase.REVEALING, HomePhase.REVEALED -> FoodCard(
                     state = state,
@@ -222,16 +269,24 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
 
             if (state.phase == HomePhase.IDLE) {
                 Spacer(Modifier.height(16.dp))
+                val decideInteraction = remember { MutableInteractionSource() }
+                val decidePressed by decideInteraction.collectIsPressedAsState()
                 Button(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.decide()
                     },
+                    interactionSource = decideInteraction,
                     modifier = Modifier
                         .fillMaxWidth(0.8f)
-                        .height(56.dp)
+                        .height(50.dp)
+                        .graphicsLayer {
+                            val s = if (decidePressed) 0.97f else 1f
+                            scaleX = s
+                            scaleY = s
+                        }
                         .align(Alignment.CenterHorizontally),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Text(Copy.DECIDE_FOR_ME, style = MaterialTheme.typography.labelLarge)
                 }
@@ -246,13 +301,21 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
     if (sealTargetFood != null) {
         AlertDialog(
             onDismissRequest = { sealTargetFood = null },
+            shape = RoundedCornerShape(28.dp),
+            tonalElevation = 0.dp,
             title = { Text(Copy.SEAL_CONFIRM_TITLE) },
             text = { Text(Copy.SEAL_CONFIRM_TEXT) },
             confirmButton = {
-                TextButton(onClick = {
-                    sealTargetFood?.let(vm::sealFromCard)
-                    sealTargetFood = null
-                }) { Text(Copy.SEAL_CONFIRM_OK) }
+                Button(
+                    onClick = {
+                        sealTargetFood?.let(vm::sealFromCard)
+                        sealTargetFood = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text(Copy.SEAL_CONFIRM_OK) }
             },
             dismissButton = {
                 TextButton(onClick = { sealTargetFood = null }) { Text(Copy.CANCEL) }
@@ -264,6 +327,8 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
     if (state.sealAskFood != null) {
         AlertDialog(
             onDismissRequest = { vm.answerSeal(false) },
+            shape = RoundedCornerShape(28.dp),
+            tonalElevation = 0.dp,
             title = { Text(Copy.SEAL_AFTER_NEVER_TITLE) },
             text = { Text(Copy.SEAL_AFTER_NEVER_TEXT) },
             confirmButton = {
@@ -274,6 +339,36 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}) {
             },
         )
     }
+}
+
+@Composable
+private fun InfoChip(text: String, leading: @Composable (() -> Unit)? = null) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading?.invoke()
+            if (leading != null) Spacer(Modifier.width(4.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun PressFilterChip(selected: Boolean, onClick: () -> Unit, label: String) {
+    com.meayu.fanfan.ui.common.SelectedChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+    )
 }
 
 @Composable
@@ -292,10 +387,10 @@ private fun MealSelector(selected: Int, onSelect: (Int) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         meals.forEach { (bit, label) ->
-            FilterChip(
+            PressFilterChip(
                 selected = selected == bit,
                 onClick = { onSelect(bit) },
-                label = { Text(label) },
+                label = label,
             )
         }
     }
@@ -322,28 +417,50 @@ private fun FilterRow(filters: com.meayu.fanfan.domain.FilterSelection, onToggle
                 FilterChipType.CHEAP -> filters.cheap
                 FilterChipType.ANY -> filters.any
             }
-            FilterChip(
+            PressFilterChip(
                 selected = selected,
                 onClick = { onToggle(type) },
-                label = { Text(label) },
+                label = label,
             )
         }
     }
 }
 
 @Composable
-private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit) {
+private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit, onDecide: () -> Unit = {}, onBrowse: () -> Unit = {}) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
+            } else {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
+            },
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            0.5.dp,
+            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            },
+        ),
+        shape = RoundedCornerShape(14.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 48.dp, horizontal = 24.dp),
+                .padding(vertical = 32.dp, horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = if (hasFoods) Copy.HOME_EMPTY_DECIDE else Copy.HOME_EMPTY_ADD,
                 style = MaterialTheme.typography.bodyLarge,
@@ -354,6 +471,15 @@ private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit) {
                 // 菜单空时光给一句提示不够：直接给一个去添加的入口，不用用户自己找食物库。
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
+            } else {
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(onClick = onDecide) { Text(Copy.QUICK_DECIDE) }
+                    TextButton(onClick = onBrowse) { Text(Copy.BROWSE_MENU) }
+                }
             }
         }
     }
@@ -371,10 +497,22 @@ private fun FoodCard(
     val card = state.card ?: return
     val food = card.food
     val anim = remember { Animatable(0f) }
+    val context = LocalContext.current
+    val animatorScale = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }
 
     LaunchedEffect(food.id) {
-        anim.snapTo(0f)
-        anim.animateTo(1f, tween(durationMillis = 600, easing = FastOutSlowInEasing))
+        // 减少动效：系统把动画比例调到 0 时不做缩放旋转，避免晕眩。
+        if (animatorScale == 0f) {
+            anim.snapTo(1f)
+        } else {
+            anim.snapTo(0f)
+            anim.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            )
+        }
     }
 
     Card(
@@ -382,17 +520,38 @@ private fun FoodCard(
             .fillMaxWidth()
             .graphicsLayer {
                 val p = anim.value
-                scaleX = 0.9f + 0.1f * p
-                scaleY = 0.9f + 0.1f * p
-                rotationZ = -2f + 2f * p
-                alpha = p
+                if (animatorScale == 0f) {
+                    scaleX = 1f
+                    scaleY = 1f
+                    rotationZ = 0f
+                    alpha = 1f
+                } else {
+                    scaleX = 0.92f + 0.08f * p
+                    scaleY = 0.92f + 0.08f * p
+                    rotationZ = -2f + 2f * p
+                    alpha = p
+                }
             },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
+            } else {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
+            },
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            0.5.dp,
+            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            },
+        ),
+        shape = RoundedCornerShape(14.dp),
     ) {
-        Column(Modifier.padding(24.dp)) {
-            // 有封面才占这块高度：没封面的食物保持原来的卡片布局，不被大占位撑高。
+        Column {
+            // 有封面才占这块高度：封面贴卡片顶边，顶角跟着卡片圆角，不留内边距空槽.
             if (!food.coverUri.isNullOrBlank()) {
                 FoodCoverImage(
                     coverUri = food.coverUri,
@@ -400,12 +559,15 @@ private fun FoodCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
-                        .clip(RoundedCornerShape(16.dp)),
+                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)),
                     category = food.category,
                     sampleTargetDp = 180.dp,
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
+            } else {
+                Spacer(Modifier.height(24.dp))
             }
+            Column(Modifier.padding(horizontal = 16.dp)) {
             if (food.kind == FoodKind.BRAND) {
                 Text(
                     text = Copy.BRAND_LABEL,
@@ -417,19 +579,27 @@ private fun FoodCard(
 
             Text(
                 text = food.name,
-                style = MaterialTheme.typography.displaySmall,
-                fontSize = if (food.name.length > 8) 28.sp else 34.sp,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.5).sp,
+                ),
+                fontSize = if (food.name.length > 8) 24.sp else 28.sp,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = listOf(
-                    food.category,
-                    PriceLevel.label(food.priceLevel),
-                    SpicyLevel.label(food.spicy),
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(10.dp))
+            // 元信息从一句话改成 chips：分类/价格/辣度各一格，一眼能扫。
+            // 非交互 Surface，避免 AssistChip(enabled=false) 被读作禁用。
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                InfoChip(food.category)
+                InfoChip(PriceLevel.label(food.priceLevel))
+                val spicyLevel = food.spicy
+                InfoChip(
+                    text = SpicyLevel.label(spicyLevel),
+                    leading = { SpicyFlames(level = spicyLevel) },
+                )
+            }
 
             Spacer(Modifier.height(14.dp))
             Text(text = state.reasonText, style = MaterialTheme.typography.bodyLarge)
@@ -451,11 +621,19 @@ private fun FoodCard(
 
             Spacer(Modifier.height(18.dp))
             // 主操作独占一行：竖屏下四个控件挤一行会把"就这个"压成两行
+            val confirmInteraction = remember { MutableInteractionSource() }
+            val confirmPressed by confirmInteraction.collectIsPressedAsState()
             Button(
                 onClick = onConfirm,
+                interactionSource = confirmInteraction,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(50.dp)
+                    .graphicsLayer {
+                        val s = if (confirmPressed) 0.97f else 1f
+                        scaleX = s
+                        scaleY = s
+                    },
             ) {
                 Text(Copy.DECIDE_THIS, maxLines = 1, style = MaterialTheme.typography.labelLarge)
             }
@@ -466,24 +644,29 @@ private fun FoodCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = onSwap) { Text(Copy.SWAP_ONE, maxLines = 1) }
+                FilledTonalButton(onClick = onSwap) { Text(Copy.SWAP_ONE, maxLines = 1) }
                 Spacer(Modifier.weight(1f))
                 // 收藏、封印以前只有图标：爱心还好猜，锁根本猜不到是永久封印，
                 // 偏偏封印是永久操作。现在图标配文字，点之前就知道自己在干什么。
                 TextButton(onClick = onFavorite) {
                     Icon(
                         imageVector = if (food.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = null,
+                        contentDescription = if (food.isFavorite) Copy.FAVORITE_DONE else Copy.FAVORITE,
                         tint = if (food.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(if (food.isFavorite) Copy.FAVORITE_DONE else Copy.FAVORITE, maxLines = 1)
                 }
-                TextButton(onClick = onSeal) {
+                TextButton(
+                    onClick = onSeal,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentDescription = Copy.SEAL,
+                        tint = MaterialTheme.colorScheme.error,
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(Copy.SEAL, maxLines = 1)
@@ -506,15 +689,29 @@ private fun FoodCard(
                 OutlinedButton(
                     onClick = { onTakeout(TakeoutPlatform.MEITUAN) },
                     modifier = Modifier.weight(1f),
-                ) { Text(Copy.TAKEOUT_MEITUAN, maxLines = 1) }
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(Copy.TAKEOUT_MEITUAN, maxLines = 1)
+                }
                 OutlinedButton(
                     onClick = { onTakeout(TakeoutPlatform.JD) },
                     modifier = Modifier.weight(1f),
-                ) { Text(Copy.TAKEOUT_JD, maxLines = 1) }
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(Copy.TAKEOUT_JD, maxLines = 1)
+                }
                 OutlinedButton(
                     onClick = { onTakeout(TakeoutPlatform.SHANGOU) },
                     modifier = Modifier.weight(1f),
-                ) { Text(Copy.TAKEOUT_SHANGOU, maxLines = 1) }
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(Copy.TAKEOUT_SHANGOU, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -526,8 +723,38 @@ private fun ConfirmedPanel(
     onRate: (Int) -> Unit,
     onLater: () -> Unit,
 ) {
+    val confirmAnim = remember { Animatable(0f) }
+    val context = LocalContext.current
+    val confirmScale = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }
+    LaunchedEffect(state.confirmedRecordId) {
+        if (confirmScale == 0f) {
+            confirmAnim.snapTo(1f)
+        } else {
+            confirmAnim.snapTo(0f)
+            confirmAnim.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            )
+        }
+    }
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val p = confirmAnim.value
+                if (confirmScale == 0f) {
+                    scaleX = 1f
+                    scaleY = 1f
+                    alpha = 1f
+                } else {
+                    val s = 0.95f + 0.05f * p
+                    scaleX = s
+                    scaleY = s
+                    alpha = p
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -543,12 +770,13 @@ private fun ConfirmedPanel(
                     name = food.name,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp)
-                        .clip(RoundedCornerShape(16.dp)),
+                        .padding(horizontal = 16.dp)
+                        .height(140.dp)
+                        .clip(RoundedCornerShape(20.dp)),
                     category = food.category,
-                    sampleTargetDp = 160.dp,
+                    sampleTargetDp = 140.dp,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
         Text(

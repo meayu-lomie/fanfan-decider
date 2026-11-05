@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -26,7 +27,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,13 +72,14 @@ fun KitchenScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text(Copy.ADD) },
+                shape = RoundedCornerShape(20.dp),
             )
         },
     ) { inner ->
@@ -104,7 +105,7 @@ fun KitchenScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(
@@ -136,7 +137,7 @@ fun KitchenScreen(
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = vm::pickTonight,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text(Copy.COOK_TONIGHT) }
 
             state.picked?.let { dish ->
@@ -144,7 +145,7 @@ fun KitchenScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(text = dish.name, style = MaterialTheme.typography.titleMedium)
@@ -185,6 +186,7 @@ fun KitchenScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(Copy.SEARCH_DISH_HINT) },
+                label = { Text(Copy.SEARCH_DISH_HINT) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotBlank()) {
@@ -217,16 +219,33 @@ fun KitchenScreen(
             Spacer(Modifier.height(8.dp))
             if (state.items.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = if (state.query.isNotBlank()) {
-                            Copy.emptySearchText(state.query.trim())
-                        } else {
-                            Copy.KITCHEN_EMPTY
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                        )
+                        Text(
+                            text = if (state.query.isNotBlank()) {
+                                Copy.emptySearchText(state.query.trim())
+                            } else if (state.chefFilter != KitchenChefFilter.ALL) {
+                                Copy.KITCHEN_EMPTY
+                            } else {
+                                Copy.KITCHEN_EMPTY
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (state.query.isBlank() && state.chefFilter == KitchenChefFilter.ALL) {
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = onAdd) { Text(Copy.GO_ADD) }
+                        }
+                    }
                 }
             } else {
                 LazyColumn(
@@ -235,7 +254,7 @@ fun KitchenScreen(
                 ) {
                     items(state.items, key = { it.id }) { dish ->
                         KitchenRow(dish = dish, onEdit = { onEdit(dish.id) })
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
@@ -245,26 +264,48 @@ fun KitchenScreen(
 
 @Composable
 private fun KitchenRow(dish: KitchenDish, onEdit: () -> Unit) {
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onEdit() }
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable { onEdit() },
+        colors = CardDefaults.cardColors(
+            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
+            } else {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
+            },
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            0.5.dp,
+            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            },
+        ),
+        shape = RoundedCornerShape(14.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(text = dish.name, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = buildString {
-                    append(KitchenChef.label(dish.chef))
-                    append(" · ")
-                    append(KitchenDifficulty.label(dish.difficulty))
-                    if (dish.minutes > 0) append(Copy.dishMinutesText(dish.minutes))
-                    if (dish.cookedCount > 0) append(Copy.dishCookedText(dish.cookedCount))
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(text = dish.name, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = buildString {
+                        append(KitchenChef.label(dish.chef))
+                        append(" · ")
+                        append(KitchenDifficulty.label(dish.difficulty))
+                        if (dish.minutes > 0) append(Copy.dishMinutesText(dish.minutes))
+                        if (dish.cookedCount > 0) append(Copy.dishCookedText(dish.cookedCount))
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

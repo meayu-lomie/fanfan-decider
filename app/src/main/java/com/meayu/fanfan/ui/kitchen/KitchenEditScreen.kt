@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -70,7 +71,7 @@ fun KitchenEditScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
@@ -97,7 +98,7 @@ fun KitchenEditScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
             OutlinedTextField(
@@ -169,7 +170,7 @@ fun KitchenEditScreen(
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { vm.save() },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text(Copy.SAVE) }
             Spacer(Modifier.height(24.dp))
         }
@@ -178,13 +179,21 @@ fun KitchenEditScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
+            shape = RoundedCornerShape(28.dp),
+            tonalElevation = 0.dp,
             title = { Text(Copy.DELETE_DISH_TITLE) },
             text = { Text(Copy.DELETE_DISH_TEXT) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    vm.delete()
-                }) { Text(Copy.DELETE) }
+                Button(
+                    onClick = {
+                        confirmDelete = false
+                        vm.delete()
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text(Copy.DELETE) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text(Copy.CANCEL) }
