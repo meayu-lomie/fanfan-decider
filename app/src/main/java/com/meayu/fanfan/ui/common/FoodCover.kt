@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -120,7 +122,7 @@ fun FoodCoverImage(
         Image(
             bitmap = loaded.asImageBitmap(),
             contentDescription = Copy.coverDescText(name),
-            modifier = modifier,
+            modifier = modifier.semantics { contentDescription = Copy.coverDescText(name) },
             contentScale = ContentScale.Crop,
         )
     } else {
