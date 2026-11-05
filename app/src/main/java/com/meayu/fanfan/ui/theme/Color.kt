@@ -4,6 +4,10 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * 主题配色：照抄 dsh-go 的雾蓝玻璃 (Mist Glass) 体系，色值权威表见 docs/04 §7。
+ * 兼容说明（P3-2）：老设置 id warm/pink/blue/green/purple/dynamic 映射只为存量迁移，
+ * 新写入一律用 id="mist/daiqing/dusk/turquoise/amber/graphite/pink/wallpaper"。pink 老值歧义
+ * （曾被误映射到 DUSK），新 pink 枚举自带 PINK，迁移时 pink→DUSK 保留历史用户观感，
+ * 新用户默认 mist，不主动选 pink。
  * 设计来自 ccch1mneyyy/dsh-Go 的 lib/ui/theme/palette.dart + accent.dart。
  * 枚举只保留 id（存量设置用的稳定标识）；显示名在 domain/Copy.kt（THEME_*），
  * 这里不再存中文，避免文案两份事实源。

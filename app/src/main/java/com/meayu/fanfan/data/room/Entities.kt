@@ -53,7 +53,7 @@ data class Food(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("foodId"), Index("eatenAt")],
+    indices = [Index("foodId"), Index("eatenAt"), Index(value = ["foodId", "eatenAt", "id"], unique = false)],
 )
 data class EatRecord(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

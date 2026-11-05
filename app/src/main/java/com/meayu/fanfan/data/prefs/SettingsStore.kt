@@ -12,6 +12,10 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "fanfan_settings")
 
@@ -102,6 +106,8 @@ class SettingsStore(private val context: Context) {
         val R2_PENDING_TAKEN_AT = longPreferencesKey("r2PendingTakenAt")
         val R2_PENDING_CONTENT_TYPE = stringPreferencesKey("r2PendingContentType")
         val R2_UPLOADED_FINGERPRINTS = stringSetPreferencesKey("r2UploadedFingerprints")
+        // P0-3 队列：JSON 数组，兼容老单槽（见 r2PendingQueue 迁移逻辑）
+        val R2_PENDING_QUEUE_JSON = stringPreferencesKey("r2PendingQueueJson")
     }
 
     val flow: Flow<Settings> = context.settingsDataStore.data.map { p ->
@@ -134,7 +140,7 @@ class SettingsStore(private val context: Context) {
             backupBannerDismissedDate = p[Keys.BACKUP_BANNER_DISMISSED_DATE] ?: "",
             r2AccountId = p[Keys.R2_ACCOUNT_ID] ?: "",
             r2AccessKeyId = p[Keys.R2_ACCESS_KEY_ID] ?: "",
-            r2SecretAccessKey = p[Keys.R2_SECRET_ACCESS_KEY] ?: "",
+            r2SecretAccessKey = SecretCrypto.decrypt(p[Keys.R2_SECRET_ACCESS_KEY] ?: ""),
             r2Bucket = p[Keys.R2_BUCKET] ?: "",
             r2Prefix = p[Keys.R2_PREFIX] ?: "fanfan/",
         )
@@ -213,7 +219,7 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setR2SecretAccessKey(value: String) {
-        context.settingsDataStore.edit { it[Keys.R2_SECRET_ACCESS_KEY] = value }
+        context.settingsDataStore.edit { it[Keys.R2_SECRET_ACCESS_KEY] = SecretCrypto.encrypt(value) }
     }
 
     suspend fun setR2Bucket(value: String) {
@@ -224,34 +230,67 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.R2_PREFIX] = value }
     }
 
-    /** 断点续传记录：上传失败时记下内部临时文件的路径与它要用的 key，重启后还能续。 */
-    val r2Pending: Flow<com.meayu.fanfan.data.r2.PendingPhoto?> =
+    /** 断点续传记录（P0-3 队列，兼容老单槽） */
+    val r2PendingQueue: Flow<List<com.meayu.fanfan.data.r2.PendingPhoto>> =
         context.settingsDataStore.data.map { p ->
-            val path = p[Keys.R2_PENDING_PATH]?.takeIf { it.isNotBlank() } ?: return@map null
-            com.meayu.fanfan.data.r2.PendingPhoto(
-                filePath = path,
-                key = p[Keys.R2_PENDING_KEY] ?: "",
-                size = p[Keys.R2_PENDING_SIZE] ?: 0L,
-                takenAtUnix = p[Keys.R2_PENDING_TAKEN_AT]?.takeIf { it > 0L },
-                contentType = p[Keys.R2_PENDING_CONTENT_TYPE] ?: "",
-            )
+            val queueJson = p[Keys.R2_PENDING_QUEUE_JSON]
+            if (!queueJson.isNullOrBlank()) {
+                runCatching {
+                    Json.decodeFromString(ListSerializer(com.meayu.fanfan.data.r2.PendingPhoto.serializer()), queueJson)
+                }.getOrDefault(emptyList())
+            } else {
+                // 迁移：老单槽当队首
+                val path = p[Keys.R2_PENDING_PATH]?.takeIf { it.isNotBlank() }
+                if (path != null) {
+                    listOf(
+                        com.meayu.fanfan.data.r2.PendingPhoto(
+                            filePath = path,
+                            key = p[Keys.R2_PENDING_KEY] ?: "",
+                            size = p[Keys.R2_PENDING_SIZE] ?: 0L,
+                            takenAtUnix = p[Keys.R2_PENDING_TAKEN_AT]?.takeIf { it > 0L },
+                            contentType = p[Keys.R2_PENDING_CONTENT_TYPE] ?: "",
+                        )
+                    )
+                } else emptyList()
+            }
         }
 
-    suspend fun setR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto?) {
+    /** 兼容老调用：队首 */
+    val r2Pending: Flow<com.meayu.fanfan.data.r2.PendingPhoto?> =
+        r2PendingQueue.map { it.firstOrNull() }
+
+    suspend fun setR2PendingQueue(list: List<com.meayu.fanfan.data.r2.PendingPhoto>) {
         context.settingsDataStore.edit { p ->
-            if (photo == null) {
-                p.remove(Keys.R2_PENDING_PATH)
-                p.remove(Keys.R2_PENDING_KEY)
-                p.remove(Keys.R2_PENDING_SIZE)
-                p.remove(Keys.R2_PENDING_TAKEN_AT)
-                p.remove(Keys.R2_PENDING_CONTENT_TYPE)
-            } else {
-                p[Keys.R2_PENDING_PATH] = photo.filePath
-                p[Keys.R2_PENDING_KEY] = photo.key
-                p[Keys.R2_PENDING_SIZE] = photo.size
-                p[Keys.R2_PENDING_TAKEN_AT] = photo.takenAtUnix ?: 0L
-                p[Keys.R2_PENDING_CONTENT_TYPE] = photo.contentType
-            }
+            p[Keys.R2_PENDING_QUEUE_JSON] = Json.encodeToString(ListSerializer(com.meayu.fanfan.data.r2.PendingPhoto.serializer()), list)
+            // 清老单槽，避免双事实源
+            p.remove(Keys.R2_PENDING_PATH)
+            p.remove(Keys.R2_PENDING_KEY)
+            p.remove(Keys.R2_PENDING_SIZE)
+            p.remove(Keys.R2_PENDING_TAKEN_AT)
+            p.remove(Keys.R2_PENDING_CONTENT_TYPE)
+        }
+    }
+
+    suspend fun enqueueR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto) {
+        // 上限 20，超限删最旧（保留最新）
+        val cur = r2PendingQueue.firstOrNull() ?: emptyList()
+        val next = (cur + photo).takeLast(20)
+        setR2PendingQueue(next)
+    }
+
+    suspend fun dequeueR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto) {
+        val cur = r2PendingQueue.firstOrNull() ?: emptyList()
+        setR2PendingQueue(cur - photo)
+    }
+
+    suspend fun setR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto?) {
+        // 保留老 API：null=队首出队，non-null=单独入队
+        if (photo == null) {
+            val cur = r2PendingQueue.firstOrNull() ?: emptyList()
+            if (cur.isNotEmpty()) setR2PendingQueue(cur.drop(1))
+            else setR2PendingQueue(emptyList())
+        } else {
+            enqueueR2Pending(photo)
         }
     }
 

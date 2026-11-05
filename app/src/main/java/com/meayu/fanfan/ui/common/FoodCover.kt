@@ -79,6 +79,10 @@ fun FoodCoverImage(
     }
 
     LaunchedEffect(coverUri, targetPx) {
+        // P1-5 LRU：先查缓存命中直接用
+        val cache = FoodCoverCache.get()
+        val cacheKey = if (coverUri != null) FoodCoverCache.keyFor(File(coverUri), targetPx) else null
+        cacheKey?.let { key -> cache.get(key)?.let { cached -> bitmap = cached; return@LaunchedEffect } }
         val decoded = withContext(Dispatchers.IO) {
             // 解码失败就当作无封面：占位是刻意设计的兜底，不是伪成功。
             runCatching {
@@ -103,8 +107,10 @@ fun FoodCoverImage(
                 }
             }.getOrNull()
         }
+        if (cacheKey != null && decoded != null) cache.put(cacheKey, decoded)
         val old = currentBitmap.value
-        if (old != null && old !== decoded && !old.isRecycled) old.recycle()
+        // 命中缓存时不 recycle 共享位图（缓存仍持有）
+        if (old != null && old !== decoded && !old.isRecycled && cache.get(cacheKey ?: "") !== old) old.recycle()
         currentBitmap.value = decoded
         bitmap = decoded
     }

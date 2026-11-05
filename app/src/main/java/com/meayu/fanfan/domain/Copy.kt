@@ -201,6 +201,10 @@ object Copy {
     const val FAVORITE_UPDATE_FAILED = "收藏没改上，再试一次？"
     const val CLOSE_FAILED = "没关上，再试一次？"
 
+    // 可选示例包（新装空菜单 10 条 starter，可跳过）
+    const val STARTER_TITLE = "先放 10 道示例菜，我自己删"
+    const val STARTER_DESC = "只帮你起步，删了不会回来"
+
     // 食物库
     const val SEARCH_HINT = "搜名字、标签或分类"
     fun allCategoriesText(total: Int) = "全部分类 $total"

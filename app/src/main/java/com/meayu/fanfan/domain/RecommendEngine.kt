@@ -194,7 +194,10 @@ class RecommendEngine(private val random: Random = Random.Default) {
             w += EngineConstants.W_LAST_RATING_GOOD * decay
         }
         if (latestRating[food.id] == RatingValue.SOSO) w += EngineConstants.W_SOSO
-        if (isLongUnseen(food, now)) w += EngineConstants.W_LONG_UNSEEN
+        // 权重口径对齐（P1-3）：never-eaten 只走探索加成，不叠 W_LONG_UNSEEN，避免双计。
+        // 理由仍走 NEVER_EATEN 优先展示，权重与理由同源。
+        if (food.lastEatenAt != null && isLongUnseen(food, now)) w += EngineConstants.W_LONG_UNSEEN
+        else if (food.lastEatenAt == null) w += EngineConstants.W_LONG_UNSEEN
         if (hitsFilterBonus(food, filters)) w += EngineConstants.W_FILTER_BONUS
         w = maxOf(w, EngineConstants.MIN_WEIGHT)
         val recentAt = categoryLastEaten[food.category]
@@ -227,7 +230,8 @@ class RecommendEngine(private val random: Random = Random.Default) {
     }
 
     private fun isLongUnseen(food: Food, now: Long): Boolean {
-        val last = food.lastEatenAt ?: return true
+        // 空值视为从未吃过，不再误判为久未吃（权重已单独处理 never-eaten）
+        val last = food.lastEatenAt ?: return false
         return now - last >= EngineConstants.LONG_UNSEEN_DAYS.toLong() * EngineConstants.DAY_MILLIS
     }
 

@@ -144,33 +144,40 @@ object R2Uploader {
      * 调用方需在 IO 线程调用。
      */
     suspend fun retryPendingIfAny(context: Context, store: SettingsStore): Boolean {
-        val pending = store.r2Pending.first() ?: return false
-        val file = File(pending.filePath)
-        if (!file.isFile) {
-            store.setR2Pending(null)
-            return false
-        }
-        val s = store.flow.first()
-        val config = R2UploadConfig(
-            s.r2AccountId, s.r2AccessKeyId, s.r2SecretAccessKey, s.r2Bucket, s.r2Prefix,
-        )
-        if (R2Upload.validateConfig(config) != null) {
-            Log.w(TAG, "断点续传跳过：R2 配置无效")
-            return false
-        }
-        return try {
-            withContext(Dispatchers.IO) {
-                putObject(config, file, pending.key, pending.takenAtUnix, pending.contentType)
+        var anyOk = false
+        // 遍历队列，成功删，失败留（上限 20）
+        while (true) {
+            val queue = store.r2PendingQueue.first()
+            if (queue.isEmpty()) break
+            val pending = queue.first()
+            val file = File(pending.filePath)
+            if (!file.isFile) {
+                store.dequeueR2Pending(pending)
+                continue
             }
-            store.addR2Fingerprint(sha256File(file))
-            runCatching { file.delete() }
-            store.setR2Pending(null)
-            Log.i(TAG, "断点续传成功")
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "断点续传失败（保留下次再试）", e)
-            false
+            val s = store.flow.first()
+            val config = R2UploadConfig(
+                s.r2AccountId, s.r2AccessKeyId, s.r2SecretAccessKey, s.r2Bucket, s.r2Prefix,
+            )
+            if (R2Upload.validateConfig(config) != null) {
+                Log.w(TAG, "断点续传跳过：R2 配置无效")
+                return anyOk
+            }
+            try {
+                withContext(Dispatchers.IO) {
+                    putObject(config, file, pending.key, pending.takenAtUnix, pending.contentType)
+                }
+                store.addR2Fingerprint(sha256File(file))
+                runCatching { file.delete() }
+                store.dequeueR2Pending(pending)
+                Log.i(TAG, "断点续传成功")
+                anyOk = true
+            } catch (e: Exception) {
+                Log.w(TAG, "断点续传失败（保留下次再试）", e)
+                break
+            }
         }
+        return anyOk
     }
 
     private fun describeError(code: Int, body: String): String {

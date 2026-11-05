@@ -240,6 +240,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                         vm.decide()
                     },
                     onBrowse = onBrowseFoods,
+                    onImportStarter = vm::importStarter,
                 )
 
                 HomePhase.REVEALING, HomePhase.REVEALED -> FoodCard(
@@ -427,7 +428,7 @@ private fun FilterRow(filters: com.meayu.fanfan.domain.FilterSelection, onToggle
 }
 
 @Composable
-private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit, onDecide: () -> Unit = {}, onBrowse: () -> Unit = {}) {
+private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit, onDecide: () -> Unit = {}, onBrowse: () -> Unit = {}, onImportStarter: () -> Unit = {}) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -471,6 +472,13 @@ private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit, onDecide: () -> U
                 // 菜单空时光给一句提示不够：直接给一个去添加的入口，不用用户自己找食物库。
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onImportStarter) { Text(Copy.STARTER_TITLE) }
+                Text(
+                    text = Copy.STARTER_DESC,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
                 Spacer(Modifier.height(16.dp))
                 Row(

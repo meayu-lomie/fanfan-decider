@@ -1,5 +1,6 @@
 package com.meayu.fanfan.data.r2
 
+import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -24,6 +25,7 @@ data class R2UploadConfig(
  * 待重传的照片记录：文件已拷到内部目录，重启后还能续传。
  * [key] 是完整 key（含前缀），重试时沿用同一个，保证覆盖语义。
  */
+@Serializable
 data class PendingPhoto(
     val filePath: String,
     val key: String,

@@ -9,9 +9,10 @@ import androidx.room.withTransaction
 import com.meayu.fanfan.data.prefs.SettingsStore
 import com.meayu.fanfan.data.room.AppDatabase
 import com.meayu.fanfan.data.room.EatRecord
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -55,11 +56,9 @@ class BackupRepository(
     /** 手动导出：写到用户在系统文件选择器里选的位置，成功后刷新“上次备份时间”。 */
     suspend fun exportTo(uri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
         runCatching {
-            val summary = writeZipToStream { bytes ->
-                context.contentResolver.openOutputStream(uri)?.use { target ->
-                    target.write(bytes)
-                } ?: error("打不开目标文件")
-            }
+            val out = context.contentResolver.openOutputStream(uri)
+                ?: error("打不开目标文件")
+            val summary = out.use { writeZipToStream(it) }
             settingsStore.setLastBackupAt(System.currentTimeMillis())
             summary
         }
@@ -88,7 +87,7 @@ class BackupRepository(
         // 先写临时文件再改名：写盘中途被杀时，目标位置不会留一个截断的 zip 被当成“最新备份”分享出去。
         val temp = File(dir, "fanfan-backup-$stamp.tmp")
         try {
-            writeZipToStream { bytes -> temp.outputStream().use { it.write(bytes) } }
+            temp.outputStream().use { out -> writeZipToStream(out) }
             if (!temp.renameTo(target)) error("自动备份改名失败")
             return target
         } finally {
@@ -137,19 +136,33 @@ class BackupRepository(
 
     suspend fun importFrom(uri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
         runCatching {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: error("打不开备份文件")
-            if (bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
-                importZip(bytes)
-            } else {
-                importJson(bytes.toString(Charsets.UTF_8))
+            // 流式落临时文件，避免整包进内存导致 OOM（P0-1）
+            val tmp = File(context.cacheDir, "fanfan-import-${System.currentTimeMillis()}.tmp")
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    tmp.outputStream().use { out -> input.copyTo(out, 64 * 1024) }
+                } ?: error("打不开备份文件")
+                if (!tmp.isFile || tmp.length() == 0L) error("打不开备份文件")
+                BufferedInputStream(FileInputStream(tmp)).use { bis ->
+                    val b1 = bis.read()
+                    val b2 = bis.read()
+                    val isZip = b1 == 'P'.code && b2 == 'K'.code
+                    // 注：已读 2 字节，重新按文件头判断时直接按长度>=2 且魔数
+                    if (isZip) {
+                        importZip(tmp)
+                    } else {
+                        importJson(tmp.readText(Charsets.UTF_8))
+                    }
+                }
+            } finally {
+                runCatching { tmp.delete() }
             }
         }
     }
 
     // ---------- zip 写 ----------
 
-    private suspend fun writeZipToStream(writeBytes: (ByteArray) -> Unit): BackupSummary {
+    private suspend fun writeZipToStream(out: java.io.OutputStream): BackupSummary {
         val foods = db.foodDao().allOnce()
         val records = db.eatRecordDao().allOnce()
         val kitchenDishes = db.kitchenDishDao().allOnce()
@@ -161,8 +174,9 @@ class BackupRepository(
             version = BackupMapper.VERSION,
             foods = full.foods.map { it.copy(coverUri = null) },
         )
+        // 先收集封面映射，只做文件存在/大小检查，不读入内存
         val mappings = mutableListOf<CoverMapping>()
-        val coverBytes = mutableListOf<Pair<String, ByteArray>>()
+        val coverFiles = mutableListOf<Pair<String, File>>()
         var coversMissing = 0
         val coversDir = File(context.filesDir, "covers").canonicalFile
         foods.forEach { food ->
@@ -175,21 +189,15 @@ class BackupRepository(
                 coversMissing += 1
                 return@forEach
             }
-            val entryName = "covers/${UUID.randomUUID()}.jpg"
-            runCatching { source.readBytes() }.onSuccess { data ->
-                // 导出与导入的 10MB 上限对齐：导出不设限的话，大封面能导出却在下一次导入时变占位。
-                if (data.size > MAX_COVER_BYTES) {
-                    coversMissing += 1
-                } else {
-                    mappings.add(CoverMapping(food.id, entryName))
-                    coverBytes.add(entryName to data)
-                }
-            }.onFailure {
-                Log.w(TAG, "封面打包失败，已跳过该张")
+            if (source.length() > MAX_COVER_BYTES) {
                 coversMissing += 1
+                return@forEach
             }
+            val entryName = "covers/${UUID.randomUUID()}.jpg"
+            mappings.add(CoverMapping(food.id, entryName))
+            coverFiles.add(entryName to source)
         }
-        val out = ByteArrayOutputStream()
+        // 流式写 zip：不落内存中转，封面边读边写
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry("backup.json"))
             zip.write(backupJson.encodeToString(zipFile).toByteArray(Charsets.UTF_8))
@@ -197,14 +205,17 @@ class BackupRepository(
             zip.putNextEntry(ZipEntry("covers.json"))
             zip.write(backupJson.encodeToString(CoversFile(mappings)).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
-            coverBytes.forEach { (name, data) ->
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(data)
-                zip.closeEntry()
+            coverFiles.forEach { (name, source) ->
+                try {
+                    zip.putNextEntry(ZipEntry(name))
+                    FileInputStream(source).use { input -> input.copyTo(zip, 64 * 1024) }
+                    zip.closeEntry()
+                } catch (e: Exception) {
+                    Log.w(TAG, "封面打包失败，已跳过该张")
+                    coversMissing += 1
+                }
             }
         }
-        val bytes = out.toByteArray()
-        writeBytes(bytes)
         return BackupSummary(full.foods.size, full.records.size, 0, covers = mappings.size, coversMissing = coversMissing)
     }
 
@@ -218,46 +229,68 @@ class BackupRepository(
 
     private suspend fun importJson(text: String): BackupSummary {
         val file = backupJson.decodeFromString<BackupFile>(text)
-        return importPlan(file, coverData = emptyMap())
+        return importPlan(file, coverFiles = emptyMap())
     }
 
-    private suspend fun importZip(bytes: ByteArray): BackupSummary {
+    private suspend fun importZip(zipFile: File): BackupSummary {
         var backupText: String? = null
         var coversText: String? = null
-        val coverData = mutableMapOf<String, ByteArray>()
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                when (entry.name) {
-                    "backup.json" -> backupText = zip.readBytes().toString(Charsets.UTF_8)
-                    "covers.json" -> coversText = zip.readBytes().toString(Charsets.UTF_8)
-                    else -> {
-                        if (isSafeCoverEntry(entry.name)) {
-                            val data = zip.readBytes()
-                            if (data.size <= MAX_COVER_BYTES) coverData[entry.name] = data
+        // 封面落临时文件，不进内存（P0-1）
+        val cacheDir = File(context.cacheDir, "fanfan-covers-${System.currentTimeMillis()}")
+            .apply { if (!exists()) mkdirs() }
+        val coverFiles = mutableMapOf<String, File>()
+        try {
+            ZipInputStream(FileInputStream(zipFile)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    when (entry.name) {
+                        "backup.json" -> backupText = zip.readBytes().toString(Charsets.UTF_8)
+                        "covers.json" -> coversText = zip.readBytes().toString(Charsets.UTF_8)
+                        else -> {
+                            if (isSafeCoverEntry(entry.name)) {
+                                val tmp = File(cacheDir, "${UUID.randomUUID()}.tmp")
+                                var written = 0L
+                                var over = false
+                                FileOutputStream(tmp).use { out ->
+                                    val buf = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val n = zip.read(buf)
+                                        if (n < 0) break
+                                        written += n
+                                        if (written > MAX_COVER_BYTES) { over = true; break }
+                                        out.write(buf, 0, n)
+                                    }
+                                }
+                                if (!over && tmp.length() <= MAX_COVER_BYTES) {
+                                    coverFiles[entry.name] = tmp
+                                } else {
+                                    runCatching { tmp.delete() }
+                                }
+                            }
+                            // 不合规或超大的条目直接跳过
                         }
-                        // 不合规或超大的条目直接跳过，不让一个坏条目毁掉整次导入。
                     }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
                 }
-                zip.closeEntry()
-                entry = zip.nextEntry
             }
+            val text = backupText ?: error("zip 里没有 backup.json")
+            val file = backupJson.decodeFromString<BackupFile>(text)
+            val mappings = coversText?.let {
+                runCatching { backupJson.decodeFromString<CoversFile>(it).covers }.onFailure {
+                    Log.w(TAG, "covers.json 解析失败，按无封面导入")
+                }.getOrDefault(emptyList())
+            } ?: emptyList()
+            return importPlan(file, coverFiles, mappings)
+        } finally {
+            coverFiles.values.forEach { runCatching { it.delete() } }
+            runCatching { cacheDir.delete() }
         }
-        val text = backupText ?: error("zip 里没有 backup.json")
-        val file = backupJson.decodeFromString<BackupFile>(text)
-        // covers.json 坏了不要毁掉整次导入：缺图只变占位，食物和历史照常回来。
-        // 缺失时本来就是空映射，损坏时也按空映射处理，两者待遇一致。
-        val mappings = coversText?.let {
-            runCatching { backupJson.decodeFromString<CoversFile>(it).covers }.onFailure {
-                Log.w(TAG, "covers.json 解析失败，按无封面导入")
-            }.getOrDefault(emptyList())
-        } ?: emptyList()
-        return importPlan(file, coverData, mappings)
     }
 
     private suspend fun importPlan(
         file: BackupFile,
-        coverData: Map<String, ByteArray>,
+        coverFiles: Map<String, File>,
         mappings: List<CoverMapping> = emptyList(),
     ): BackupSummary {
         // planImport 先做全部内容校验：它抛异常时原数据还没动，这是“导入失败原数据没动”的第一道防线。
@@ -329,8 +362,8 @@ class BackupRepository(
             val coversDir = File(context.filesDir, "covers").apply { if (!exists()) mkdirs() }
             mappings.forEach { mapping ->
                 val newId = idMap[mapping.foodId] ?: return@forEach
-                val data = coverData[mapping.file]
-                if (data == null) {
+                val src = coverFiles[mapping.file]
+                if (src == null || !src.isFile) {
                     coversMissing += 1
                     return@forEach
                 }
@@ -339,7 +372,11 @@ class BackupRepository(
                 val ext = mapping.file.substringAfterLast('.', "jpg").lowercase()
                     .takeIf { it in setOf("jpg", "jpeg", "png") } ?: "jpg"
                 val target = File(coversDir, "${UUID.randomUUID()}.$ext")
-                runCatching { target.writeBytes(data) }.onSuccess {
+                runCatching {
+                    FileInputStream(src).use { input ->
+                        FileOutputStream(target).use { out -> input.copyTo(out, 64 * 1024) }
+                    }
+                }.onSuccess {
                     db.foodDao().setCover(newId, target.absolutePath)
                     coversImported += 1
                 }.onFailure {

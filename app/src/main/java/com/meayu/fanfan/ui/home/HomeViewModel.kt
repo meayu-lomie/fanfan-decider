@@ -14,10 +14,12 @@ import com.meayu.fanfan.domain.MealBits
 import com.meayu.fanfan.domain.RatingValue
 import com.meayu.fanfan.domain.ReasonId
 import com.meayu.fanfan.domain.RecommendEngine
+import com.meayu.fanfan.domain.RecommendUseCase
 import com.meayu.fanfan.domain.computeCategoryLastEaten
 import com.meayu.fanfan.domain.RecommendOutcome
 import com.meayu.fanfan.domain.RecommendPrefs
 import com.meayu.fanfan.domain.RecommendResult
+import com.meayu.fanfan.domain.ReminderBannerHolder
 import com.meayu.fanfan.domain.reminderMealAt
 import com.meayu.fanfan.domain.resolveInitialSelection
 import com.meayu.fanfan.domain.shouldShowReminder
@@ -73,6 +75,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val recordDao = fanApp.database.eatRecordDao()
     private val settingsStore = fanApp.settings
     private val engine = RecommendEngine()
+    private val useCase = RecommendUseCase(engine)
     private val random = Random(System.currentTimeMillis())
 
     private var pool: List<Food> = emptyList()
@@ -397,6 +400,23 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         saveSelection(_state.value.mealBit, next)
     }
 
+    /** 空菜单时 offered 示例包：一键导入 10 条 starter，可删（幂等：已导入按 seedKey 跳过） */
+    fun importStarter() {
+        viewModelScope.launch {
+            runCatching {
+                val now = System.currentTimeMillis()
+                val existing = fanApp.database.foodDao().allSeedKeys().toSet()
+                val fresh = com.meayu.fanfan.domain.StarterPack.filterNew(existing)
+                    .map { it.copy(createdAt = now) }
+                if (fresh.isNotEmpty()) fanApp.database.foodDao().insertAll(fresh)
+            }.onSuccess {
+                _state.update { it.copy(message = "示例菜加好了，删掉就当没来过") }
+            }.onFailure {
+                _state.update { it.copy(message = Copy.SAVE_FAILED) }
+            }
+        }
+    }
+
     /** 提醒横幅上的“帮我决定”：先切到提醒的那顿，再走正常决定流程。 */
     fun decideReminder() {
         val meal = _state.value.reminderMeal ?: return
@@ -482,31 +502,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun computeBackupBanner(s: Settings, records: List<EatRecord>): Pair<Boolean, Long> {
-        val nowMillis = System.currentTimeMillis()
-        val sevenDays = 7L * 24 * 60 * 60 * 1000
-        val todayStr = LocalDate.now().toString()
-        val show = s.backupBannerDismissedDate != todayStr &&
-            ((s.lastBackupAt == 0L && records.isNotEmpty()) ||
-                (s.lastBackupAt != 0L && nowMillis - s.lastBackupAt > sevenDays))
-        val overdue = if (s.lastBackupAt == 0L) 0L
-            else (nowMillis - s.lastBackupAt) / (24 * 60 * 60 * 1000)
-        return show to overdue
-    }
+    private fun computeBackupBanner(s: Settings, records: List<EatRecord>) =
+        ReminderBannerHolder.computeBackupBanner(s, records)
 
-    private fun computeReminderMeal(s: Settings, records: List<EatRecord>, hasFoods: Boolean): Int? {
-        if (!hasFoods) return null
-        val now = LocalTime.now()
-        val meal = reminderMealAt(now) ?: return null
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        val hasRecordToday = records.any { record ->
-            record.mealType == meal &&
-                Instant.ofEpochMilli(record.eatenAt).atZone(zone).toLocalDate() == today
-        }
-        val dismissed = s.dismissedMealBit == meal && s.dismissedMealDate == today.toString()
-        return if (shouldShowReminder(meal, hasRecordToday, dismissed)) meal else null
-    }
+    private fun computeReminderMeal(s: Settings, records: List<EatRecord>, hasFoods: Boolean) =
+        ReminderBannerHolder.computeReminderMeal(s, records, hasFoods)
 
     fun consumeMessage() {
         // 只清消息本身：上一条封印提示的撤销入口不能因为新消息到来就提前过期，
@@ -524,16 +524,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private fun draw() {
         val token = ++drawToken
         val now = System.currentTimeMillis()
-        val outcome = engine.recommend(
+        val outcome = useCase.decide(
             pool = pool,
-            latestRating = latestRating,
-            latestRatingAt = latestRatingAt,
+            records = lastRecords,
             mealBit = _state.value.mealBit,
             filters = _state.value.filters,
             prefs = prefs,
             shown = shown,
             now = now,
-            categoryLastEaten = computeCategoryLastEaten(lastRecords, pool.associateBy { it.id }),
+            latestRating = latestRating,
+            latestRatingAt = latestRatingAt,
         )
 
         when (outcome) {

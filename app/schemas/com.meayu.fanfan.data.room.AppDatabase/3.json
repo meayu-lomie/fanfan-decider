@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "557e88389072bc1a97e651d499c77fc5",
+    "identityHash": "fe9d8b8486c29921806cd530fdb0ac60",
     "entities": [
       {
         "tableName": "foods",
@@ -193,6 +193,17 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_eat_records_eatenAt` ON `${TABLE_NAME}` (`eatenAt`)"
+          },
+          {
+            "name": "index_eat_records_foodId_eatenAt_id",
+            "unique": false,
+            "columnNames": [
+              "foodId",
+              "eatenAt",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_eat_records_foodId_eatenAt_id` ON `${TABLE_NAME}` (`foodId`, `eatenAt`, `id`)"
           }
         ],
         "foreignKeys": [
@@ -308,7 +319,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '557e88389072bc1a97e651d499c77fc5')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fe9d8b8486c29921806cd530fdb0ac60')"
     ]
   }
 }
