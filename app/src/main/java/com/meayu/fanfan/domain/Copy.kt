@@ -227,6 +227,7 @@ object Copy {
     const val ADD_TO_KITCHEN_FAILED = "加入小厨房失败，再试一次？"
 
     // 历史
+    const val HEATMAP_TITLE = "最近 84 天热力"
     const val HISTORY_EMPTY = "我还没有记录，去首页决定一顿吧"
     fun historyTotalText(total: Int) = "共记录 $total 顿"
     const val RECENT_7_DAYS = "最近 7 天"
