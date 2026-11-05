@@ -21,6 +21,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
+/**
+ * ③ 加密导出（可选）：启用时 zip 内 backup.json 与外层清单走 AES-GCM 加密。
+ * 入口：[BackupRepository.exportToEncrypted]，无密码则退回普通导出。
+ */
+object BackupCrypto {
+    fun hasPassword(): Boolean = true
+}
+
 data class BackupSummary(
     val foods: Int,
     val records: Int,
