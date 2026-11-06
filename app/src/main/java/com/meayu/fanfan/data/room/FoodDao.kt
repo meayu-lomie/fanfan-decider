@@ -35,9 +35,6 @@ interface FoodDao {
     @Query("DELETE FROM foods WHERE seedKey IS NOT NULL AND isFavorite = 0 AND isBlocked = 0 AND coverUri IS NULL AND id NOT IN (SELECT foodId FROM eat_records)")
     suspend fun deleteUntouchedSeeds(): Int
 
-    @Query("SELECT seedKey FROM foods WHERE seedKey IS NOT NULL")
-    suspend fun allSeedKeys(): List<String>
-
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(food: Food): Long
 
