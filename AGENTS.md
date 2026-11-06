@@ -113,4 +113,5 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] 1.0.0（2026-11-06）：`versionCode 24 / versionName "1.0.0"`；默认主题浅粉（`themeColor` 默认 `pink` → `ThemeColor.PINK`）；设置页版本号改读 `BuildConfig.VERSION_NAME`；首页空态提示与待重传张数文案按新布局/队列口径修正。121 条单测全绿。
 - [x] 1.0.0 真机反馈修复（2026-11-06）：图标按描边重心居中、去掉悬浮爱心/闪光、底色压深并提饱和；首页标题改「吃啥呢」；「看看菜单」与底栏共用 `switchTab`（修进菜单后回不到首页）；底栏透明（修结果卡下方白缝）；食物库行改小胶囊标签 + 单行省略；历史热力改 GitHub 版式铺满宽度；淘宝按钮改按包名拉起淘宝（原来写死 eleme://home）。
 - [x] 1.0.0 字体（2026-11-06）：设置新增「字体」二选一（系统 / 站酷快乐体，默认快乐体），字体打包在 `res/font` 不联网；`fanfanTypography` 逐个角色套 FontFamily，`eyebrowStyle` 跟随。黄油体因缺 `·`、小字糊、8MB 被剔除。121 条单测全绿，APK 18.4MB。
+- [x] 1.0.0 结果卡动效（2026-11-06）：首张卡 scale 0.86→1 + 上浮 32dp，spring 阻尼 0.72 带轻微过冲；卡片内部 8 段按进度阈值依次抬起 8dp；「换一个」降级成 220ms 轻淡入；去掉 2° 旋转。系统动画比例为 0 时直接落位。
 - [ ] 装机验证并收反馈

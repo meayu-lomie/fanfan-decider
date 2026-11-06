@@ -2,8 +2,10 @@ package com.meayu.fanfan.ui.home
 
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -70,6 +72,7 @@ import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.ui.common.FanfanCard
 import com.meayu.fanfan.ui.common.FoodCoverImage
 import com.meayu.fanfan.ui.common.SpicyFlames
+import com.meayu.fanfan.ui.theme.AppMotion
 import com.meayu.fanfan.domain.FoodKind
 import com.meayu.fanfan.domain.MealBits
 import com.meayu.fanfan.domain.TakeoutPlatform
@@ -519,22 +522,31 @@ private fun FoodCard(
 ) {
     val card = state.card ?: return
     val food = card.food
-    val anim = remember { Animatable(0f) }
+    val pop = remember { Animatable(0f) }
     val context = LocalContext.current
     val animatorScale = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }
 
+    // 一档两用：
+    // - 这一轮第一次出结果（swapCount=0）：给足"弹出来"的劲，缩放 + 上浮 + 轻微回弹；
+    // - 「换一个」：高频操作，只做一次很轻的淡入上浮。同一段大动画连看十几遍会烦。
+    val firstShow = state.swapCount == 0
+    val motionEnabled = animatorScale != 0f
     LaunchedEffect(food.id) {
-        // 减少动效：系统把动画比例调到 0 时不做缩放旋转，避免晕眩。
         if (animatorScale == 0f) {
-            anim.snapTo(1f)
-        } else {
-            anim.snapTo(0f)
-            anim.animateTo(
+            pop.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (firstShow) {
+            pop.snapTo(0f)
+            pop.animateTo(
                 1f,
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
             )
+        } else {
+            pop.snapTo(0.55f)
+            pop.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
         }
     }
 
@@ -542,17 +554,19 @@ private fun FoodCard(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                val p = anim.value
+                val p = pop.value
                 if (animatorScale == 0f) {
                     scaleX = 1f
                     scaleY = 1f
-                    rotationZ = 0f
                     alpha = 1f
+                    translationY = 0f
                 } else {
-                    scaleX = 0.92f + 0.08f * p
-                    scaleY = 0.92f + 0.08f * p
-                    rotationZ = -2f + 2f * p
-                    alpha = p
+                    // 0.86 起跳、弹簧过冲时略大于 1，这一下"顶"才是弹出来的手感。
+                    val s = 0.86f + 0.14f * p.coerceIn(0f, 1.06f)
+                    scaleX = s
+                    scaleY = s
+                    translationY = (1f - p.coerceIn(0f, 1f)) * 32.dp.toPx()
+                    alpha = (p * 1.8f).coerceIn(0f, 1f)
                 }
             },
     ) {
@@ -565,7 +579,8 @@ private fun FoodCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
-                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)),
+                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                        .reveal(pop, 0, motionEnabled),
                     category = food.category,
                     sampleTargetDp = 180.dp,
                 )
@@ -590,11 +605,13 @@ private fun FoodCard(
                     letterSpacing = (-0.5).sp,
                 ),
                 fontSize = if (food.name.length > 8) 24.sp else 28.sp,
+                modifier = Modifier.reveal(pop, 1, motionEnabled),
             )
             Spacer(Modifier.height(10.dp))
             // 元信息从一句话改成 chips：分类/价格/辣度各一格，一眼能扫。
             // 非交互 Surface，避免 AssistChip(enabled=false) 被读作禁用。
             Row(
+                modifier = Modifier.reveal(pop, 2, motionEnabled),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -608,13 +625,18 @@ private fun FoodCard(
             }
 
             Spacer(Modifier.height(14.dp))
-            Text(text = state.reasonText, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = state.reasonText,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.reveal(pop, 3, motionEnabled),
+            )
 
             Spacer(Modifier.height(14.dp))
             Text(
                 text = Copy.shownCount(state.shownCount, state.swapCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.reveal(pop, 4, motionEnabled),
             )
             state.teaseText?.let {
                 Spacer(Modifier.height(6.dp))
@@ -633,6 +655,7 @@ private fun FoodCard(
                 onClick = onConfirm,
                 interactionSource = confirmInteraction,
                 modifier = Modifier
+                    .reveal(pop, 5, motionEnabled)
                     .fillMaxWidth()
                     .height(50.dp)
                     .graphicsLayer {
@@ -646,7 +669,7 @@ private fun FoodCard(
 
             Spacer(Modifier.height(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().reveal(pop, 6, motionEnabled),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -689,7 +712,7 @@ private fun FoodCard(
             )
             Spacer(Modifier.height(6.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().reveal(pop, 7, motionEnabled),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
@@ -722,6 +745,24 @@ private fun FoodCard(
         }
     }
 }
+
+/**
+ * 卡片内部的分段出现：跟外层弹簧共用同一个进度，按 [index] 依次抬起 8dp。
+ * 用进度阈值而不是固定延时——外层是 spring，没有确定时长，这样无论弹簧快慢，
+ * 段与段之间的先后顺序都不变。读进度写在 graphicsLayer 里，只触发重绘，不触发重组。
+ */
+private fun Modifier.reveal(anim: Animatable<Float, *>, index: Int, enabled: Boolean): Modifier =
+    graphicsLayer {
+        if (!enabled) {
+            alpha = 1f
+            return@graphicsLayer
+        }
+        val p = anim.value
+        val start = 0.10f + index * 0.09f
+        val t = ((p - start) / 0.32f).coerceIn(0f, 1f)
+        alpha = t
+        translationY = (1f - t) * AppMotion.RISE_DP.dp.toPx()
+    }
 
 @Composable
 private fun ConfirmedPanel(
