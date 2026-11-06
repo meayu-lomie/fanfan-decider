@@ -21,3 +21,6 @@ app/src/main/assets/foods_seed.json
 
 # 本地出包目录
 dist/
+
+# 图标生成脚本的 Python 缓存
+__pycache__/

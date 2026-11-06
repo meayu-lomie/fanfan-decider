@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -63,7 +62,9 @@ import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.domain.CATEGORIES
 import com.meayu.fanfan.domain.FoodKind
 import com.meayu.fanfan.domain.PriceLevel
+import com.meayu.fanfan.ui.common.FanfanCard
 import com.meayu.fanfan.ui.common.FoodCoverImage
+import com.meayu.fanfan.ui.theme.AppFieldShape
 import com.meayu.fanfan.ui.common.SpicyFlames
 import com.meayu.fanfan.domain.SpicyLevel
 
@@ -101,11 +102,11 @@ fun FoodsScreen(
                 .padding(horizontal = 16.dp),
         ) {
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = state.query,
                 onValueChange = vm::setQuery,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
                 placeholder = { Text(Copy.SEARCH_HINT) },
                 label = { Text(Copy.SEARCH_HINT) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
@@ -259,27 +260,10 @@ fun FoodsScreen(
 
 @Composable
 private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) {
-    Card(
+    FanfanCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onEdit() },
-        colors = CardDefaults.cardColors(
-            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
-            } else {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
-            },
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            0.5.dp,
-            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            },
-        ),
-        shape = RoundedCornerShape(14.dp),
     ) {
         Row(
             modifier = Modifier

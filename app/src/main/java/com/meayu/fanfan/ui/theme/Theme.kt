@@ -1,11 +1,13 @@
 package com.meayu.fanfan.ui.theme
 
+import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -13,15 +15,18 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
 private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
     if (dark) {
@@ -34,6 +39,15 @@ private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
             onSecondary = palette.onSecondary,
             secondaryContainer = palette.secondaryContainer,
             onSecondaryContainer = palette.onSecondaryContainer,
+            tertiary = palette.tertiary,
+            onTertiary = palette.onTertiary,
+            tertiaryContainer = palette.tertiaryContainer,
+            onTertiaryContainer = palette.onTertiaryContainer,
+            inverseSurface = palette.inverseSurface,
+            inverseOnSurface = palette.inverseOnSurface,
+            inversePrimary = palette.inversePrimary,
+            surfaceDim = palette.surfaceDim,
+            surfaceBright = palette.surfaceBright,
             background = palette.background,
             onBackground = palette.onBackground,
             surface = palette.surface,
@@ -65,6 +79,15 @@ private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
             onSecondary = palette.onSecondary,
             secondaryContainer = palette.secondaryContainer,
             onSecondaryContainer = palette.onSecondaryContainer,
+            tertiary = palette.tertiary,
+            onTertiary = palette.onTertiary,
+            tertiaryContainer = palette.tertiaryContainer,
+            onTertiaryContainer = palette.onTertiaryContainer,
+            inverseSurface = palette.inverseSurface,
+            inverseOnSurface = palette.inverseOnSurface,
+            inversePrimary = palette.inversePrimary,
+            surfaceDim = palette.surfaceDim,
+            surfaceBright = palette.surfaceBright,
             background = palette.background,
             onBackground = palette.onBackground,
             surface = palette.surface,
@@ -121,6 +144,12 @@ object AppShape {
 }
 
 /**
+ * 输入框统一圆角。M3 的 OutlinedTextField 默认只有 4dp（容器 token 写死，不吃 MaterialTheme.shapes），
+ * 和卡片/按钮的 14dp 摆在一起像上个时代的控件，所以每个输入框都得显式带上这个 shape。
+ */
+val AppFieldShape = RoundedCornerShape(AppShape.MD)
+
+/**
  * 动效时长（照抄 dsh-go AppMotion）：按压 90 / 淡入 160 / 转场 300。
  * 弹簧沿用 Compose 的 DampingRatioNoBouncy（零回弹），与 Apple 0 回弹同档。
  */
@@ -138,7 +167,7 @@ fun eyebrowStyle() = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBol
 
 /**
  * 明暗由 ThemeMode 决定（跟随系统/浅色/深色），配色由 ThemeColor 决定
- * （雾蓝/黛青/暮紫/松石/琥珀/石墨/跟随壁纸）。默认值跟随系统、雾蓝。
+ * （浅粉/雾蓝/黛青/暮紫/松石/琥珀/石墨/跟随壁纸）。默认跟随系统、浅粉。
  * 跟随壁纸走系统动态取色（Android 12+），低版本回退雾蓝。
  *
  * 页面背景是竖向渐变（mistTop → mistBottom / nightTop → nightBottom），
@@ -181,21 +210,28 @@ fun FanfanTheme(
                 .fillMaxSize()
                 .background(brush = backdropBrush),
         ) {
-            // 双光晕（dsh-go AppBackdrop）：右上角主色晕 + 左下角邻近色晕，随主色走。
-            // 主流刻意压淡：只给玻璃一点可透的颜色， alpha 压在 0.12 以下。
-            val glowPrimary = palette.primary.copy(alpha = if (dark) 0.14f else 0.18f)
-            val glowSecondary = palette.primary.copy(alpha = if (dark) 0.10f else 0.12f)
+            // 状态栏/导航栏图标跟着「App 选的明暗」走，而不是系统：
+            // enableEdgeToEdge() 只按系统深浅决定图标黑白，用户在设置里锁定与系统相反的
+            // 明暗时，状态栏就会黑字压深底、白字压浅底——这是「某些时候看不清字」的来源之一。
+            val view = LocalView.current
+            if (!view.isInEditMode) {
+                SideEffect {
+                    val window = (view.context as? Activity)?.window ?: return@SideEffect
+                    WindowCompat.getInsetsController(window, view).apply {
+                        isAppearanceLightStatusBars = !dark
+                        isAppearanceLightNavigationBars = !dark
+                    }
+                }
+            }
+            // 单光晕（0.9.13 收敛）：以前右上 + 左下两道 560dp 径向渐变叠在页面上，
+            // 深色下等于给背景加了两块色斑，压得正文对比度不稳；现在只留右上角一道、
+            // 半径缩到 420dp、alpha 压到 0.10/0.08，够透出玻璃层次，不抢字。
+            val glow = palette.primary.copy(alpha = if (dark) 0.08f else 0.10f)
             Box(
                 modifier = Modifier
-                    .size(560.dp)
+                    .size(420.dp)
                     .align(Alignment.TopEnd)
-                    .background(brush = Brush.radialGradient(colors = listOf(glowPrimary, Color.Transparent))),
-            )
-            Box(
-                modifier = Modifier
-                    .size(560.dp)
-                    .align(Alignment.BottomStart)
-                    .background(brush = Brush.radialGradient(colors = listOf(glowSecondary, Color.Transparent))),
+                    .background(brush = Brush.radialGradient(colors = listOf(glow, Color.Transparent))),
             )
             content()
         }

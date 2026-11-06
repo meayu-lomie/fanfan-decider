@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.domain.KitchenChef
 import com.meayu.fanfan.domain.KitchenDifficulty
+import com.meayu.fanfan.ui.theme.AppFieldShape
 
 /**
  * 小厨房编辑页（0.9.7 起）：
@@ -102,6 +103,7 @@ fun KitchenEditScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = draft.name,
                 onValueChange = vm::setName,
                 label = { Text(Copy.CLIP_LABEL_DISH) },
@@ -141,6 +143,7 @@ fun KitchenEditScreen(
 
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = draft.minutesText,
                 onValueChange = vm::setMinutesText,
                 label = { Text(Copy.TIME_LABEL) },
@@ -153,6 +156,7 @@ fun KitchenEditScreen(
             Text(text = Copy.INGREDIENTS_TITLE, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = draft.ingredientsText,
                 onValueChange = vm::setIngredientsText,
                 modifier = Modifier.fillMaxWidth().height(140.dp),
@@ -162,6 +166,7 @@ fun KitchenEditScreen(
             Text(text = Copy.STEPS_TITLE, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = draft.stepsText,
                 onValueChange = vm::setStepsText,
                 modifier = Modifier.fillMaxWidth().height(200.dp),

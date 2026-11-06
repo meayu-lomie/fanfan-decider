@@ -3,6 +3,6 @@
     <!-- 系统深色下启动页与窗口底用深色，避免冷启动先闪一下浅色。
          注意：Compose 界面跟随用户在设置里选的明暗，启动页只跟随系统，
          用户锁定了与系统相反的明暗时，冷启动仍可能闪一下，这是已知取舍。 -->
-    <color name="window_background">#1D222C</color>
-    <color name="ic_launcher_background">#2E3C5F</color>
+    <color name="window_background">#241D22</color>
+    <color name="ic_launcher_background">#4E2735</color>
 </resources>

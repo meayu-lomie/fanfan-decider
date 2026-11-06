@@ -194,10 +194,9 @@ class RecommendEngine(private val random: Random = Random.Default) {
             w += EngineConstants.W_LAST_RATING_GOOD * decay
         }
         if (latestRating[food.id] == RatingValue.SOSO) w += EngineConstants.W_SOSO
-        // 权重口径对齐（P1-3）：never-eaten 只走探索加成，不叠 W_LONG_UNSEEN，避免双计。
+        // 权重口径对齐（P1-3）：never-eaten 与久未吃共走一档探索加成，只加一次，不叠计。
         // 理由仍走 NEVER_EATEN 优先展示，权重与理由同源。
-        if (food.lastEatenAt != null && isLongUnseen(food, now)) w += EngineConstants.W_LONG_UNSEEN
-        else if (food.lastEatenAt == null) w += EngineConstants.W_LONG_UNSEEN
+        if (food.lastEatenAt == null || isLongUnseen(food, now)) w += EngineConstants.W_LONG_UNSEEN
         if (hitsFilterBonus(food, filters)) w += EngineConstants.W_FILTER_BONUS
         w = maxOf(w, EngineConstants.MIN_WEIGHT)
         val recentAt = categoryLastEaten[food.category]

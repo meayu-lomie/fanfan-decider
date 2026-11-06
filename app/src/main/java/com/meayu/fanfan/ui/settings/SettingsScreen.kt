@@ -53,6 +53,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.data.r2.R2Upload
+import com.meayu.fanfan.ui.theme.AppFieldShape
 import com.meayu.fanfan.ui.theme.ThemeColor
 import com.meayu.fanfan.ui.theme.ThemeMode
 import com.meayu.fanfan.domain.SpicyLevel
@@ -212,6 +213,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             HorizontalDivider()
             SectionTitle(Copy.NICKNAME_TITLE)
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = nickname ?: "",
                 onValueChange = {
                     nickname = it
@@ -277,6 +279,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
             Row {
                 OutlinedTextField(
+                    shape = AppFieldShape,
                     value = tabooInput,
                     onValueChange = { tabooInput = it },
                     label = { Text(Copy.ADD_ONE) },
@@ -309,6 +312,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
             Row {
                 OutlinedTextField(
+                    shape = AppFieldShape,
                     value = partnerTabooInput,
                     onValueChange = { partnerTabooInput = it },
                     label = { Text(Copy.ADD_ONE) },
@@ -451,6 +455,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = r2Account ?: "",
                 onValueChange = { r2Account = it; vm.setR2AccountId(it) },
                 label = { Text(Copy.R2_ACCOUNT_ID_LABEL) },
@@ -459,6 +464,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = r2KeyId ?: "",
                 onValueChange = { r2KeyId = it; vm.setR2AccessKeyId(it) },
                 label = { Text(Copy.R2_KEY_ID_LABEL) },
@@ -466,6 +472,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = r2Secret ?: "",
                 onValueChange = { r2Secret = it; vm.setR2SecretAccessKey(it) },
                 label = { Text(Copy.R2_SECRET_LABEL) },
@@ -475,6 +482,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = r2Bucket ?: "",
                 onValueChange = { r2Bucket = it; vm.setR2Bucket(it) },
                 label = { Text(Copy.R2_BUCKET_LABEL) },
@@ -482,6 +490,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = r2Prefix ?: "",
                 onValueChange = { r2Prefix = it; vm.setR2Prefix(it) },
                 label = { Text(Copy.R2_PREFIX_LABEL) },

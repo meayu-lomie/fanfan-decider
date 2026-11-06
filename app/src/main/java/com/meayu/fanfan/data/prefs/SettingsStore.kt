@@ -280,27 +280,26 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    /**
+     * 入队。幂等：同一张照片重复入队不产生副本——手动重试失败时 doUpload 会再次入队，
+     * 不判重的话队列会越攒越多，上限 20 顶掉的是别的照片。
+     */
     suspend fun enqueueR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto) {
-        // 上限 20，超限删最旧（保留最新）
         val cur = r2PendingQueue.firstOrNull() ?: emptyList()
-        val next = (cur + photo).takeLast(20)
-        setR2PendingQueue(next)
+        val next = com.meayu.fanfan.data.r2.PendingQueue.enqueue(cur, photo)
+        // 没变化就不写 DataStore：重试失败会反复入队同一张，空写白搭一次磁盘与流发射。
+        if (next != cur) setR2PendingQueue(next)
     }
 
+    /**
+     * 按对象出队，只影响这一条。
+     * 不能用「弹队首」代替：手动上传成功时新照片根本没进过队列，
+     * 弹队首会静默丢掉一张无关的待重传照片，那张就永远不补传了。
+     */
     suspend fun dequeueR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto) {
         val cur = r2PendingQueue.firstOrNull() ?: emptyList()
-        setR2PendingQueue(cur - photo)
-    }
-
-    suspend fun setR2Pending(photo: com.meayu.fanfan.data.r2.PendingPhoto?) {
-        // 保留老 API：null=队首出队，non-null=单独入队
-        if (photo == null) {
-            val cur = r2PendingQueue.firstOrNull() ?: emptyList()
-            if (cur.isNotEmpty()) setR2PendingQueue(cur.drop(1))
-            else setR2PendingQueue(emptyList())
-        } else {
-            enqueueR2Pending(photo)
-        }
+        val next = com.meayu.fanfan.data.r2.PendingQueue.dequeue(cur, photo)
+        if (next != cur) setR2PendingQueue(next)
     }
 
     /** 已传指纹（内容 SHA-256），防同一张照片重复上传。 */

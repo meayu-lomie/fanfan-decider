@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meayu.fanfan.ui.FanfanRoot
+import com.meayu.fanfan.ui.reminder.ReminderScheduler
 import com.meayu.fanfan.ui.theme.FanfanTheme
 import com.meayu.fanfan.ui.theme.ThemeColor
 import com.meayu.fanfan.ui.theme.ThemeMode
@@ -15,10 +16,9 @@ import com.meayu.fanfan.ui.theme.ThemeMode
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 推送点开带餐次：不要只回首页靠记忆猜是哪顿，意图里带的餐次就是那顿。
-        (application as FanApp).pushMeal.value =
-            intent?.getIntExtra(com.meayu.fanfan.ui.reminder.ReminderScheduler.EXTRA_MEAL_BIT, 0)
-                ?.takeIf { it != 0 }
+        // 只在首次创建时消费：旋转、主题切换、进程重建都会拿同一个 Intent 再跑一遍
+        // onCreate，再消费一次会把首页从当前结果卡硬拉回通知里的那顿。
+        if (savedInstanceState == null) consumePushMeal(intent)
         enableEdgeToEdge()
         setContent {
             val settings by (application as FanApp).settings.flow.collectAsStateWithLifecycle(
@@ -35,8 +35,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        (application as FanApp).pushMeal.value =
-            intent.getIntExtra(com.meayu.fanfan.ui.reminder.ReminderScheduler.EXTRA_MEAL_BIT, 0)
-                .takeIf { it != 0 }
+        // 后续通知点开走这里；同步 getIntent() 是系统契约要求，否则 getIntent 还停在上一次。
+        setIntent(intent)
+        consumePushMeal(intent)
+    }
+
+    /** 把意图里的餐次交给首页，并立刻抹掉 extra：同一 Intent 被重放也不会再跳一次。 */
+    private fun consumePushMeal(intent: Intent?) {
+        val meal = intent?.getIntExtra(ReminderScheduler.EXTRA_MEAL_BIT, 0) ?: 0
+        if (meal == 0) return
+        (application as FanApp).pushMeal.value = meal
+        intent?.removeExtra(ReminderScheduler.EXTRA_MEAL_BIT)
     }
 }

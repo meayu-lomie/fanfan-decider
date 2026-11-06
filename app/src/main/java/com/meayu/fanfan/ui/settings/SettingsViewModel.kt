@@ -223,7 +223,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val pending = r2PendingRetry.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { File(pending.filePath).delete() }
-            store.setR2Pending(null)
+            // 只出队这一条：队首语义会误删别的照片（见 SettingsStore.dequeueR2Pending）
+            store.dequeueR2Pending(pending)
         }
     }
 
@@ -305,7 +306,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         R2Upload.validateConfig(config)?.let { return it }
         val file = File(photo.filePath)
         if (!file.isFile) {
-            store.setR2Pending(null)
+            store.dequeueR2Pending(photo)
             return Copy.R2_FAILED
         }
         return try {
@@ -315,13 +316,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             val fingerprint = withContext(Dispatchers.IO) { R2Uploader.sha256File(file) }
             store.addR2Fingerprint(fingerprint)
             runCatching { file.delete() }
-            store.setR2Pending(null)
+            // 只出队这一张：成功路径上它可能来自队列（补传），也可能是手动新传的。
+            // 以前这里弹队首，手动上传成功会把一张无关的待重传照片静默丢掉。
+            store.dequeueR2Pending(photo)
             Copy.R2_UPLOADED
         } catch (e: com.meayu.fanfan.data.r2.R2UploadException) {
-            store.setR2Pending(photo)
+            store.enqueueR2Pending(photo)
             e.message ?: Copy.R2_FAILED
         } catch (e: Exception) {
-            store.setR2Pending(photo)
+            store.enqueueR2Pending(photo)
             Copy.R2_FAILED
         }
     }

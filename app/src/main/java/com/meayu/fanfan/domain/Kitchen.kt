@@ -10,9 +10,9 @@ object KitchenChef {
     const val BOTH = "both"
 
     fun label(chef: String): String = when (chef) {
-        ME -> "我会"
-        PARTNER -> "对象会"
-        else -> "两个都会"
+        ME -> Copy.CHEF_ME
+        PARTNER -> Copy.CHEF_PARTNER
+        else -> Copy.CHEF_BOTH
     }
 
     /** 非法值归一化为 both，不静默入库一个 UI 不认识的主厨。 */
@@ -25,9 +25,9 @@ object KitchenChef {
 /** 小厨房难度 1-3，与辣度/价格档一样的档位思路。 */
 object KitchenDifficulty {
     fun label(difficulty: Int): String = when (difficulty) {
-        1 -> "简单"
-        2 -> "适中"
-        else -> "有点难"
+        1 -> Copy.DIFFICULTY_EASY
+        2 -> Copy.DIFFICULTY_MEDIUM
+        else -> Copy.DIFFICULTY_HARD
     }
 }
 
@@ -90,7 +90,6 @@ fun pickKitchenDish(
     // 忌口滤空时返回 null，不回退到撞忌口的菜：调用方据此提示，而不是悄悄推一道不能吃的。
     if (allowed.isEmpty()) return null
     val pool = allowed.filter { it.id !in shown }.ifEmpty { allowed }
-    fun weightOf(dish: KitchenDish): Double = kitchenWeight(dish, now, lastChef)
     val weights = pool.map { kitchenWeight(it, now, lastChef) }
     val total = weights.sum()
     var roll = random.nextDouble() * total

@@ -260,6 +260,10 @@ object Copy {
     const val CHEF_PARTNER = "对象会"
     const val CHEF_BOTH = "两个都会"
     const val DIFFICULTY_TITLE = "难度"
+    // 难度三档文案（0.9.7 起）：与价格档的「适中」同字不同义，各自具名，别互相引用。
+    const val DIFFICULTY_EASY = "简单"
+    const val DIFFICULTY_MEDIUM = "适中"
+    const val DIFFICULTY_HARD = "有点难"
     const val TIME_LABEL = "耗时（分钟，空着就是未填）"
     const val INGREDIENTS_TITLE = "食材（一行一种）"
     const val STEPS_TITLE = "做法（一行一步）"

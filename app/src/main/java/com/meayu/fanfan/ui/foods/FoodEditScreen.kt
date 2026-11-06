@@ -59,6 +59,7 @@ import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.domain.SpicyLevel
 import com.meayu.fanfan.domain.TAG_SUGGESTIONS
 import com.meayu.fanfan.ui.common.FoodCoverImage
+import com.meayu.fanfan.ui.theme.AppFieldShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,12 +128,12 @@ fun FoodEditScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = draft.name,
                 onValueChange = vm::setName,
                 label = { Text(Copy.FOOD_NAME_LABEL) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
             )
 
             Spacer(Modifier.height(16.dp))
@@ -219,6 +220,7 @@ fun FoodEditScreen(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
+                    shape = AppFieldShape,
                     value = tagInput,
                     onValueChange = { tagInput = it },
                     label = { Text(Copy.TAG_ADD_LABEL) },
@@ -229,7 +231,6 @@ fun FoodEditScreen(
                         tagInput = ""
                     }),
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
                 )
                 Spacer(Modifier.padding(horizontal = 6.dp))
                 TextButton(onClick = {

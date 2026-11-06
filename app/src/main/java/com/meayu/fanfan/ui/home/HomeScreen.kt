@@ -56,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.domain.Copy
+import com.meayu.fanfan.ui.common.FanfanCard
 import com.meayu.fanfan.ui.common.FoodCoverImage
 import com.meayu.fanfan.ui.common.SpicyFlames
 import com.meayu.fanfan.domain.FoodKind
@@ -151,25 +151,20 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             )
 
             Spacer(Modifier.height(16.dp))
-            // 两行小块以前没有标题、长得一模一样，餐次的“不限”和筛选的“随便”
-            // 两个重置词并排最容易混：现在各加一行小标题，分组说清楚。
-            // 互斥也在分组里说清楚了：清淡和能吃辣同属口味，点一个另一个自动取消。
-            Text(
-                text = Copy.HOME_MEAL_TITLE,
-                style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            MealSelector(selected = state.mealBit, onSelect = vm::selectMeal)
-
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = Copy.HOME_FILTER_TITLE,
-                style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            FilterRow(filters = state.filters, onToggle = vm::toggleFilter)
+            // 餐次与筛选收进同一张控制卡：两排 chip 直接铺在渐变上时分组感很弱，
+            // 小标题像散落的说明文字。包进卡片后与结果卡同一层级——先设参数，再出结果。
+            // 互斥仍在分组里说清楚：清淡和能吃辣同属口味，点一个另一个自动取消。
+            FanfanCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Eyebrow(Copy.HOME_MEAL_TITLE)
+                    Spacer(Modifier.height(6.dp))
+                    MealSelector(selected = state.mealBit, onSelect = vm::selectMeal)
+                    Spacer(Modifier.height(10.dp))
+                    Eyebrow(Copy.HOME_FILTER_TITLE)
+                    Spacer(Modifier.height(6.dp))
+                    FilterRow(filters = state.filters, onToggle = vm::toggleFilter)
+                }
+            }
 
             // 两个横幅以前各占一张卡，同时出现会把结果区往下顶一截。
             // 现在拼成一张卡：只有一个时只显示那一段，两个都有时中间隔一条线。
@@ -237,11 +232,6 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                 HomePhase.IDLE -> IdleHint(
                     hasFoods = state.hasFoods,
                     onAddFood = onAddFood,
-                    onDecide = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        vm.decide()
-                    },
-                    onBrowse = onBrowseFoods,
                     showStarter = state.showStarter,
                     onImportStarter = vm::importStarter,
                     onSkipStarter = vm::dismissStarter,
@@ -273,7 +263,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             }
 
             if (state.phase == HomePhase.IDLE) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(20.dp))
                 val decideInteraction = remember { MutableInteractionSource() }
                 val decidePressed by decideInteraction.collectIsPressedAsState()
                 Button(
@@ -283,8 +273,8 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                     },
                     interactionSource = decideInteraction,
                     modifier = Modifier
-                        .fillMaxWidth(0.8f)
-                        .height(50.dp)
+                        .fillMaxWidth()
+                        .height(54.dp)
                         .graphicsLayer {
                             val s = if (decidePressed) 0.97f else 1f
                             scaleX = s
@@ -293,7 +283,15 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                         .align(Alignment.CenterHorizontally),
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    Text(Copy.DECIDE_FOR_ME, style = MaterialTheme.typography.labelLarge)
+                    Text(Copy.DECIDE_FOR_ME, style = MaterialTheme.typography.titleMedium)
+                }
+                // 次要入口放在主按钮下面：以前它和「随便吃一个」挤在空卡里，
+                // 和主按钮抢视线；现在主按钮是唯一强调项。
+                if (state.hasFoods) {
+                    TextButton(
+                        onClick = onBrowseFoods,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) { Text(Copy.BROWSE_MENU) }
                 }
             }
 
@@ -344,6 +342,15 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             },
         )
     }
+}
+
+@Composable
+private fun Eyebrow(text: String) {
+    Text(
+        text = text,
+        style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -435,36 +442,40 @@ private fun FilterRow(filters: com.meayu.fanfan.domain.FilterSelection, onToggle
 private fun IdleHint(
     hasFoods: Boolean,
     onAddFood: () -> Unit,
-    onDecide: () -> Unit = {},
-    onBrowse: () -> Unit = {},
     showStarter: Boolean = false,
     onImportStarter: () -> Unit = {},
     onSkipStarter: () -> Unit = {},
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
-            } else {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
-            },
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            0.5.dp,
-            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            },
-        ),
-        shape = RoundedCornerShape(14.dp),
-    ) {
+    if (hasFoods) {
+        // 菜单非空时不再摆一张空卡 + 两个按钮：主按钮就在下面，这里再放一个「随便吃一个」
+        // 等于同屏两个主 CTA，视线没有落点。留一行轻提示，把注意力交给下面的主按钮。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = Copy.HOME_EMPTY_DECIDE,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+
+    FanfanCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 32.dp, horizontal = 24.dp),
+                .padding(vertical = 28.dp, horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
@@ -475,34 +486,23 @@ private fun IdleHint(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = if (hasFoods) Copy.HOME_EMPTY_DECIDE else Copy.HOME_EMPTY_ADD,
+                text = Copy.HOME_EMPTY_ADD,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (!hasFoods) {
-                // 菜单空时光给一句提示不够：直接给一个去添加的入口，不用用户自己找食物库。
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
-                if (showStarter) {
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = onImportStarter) { Text(Copy.STARTER_TITLE) }
-                    Text(
-                        text = Copy.STARTER_DESC,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    TextButton(onClick = onSkipStarter) { Text(Copy.STARTER_SKIP) }
-                }
-            } else {
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilledTonalButton(onClick = onDecide) { Text(Copy.QUICK_DECIDE) }
-                    TextButton(onClick = onBrowse) { Text(Copy.BROWSE_MENU) }
-                }
+            // 菜单空时光给一句提示不够：直接给一个去添加的入口，不用用户自己找食物库。
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
+            if (showStarter) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onImportStarter) { Text(Copy.STARTER_TITLE) }
+                Text(
+                    text = Copy.STARTER_DESC,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onSkipStarter) { Text(Copy.STARTER_SKIP) }
             }
         }
     }
@@ -538,7 +538,7 @@ private fun FoodCard(
         }
     }
 
-    Card(
+    FanfanCard(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -555,23 +555,6 @@ private fun FoodCard(
                     alpha = p
                 }
             },
-        colors = CardDefaults.cardColors(
-            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
-            } else {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
-            },
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            0.5.dp,
-            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            },
-        ),
-        shape = RoundedCornerShape(14.dp),
     ) {
         Column {
             // 有封面才占这块高度：封面贴卡片顶边，顶角跟着卡片圆角，不留内边距空槽.

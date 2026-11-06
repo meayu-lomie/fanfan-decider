@@ -107,4 +107,7 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] M4 出包就绪（图标 + 启动页、竖屏布局验证、冷启动 1.0–1.5 s、APK 14 MB、权限断言通过）
 - [x] 0.2.0～0.9.12 已提交（commit 2a84626）：食物封面、移除每日彩蛋、第一人称文案、主题 5 色×明暗、餐次记忆、历史统计、桌面小组件、饭点提醒横幅与推送、外卖 deeplink 三入口、备份自动化与含封面 zip、数据库 v3（新增 kitchen_dishes 小厨房）、0.9.12 去掉内置食物库。已跑 `assembleDebug` + `testDebugUnitTest` 通过，85 条 JVM 单测全绿。
 - [x] 0.9.12 优化（2026-11-04，未提交）：移除 WorkManager 依赖（自动备份改 FanApp 启动时按约 7 天间隔检查触发），权限实测回到只有 DYNAMIC + POST_NOTIFICATIONS；Room schema 1/2/3 全部真实导出（2.json 用临时探针导出）；删除种子死代码（SeedLoader 等 4 个 kt + docs/foods_seed.json）；修导入回滚漏 kitchen_dishes；UI 文案全部收敛到 Copy.kt；文档同步到 0.9.12。迁移测试与真机落地页验证仍待做。
+- [x] 0.9.13 收尾（2026-11-06）：数据库 **v4**——v3 加复合索引时漏涨版本号会导致 0.9.12 升级崩溃，已补 `MIGRATION_3_4` 与真实导出的 `4.json`；R2 待重传队列按对象增删（`PendingQueue` + 契约测试）；`MainActivity` 不再在旋转/重建时重放推送餐次；小厨房文案收进 `Copy.kt`。113 条单测全绿，AVD 实机验证 v3→v4 迁移与转屏不掉卡。
+- [x] 0.9.13 UI 打磨（2026-11-06）：默认主题 `pink` 不再被映射到暮紫（根因），浅粉重调为 `#B25070` 并带专属粉中性面；全部输入框统一 14dp 圆角；图标换成粉色饭碗版，`scripts/make_icons.py` 入库可重生成；启动页/小组件色值跟默认主题同步。119 条单测全绿。
+- [x] 0.9.13 可读性与排版（2026-11-06）：补齐 `tertiary`/`inverse*`/`surfaceDim`/`surfaceBright`（M3 基线紫不再漏进 Snackbar）；系统栏图标跟随 App 明暗；卡片统一 `FanfanCard` 实底色 + 1dp 描边；光晕收敛为单道；底部导航 80dp + 实心主色药丸选中态；首页餐次/筛选合成控制卡、主 CTA 唯一化。121 条单测全绿。
 - [ ] 装机验证并收反馈

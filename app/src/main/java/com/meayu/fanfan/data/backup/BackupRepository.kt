@@ -213,6 +213,10 @@ class BackupRepository(
                 } catch (e: Exception) {
                     Log.w(TAG, "封面打包失败，已跳过该张")
                     coversMissing += 1
+                    // 这张没写进包，对应的映射必须撤回：否则 summary 会把它同时算成
+                    // “已打包”和“缺失”，covers + coversMissing 会超过实际张数。
+                    mappings.removeAll { it.file == name }
+                    runCatching { zip.closeEntry() }
                 }
             }
         }

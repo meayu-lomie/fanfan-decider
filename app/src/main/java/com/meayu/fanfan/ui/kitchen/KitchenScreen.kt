@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -50,6 +49,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.data.room.KitchenDish
 import com.meayu.fanfan.domain.KitchenChef
 import com.meayu.fanfan.domain.KitchenDifficulty
+import com.meayu.fanfan.ui.common.FanfanCard
+import com.meayu.fanfan.ui.theme.AppFieldShape
 
 /**
  * 小厨房首页（0.9.7 起，单机第一批）：
@@ -181,6 +182,7 @@ fun KitchenScreen(
 
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
+                shape = AppFieldShape,
                 value = state.query,
                 onValueChange = vm::setQuery,
                 singleLine = true,
@@ -264,27 +266,10 @@ fun KitchenScreen(
 
 @Composable
 private fun KitchenRow(dish: KitchenDish, onEdit: () -> Unit) {
-    Card(
+    FanfanCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onEdit() },
-        colors = CardDefaults.cardColors(
-            containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)
-            } else {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f)
-            },
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            0.5.dp,
-            if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            },
-        ),
-        shape = RoundedCornerShape(14.dp),
     ) {
         Row(
             modifier = Modifier
