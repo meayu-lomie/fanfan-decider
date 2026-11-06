@@ -296,6 +296,13 @@ object Copy {
     // 设置
     const val APPEARANCE_TITLE = "外观"
     const val COLOR_SCHEME_LABEL = "配色"
+    // 字体（1.0.0）：三款都打包在 res/font，不联网下载。
+    const val FONT_TITLE = "字体"
+    const val FONT_DESC = "字体都打包在 App 里，不联网下载；生僻字会自动回退到系统字体"
+    const val FONT_SYSTEM = "系统默认"
+    const val FONT_KUAILE = "快乐体"
+    const val FONT_PREVIEW = "吃啥呢 番茄鸡蛋面"
+    const val FONT_SELECTED = "已选中"
     const val DARK_MODE_LABEL = "明暗"
     const val NICKNAME_TITLE = "我的称呼"
     const val NICKNAME_LABEL = "称呼"

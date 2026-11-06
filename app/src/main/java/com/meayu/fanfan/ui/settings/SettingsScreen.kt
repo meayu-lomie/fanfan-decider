@@ -4,6 +4,9 @@ import com.meayu.fanfan.BuildConfig
 import com.meayu.fanfan.domain.Copy
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +60,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.data.r2.R2Upload
 import com.meayu.fanfan.ui.theme.AppFieldShape
+import com.meayu.fanfan.ui.theme.AppFont
+import com.meayu.fanfan.ui.theme.appFontFamily
 import com.meayu.fanfan.ui.theme.ThemeColor
 import com.meayu.fanfan.ui.theme.ThemeMode
 import com.meayu.fanfan.domain.SpicyLevel
@@ -209,6 +216,25 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                         },
                     )
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = Copy.FONT_TITLE,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = Copy.FONT_DESC,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            AppFont.entries.forEach { font ->
+                FontChoiceRow(
+                    font = font,
+                    selected = settings.fontFamily == font.id,
+                    onClick = { vm.setFontFamily(font.id) },
+                )
             }
 
             Spacer(Modifier.height(20.dp))
@@ -642,4 +668,57 @@ private fun SectionTitle(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(8.dp))
+}
+
+/**
+ * 字体选项：上面是名字，下面直接用该字体渲染预览句——选之前就能看见效果。
+ * 三款字体都在 res/font 里，切换只是换 FontFamily，不涉及下载。
+ */
+@Composable
+private fun FontChoiceRow(font: AppFont, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(shape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
+                else Color.Transparent,
+            )
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = fontLabel(font),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = Copy.FONT_PREVIEW,
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = appFontFamily(font),
+                maxLines = 1,
+            )
+        }
+        if (selected) {
+            Text(
+                text = Copy.FONT_SELECTED,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+private fun fontLabel(font: AppFont): String = when (font) {
+    AppFont.SYSTEM -> Copy.FONT_SYSTEM
+    AppFont.KUAILE -> Copy.FONT_KUAILE
 }

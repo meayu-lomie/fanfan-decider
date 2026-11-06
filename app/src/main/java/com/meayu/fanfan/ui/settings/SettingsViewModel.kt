@@ -51,6 +51,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setThemeMode(value: String) = launch { store.setThemeMode(value) }
 
+    fun setFontFamily(value: String) = launch { store.setFontFamily(value) }
+
     fun setRememberCrossDay(value: Boolean) = launch { store.setRememberCrossDay(value) }
 
     /**

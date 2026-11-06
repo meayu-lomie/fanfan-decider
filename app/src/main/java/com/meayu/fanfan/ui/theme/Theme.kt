@@ -14,6 +14,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
@@ -110,10 +111,10 @@ private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
     }
 
 /**
- * 字体：系统无衬线负责一切文字，字重只用 400 / 600 两档（ + 展示字 300），
+ * 字体：默认走系统无衬线，字重只用 400 / 600 两档（ + 展示字 300），
  * 照抄 dsh-go 的 typography.dart。标题大而轻，不靠粗。
  */
-private val FanfanTypography = Typography(
+private val baseTypography = Typography(
     displayLarge = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Light, lineHeight = 43.sp),
     displayMedium = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light, lineHeight = 38.sp),
     displaySmall = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Light, lineHeight = 35.sp),
@@ -130,6 +131,30 @@ private val FanfanTypography = Typography(
     labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = 0.2.sp),
     labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 15.sp, letterSpacing = 0.2.sp),
 )
+
+/**
+ * 把整套排版换成选定字体：15 个 M3 角色逐个 copy，漏一个就会在那处回退成系统字体，
+ * 屏幕上同时出现两种字形。默认字体是系统无衬线。
+ */
+fun fanfanTypography(fontFamily: FontFamily): Typography = with(baseTypography) {
+    Typography(
+        displayLarge = displayLarge.copy(fontFamily = fontFamily),
+        displayMedium = displayMedium.copy(fontFamily = fontFamily),
+        displaySmall = displaySmall.copy(fontFamily = fontFamily),
+        headlineLarge = headlineLarge.copy(fontFamily = fontFamily),
+        headlineMedium = headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = titleLarge.copy(fontFamily = fontFamily),
+        titleMedium = titleMedium.copy(fontFamily = fontFamily),
+        titleSmall = titleSmall.copy(fontFamily = fontFamily),
+        bodyLarge = bodyLarge.copy(fontFamily = fontFamily),
+        bodyMedium = bodyMedium.copy(fontFamily = fontFamily),
+        bodySmall = bodySmall.copy(fontFamily = fontFamily),
+        labelLarge = labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = labelMedium.copy(fontFamily = fontFamily),
+        labelSmall = labelSmall.copy(fontFamily = fontFamily),
+    )
+}
 
 /**
  * 圆角五档（照抄 dsh-go AppShape）：xs 6 / sm 10 / md 14 / lg 20 / xl 28。
@@ -162,8 +187,15 @@ object AppMotion {
     const val RISE_DP = 8f
 }
 
-/** 分区眉题（dsh-go AppType.eyebrow）：12sp + 600 + 字距 0.8。 */
-fun eyebrowStyle() = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, lineHeight = 17.sp)
+/** 分区眉题（dsh-go AppType.eyebrow）：12sp + 600 + 字距 0.8。字体跟随当前排版。 */
+@Composable
+fun eyebrowStyle() = TextStyle(
+    fontSize = 12.sp,
+    fontWeight = FontWeight.SemiBold,
+    letterSpacing = 0.8.sp,
+    lineHeight = 17.sp,
+    fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
+)
 
 /**
  * 明暗由 ThemeMode 决定（跟随系统/浅色/深色），配色由 ThemeColor 决定
@@ -177,6 +209,7 @@ fun eyebrowStyle() = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBol
 fun FanfanTheme(
     themeColor: ThemeColor = ThemeColor.PINK,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    font: AppFont = AppFont.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -194,7 +227,7 @@ fun FanfanTheme(
     }
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = FanfanTypography,
+        typography = fanfanTypography(appFontFamily(font)),
     ) {
         val backdropBrush = if (useDynamic) {
             Brush.verticalGradient(

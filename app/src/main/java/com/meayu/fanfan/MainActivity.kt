@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
             FanfanTheme(
                 themeColor = ThemeColor.fromId(settings.themeColor),
                 themeMode = ThemeMode.fromId(settings.themeMode),
+                font = com.meayu.fanfan.ui.theme.AppFont.fromId(settings.fontFamily),
             ) {
                 FanfanRoot()
             }
