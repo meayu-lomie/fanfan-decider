@@ -13,8 +13,8 @@ android {
         applicationId = "com.meayu.fanfan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 23
-        versionName = "0.9.13"
+        versionCode = 24
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -32,6 +32,9 @@ android {
 
     buildFeatures {
         compose = true
+        // 版本号只留一个事实源：设置页「关于」直接读 BuildConfig.VERSION_NAME，
+        // 不再在 Copy.kt 里手写一遍（以前那边写死 0.9.13，升版本必漂）。
+        buildConfig = true
     }
 
     compileOptions {

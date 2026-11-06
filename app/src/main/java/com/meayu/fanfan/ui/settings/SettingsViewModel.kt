@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -164,6 +165,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null,
     )
+
+    /** 待重传队列长度：上限 20 条，UI 之前写死「还有 1 张」，多张时口径就错了。 */
+    val r2PendingCount: StateFlow<Int> = store.r2PendingQueue
+        .map { it.size }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0,
+        )
 
     fun setR2AccountId(value: String) = launch { store.setR2AccountId(value.trim()) }
 

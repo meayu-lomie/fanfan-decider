@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.settings
 
+import com.meayu.fanfan.BuildConfig
 import com.meayu.fanfan.domain.Copy
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,6 +87,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     val r2Uploading by vm.r2Uploading.collectAsStateWithLifecycle()
     val r2PendingLarge by vm.r2PendingLarge.collectAsStateWithLifecycle()
     val r2PendingRetry by vm.r2PendingRetry.collectAsStateWithLifecycle()
+    val r2PendingCount by vm.r2PendingCount.collectAsStateWithLifecycle()
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.onPhotoPicked(uri)
     }
@@ -513,7 +515,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = Copy.R2_PENDING_TEXT,
+                        text = Copy.r2PendingText(r2PendingCount),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -563,7 +565,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             SectionTitle(Copy.ABOUT_TITLE)
 
             Text(
-                text = Copy.VERSION_TEXT,
+                text = Copy.versionText(BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
