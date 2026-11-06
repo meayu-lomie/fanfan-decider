@@ -22,10 +22,8 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="openapp.jdmobile" />
         </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="eleme" />
-        </intent>
+        <!-- 淘宝：只按包名拉起首页（没有可信的搜索 deeplink），Android 11+ 必须声明可见性 -->
+        <package android:name="com.taobao.taobao" />
     </queries>
 
     <application

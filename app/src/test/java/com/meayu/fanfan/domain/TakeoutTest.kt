@@ -30,7 +30,7 @@ class TakeoutTest {
 
     @Test
     fun `淘宝闪购不编搜索链接只给原饿了么首页`() {
-        assertEquals("eleme://home", TakeoutLinks.SHANGOU_HOME_URL)
+        assertEquals("com.taobao.taobao", TakeoutLinks.TAOBAO_PACKAGE)
     }
 }
 

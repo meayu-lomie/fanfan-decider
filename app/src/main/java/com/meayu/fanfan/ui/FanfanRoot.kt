@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -74,46 +75,48 @@ fun FanfanRoot() {
 
     val showBottomBar = currentRoute?.startsWith("foodEdit") != true && currentRoute?.startsWith("kitchenEdit") != true
 
+    // 顶栏/底栏/「看看菜单」共用一套切页逻辑：先弹回起点再导航，并带上 saveState，
+    // 保证每个 tab 在返回栈里只有一条。以前「看看菜单」直接 navigate("foods") 会多压一条
+    // foods，再点首页时 popUpTo(start) 把这条弹掉、restoreState 又把旧状态捞回来，
+    // 表现就是点了首页没反应、回不到首页。
+    val switchTab: (String) -> Unit = { route ->
+        if (navController.currentDestination?.route != route) {
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
             if (showBottomBar) {
-                // 底部导航以前是 64dp 强制压缩 + 全透明：指示器被挤扁，图标和文字几乎贴着
-                // 内容滚过去，深色下更像悬空。现在回到 M3 的 80dp 高度，容器用
-                // surfaceContainer 实底，顶部加一条 1dp 分隔线，选中态才有"一个条"的边界。
-                Column {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 0.dp,
-                    ) {
-                        tabs.forEach { tab ->
-                            NavigationBarItem(
-                                selected = currentRoute == tab.route,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = { tab.icon() },
-                                label = { Text(tab.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    // 选中态用实心主色药丸：primaryContainer 和导航条容器
-                                    // 都是浅容器色，浅色下对比度只有 1.0x，等于没高亮。
-                                    // 图标用 onPrimary 反白，标签保留主色，强调面积仍 ≤5%。
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primary,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            )
-                        }
+                // 底栏用透明容器叠在页面渐变上：以前铺 surfaceContainer 实底再压一条分隔线，
+                // 结果卡（同色）和底栏之间夹出一条更亮的页面底色，看起来像"隔了一层白"。
+                // 选中态已经靠实心主色药丸表达，不需要再用整条底色划边界。
+                NavigationBar(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    tonalElevation = 0.dp,
+                ) {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentRoute == tab.route,
+                            onClick = { switchTab(tab.route) },
+                            icon = { tab.icon() },
+                            label = { Text(tab.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                // 选中态用实心主色药丸：primaryContainer 和导航条容器
+                                // 都是浅容器色，浅色下对比度只有 1.0x，等于没高亮。
+                                // 图标用 onPrimary 反白，标签保留主色，强调面积仍 ≤5%。
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
                     }
                 }
             }
@@ -131,7 +134,7 @@ fun FanfanRoot() {
             composable("home") {
                 HomeScreen(
                     onAddFood = { navController.navigate("foodEdit?foodId=-1") },
-                    onBrowseFoods = { navController.navigate("foods") { launchSingleTop = true } },
+                    onBrowseFoods = { switchTab("foods") },
                 )
             }
             composable("foods") {
@@ -187,7 +190,7 @@ fun FanfanRoot() {
             composable("history") {
                 HistoryScreen(
                     onFoodClick = { id -> navController.navigate("foodEdit?foodId=$id") },
-                    onGoHome = { navController.navigate("home") { launchSingleTop = true } },
+                    onGoHome = { switchTab("home") },
                 )
             }
             composable("settings") { SettingsScreen() }

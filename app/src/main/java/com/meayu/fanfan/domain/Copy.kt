@@ -143,8 +143,8 @@ object Copy {
     const val SEAL = "封印"
 
     // 首页
-    const val HOME_GREETING_EMPTY = "今天吃什么呀"
-    fun homeGreeting(nickname: String) = "今天吃什么呀，$nickname"
+    const val HOME_GREETING_EMPTY = "吃啥呢"
+    fun homeGreeting(nickname: String) = "吃啥呢，$nickname"
     const val HOME_MEAL_TITLE = "餐次"
     const val HOME_FILTER_TITLE = "筛选（清淡与能吃辣只能二选一）"
     fun homeSubtitleLine(dateText: String, mealText: String) = "$dateText · 这一顿是$mealText"
@@ -224,6 +224,9 @@ object Copy {
     const val EMPTY_ONLY_SEALED = "我的菜单里只剩下被封印的食物了，去“永久封印”里看看？"
     const val EMPTY_CATEGORY = "这个分类下还没有东西，换个分类看看？"
     const val BRAND_SUFFIX = " · 店"
+
+    /** 列表/卡片上用的小标签，不带分隔符。 */
+    const val BRAND_TAG = "店"
     const val ADD_TO_KITCHEN = "进小厨房"
     fun alreadyInKitchenText(name: String) = "小厨房里已经有${name}了"
     const val ADDED_TO_KITCHEN = "已加入小厨房，去小厨房里补做法吧"

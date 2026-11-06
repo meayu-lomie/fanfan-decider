@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -55,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -268,55 +270,79 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FoodCoverImage(
                 coverUri = food.coverUri,
                 name = food.name,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)),
+                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
                 category = food.category,
-                sampleTargetDp = 64.dp,
+                sampleTargetDp = 52.dp,
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = food.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = food.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                     if (food.isFavorite) {
                         Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.Filled.Favorite,
                             contentDescription = Copy.FAVORITE_DONE,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(6.dp))
+                // 标签用极轻的小胶囊，价格/辣度仍是纯文字：一行里只留一处强调，
+                // 免得 64dp 封面 + 两个按钮 + 火焰图标把名字挤到只剩半截。
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = buildString {
-                            append(food.category)
-                            append(" · ")
-                            append(PriceLevel.label(food.priceLevel))
-                            append(" · ")
-                            append(SpicyLevel.label(food.spicy))
-                            if (food.kind == FoodKind.BRAND) append(Copy.BRAND_SUFFIX)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (food.spicy > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        SpicyFlames(level = food.spicy)
+                    MetaTag(text = food.category)
+                    if (food.kind == FoodKind.BRAND) {
+                        Spacer(Modifier.width(4.dp))
+                        MetaTag(text = Copy.BRAND_TAG)
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${PriceLevel.label(food.priceLevel)} · ${SpicyLevel.label(food.spicy)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-            TextButton(onClick = onAddToKitchen) { Text(Copy.ADD_TO_KITCHEN, maxLines = 1) }
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Filled.Create, contentDescription = Copy.EDIT)
+            TextButton(
+                onClick = onAddToKitchen,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = Copy.ADD_TO_KITCHEN,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun MetaTag(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }

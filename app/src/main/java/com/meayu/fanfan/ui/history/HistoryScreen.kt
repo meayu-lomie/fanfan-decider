@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -250,39 +251,54 @@ fun HistoryScreen(
             }
         }
 
-        // 84 天热力：7 列 × 12 行，点格子只显示当天，再点一次取消。
+        // 84 天热力：GitHub 式布局——横轴是周，纵轴是周一到周日，格子按可用宽度均分。
+        // 以前是固定 12dp × 7 列的网格，只占屏幕左边一小块，右边空着，看着"没铺开"。
         if (state.heatCells.isNotEmpty()) {
             item(key = "heatmap") {
+                val cells = state.heatCells
+                val leadingBlanks = cells.first().date.dayOfWeek.value - 1
+                val weekCount = (leadingBlanks + cells.size + 6) / 7
                 Column(Modifier.fillMaxWidth()) {
                     Text(
                         text = Copy.HEATMAP_TITLE,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    state.heatCells.chunked(7).forEach { week ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            week.forEach { cell ->
-                                val selected = state.heatDay == cell.date
-                                val color = when {
-                                    selected -> MaterialTheme.colorScheme.onSurface
-                                    cell.level == 3 -> MaterialTheme.colorScheme.primary
-                                    cell.level == 2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                                    cell.level == 1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                    Spacer(Modifier.height(8.dp))
+                    for (row in 0 until 7) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            repeat(weekCount) { col ->
+                                val index = col * 7 + row - leadingBlanks
+                                val cell = cells.getOrNull(index)
+                                if (cell == null) {
+                                    // 首列前面的空位用透明占位，保持方格对齐。
+                                    Spacer(Modifier.weight(1f).aspectRatio(1f))
+                                } else {
+                                    val selected = state.heatDay == cell.date
+                                    val color = when {
+                                        selected -> MaterialTheme.colorScheme.onSurface
+                                        cell.level == 3 -> MaterialTheme.colorScheme.primary
+                                        cell.level == 2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                        cell.level == 1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                    val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(color)
+                                            .clickable { vm.toggleHeatDay(cell.date) }
+                                            .semantics { contentDescription = desc },
+                                    )
                                 }
-                                val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count)
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(color)
-                                        .clickable { vm.toggleHeatDay(cell.date) }
-                                        .semantics { contentDescription = desc },
-                                )
                             }
                         }
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(4.dp))
                     }
                     if (state.heatDay != null) {
                         TextButton(onClick = { vm.toggleHeatDay(null) }) { Text(Copy.CLEAR_HEAT_FILTER) }

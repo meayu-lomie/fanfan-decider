@@ -12,9 +12,10 @@ import java.net.URLEncoder
  *   这是京东主 App 的通用搜索链接（公开收集一致），不是京东外卖专属搜索：
  *   京东没有独立外卖 App，外卖整合在京东主 App 的“秒送 / 品质外卖”里，且与其他类目共用搜索入口，
  *   所以搜菜名可能同时出现外卖店和普通商品，需要真机验证落地页是不是外卖结果。
- * - 淘宝：用户可见名就是淘宝，跳转目标仍是原饿了么，包名 me.ele，scheme 仍是 eleme://，
- *   首页是 eleme://home（见公开的 eleme 跳转代码）。没有可信的带关键词搜索路径，
- *   所以这一步只打开首页，关键词靠复制到剪贴板后用户自己粘贴搜，不编假搜索链接。
+ * - 淘宝：按钮就叫淘宝，所以拉起的必须是淘宝主 App（包名 com.taobao.taobao，按包名取
+ *   启动 Intent）。淘宝没有可信的「带关键词搜外卖」deeplink，饿了么的 eleme://home 也不该
+ *   冒充淘宝——之前写死 eleme://home，只装了淘宝的机器必然打不开，还提示「没找到淘宝」。
+ *   所以这一步只做两件事：复制菜名 + 打开淘宝首页，关键词由用户自己粘贴。
  * 以上都只是“搜一下”，不传位置、不下单、不接任何 API。
  */
 object TakeoutLinks {
@@ -44,7 +45,8 @@ object TakeoutLinks {
         }
     }
 
-    const val SHANGOU_HOME_URL = "eleme://home"
+    /** 淘宝主 App 包名：按包名拉起首页，不需要猜 deeplink。 */
+    const val TAOBAO_PACKAGE = "com.taobao.taobao"
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 }

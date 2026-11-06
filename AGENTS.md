@@ -111,4 +111,5 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] 0.9.13 UI 打磨（2026-11-06）：默认主题 `pink` 不再被映射到暮紫（根因），浅粉重调为 `#B25070` 并带专属粉中性面；全部输入框统一 14dp 圆角；图标换成粉色饭碗版，`scripts/make_icons.py` 入库可重生成；启动页/小组件色值跟默认主题同步。119 条单测全绿。
 - [x] 0.9.13 可读性与排版（2026-11-06）：补齐 `tertiary`/`inverse*`/`surfaceDim`/`surfaceBright`（M3 基线紫不再漏进 Snackbar）；系统栏图标跟随 App 明暗；卡片统一 `FanfanCard` 实底色 + 1dp 描边；光晕收敛为单道；底部导航 80dp + 实心主色药丸选中态；首页餐次/筛选合成控制卡、主 CTA 唯一化。121 条单测全绿。
 - [x] 1.0.0（2026-11-06）：`versionCode 24 / versionName "1.0.0"`；默认主题浅粉（`themeColor` 默认 `pink` → `ThemeColor.PINK`）；设置页版本号改读 `BuildConfig.VERSION_NAME`；首页空态提示与待重传张数文案按新布局/队列口径修正。121 条单测全绿。
+- [x] 1.0.0 真机反馈修复（2026-11-06）：图标按描边重心居中、去掉悬浮爱心/闪光、底色压深并提饱和；首页标题改「吃啥呢」；「看看菜单」与底栏共用 `switchTab`（修进菜单后回不到首页）；底栏透明（修结果卡下方白缝）；食物库行改小胶囊标签 + 单行省略；历史热力改 GitHub 版式铺满宽度；淘宝按钮改按包名拉起淘宝（原来写死 eleme://home）。
 - [ ] 装机验证并收反馈

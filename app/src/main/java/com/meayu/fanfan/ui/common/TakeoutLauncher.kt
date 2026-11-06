@@ -54,9 +54,11 @@ object TakeoutLauncher {
                 }
             }
             TakeoutPlatform.SHANGOU -> {
+                // 按钮叫淘宝就必须打开淘宝：以前这里写死 eleme://home（饿了么），
+                // 只装了淘宝的机器必然查不到，却提示「没找到淘宝」。
                 val copied = copyFoodName(context, foodName)
-                if (tryOpen(context, TakeoutLinks.SHANGOU_HOME_URL)) {
-                    // 复制失败时不能谎报“已复制”：打开是打开了，菜名没过去就是没过去。
+                if (tryLaunchPackage(context, TakeoutLinks.TAOBAO_PACKAGE)) {
+                    // 复制失败时不能谎报"已复制"：打开是打开了，菜名没过去就是没过去。
                     if (copied) TakeoutResult.OPENED_SHANGOU_COPIED else TakeoutResult.OPENED_SHANGOU
                 } else if (copied) {
                     TakeoutResult.COPIED_ONLY
@@ -88,6 +90,19 @@ object TakeoutLauncher {
         } catch (e: Exception) {
             // 查得到但启动失败（比如目标 Activity 未导出）也当没打开。
             Log.w(TAG, "外卖跳转启动失败：$url", e)
+            false
+        }
+    }
+
+    /** 按包名拉起 App 首页：淘宝这类没有可信搜索 scheme 的目标只做启动。 */
+    private fun tryLaunchPackage(context: Context, packageName: String): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "拉起 $packageName 失败", e)
             false
         }
     }
