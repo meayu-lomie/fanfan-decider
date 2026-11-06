@@ -63,6 +63,9 @@ data class Settings(
     val r2SecretAccessKey: String = "",
     val r2Bucket: String = "",
     val r2Prefix: String = "fanfan/",
+    // 示例包只放一次：点过「放示例菜」或「跳过」后不再出现，兑现「删了不会回来」。
+    // 本机临时标记，不进备份（applyAll 不覆盖它）。
+    val starterPackOffered: Boolean = false,
 )
 
 class SettingsStore(private val context: Context) {
@@ -108,6 +111,7 @@ class SettingsStore(private val context: Context) {
         val R2_UPLOADED_FINGERPRINTS = stringSetPreferencesKey("r2UploadedFingerprints")
         // P0-3 队列：JSON 数组，兼容老单槽（见 r2PendingQueue 迁移逻辑）
         val R2_PENDING_QUEUE_JSON = stringPreferencesKey("r2PendingQueueJson")
+        val STARTER_PACK_OFFERED = booleanPreferencesKey("starterPackOffered")
     }
 
     val flow: Flow<Settings> = context.settingsDataStore.data.map { p ->
@@ -143,7 +147,12 @@ class SettingsStore(private val context: Context) {
             r2SecretAccessKey = SecretCrypto.decrypt(p[Keys.R2_SECRET_ACCESS_KEY] ?: ""),
             r2Bucket = p[Keys.R2_BUCKET] ?: "",
             r2Prefix = p[Keys.R2_PREFIX] ?: "fanfan/",
+            starterPackOffered = p[Keys.STARTER_PACK_OFFERED] ?: false,
         )
+    }
+
+    suspend fun setStarterPackOffered(value: Boolean) {
+        context.settingsDataStore.edit { it[Keys.STARTER_PACK_OFFERED] = value }
     }
 
     suspend fun setSeedVersion(version: Int) {
@@ -362,6 +371,9 @@ class SettingsStore(private val context: Context) {
             // 跨天记住开关是偏好项，不是“记忆内容”，恢复时要一起带过去，不能悄悄归零。
             p[Keys.REMEMBER_CROSS_DAY] = settings.rememberCrossDay
             // 推送开关故意不覆盖：通知权限是按设备给的，换设备恢复时不该默认开着。
+            // starterPackOffered 也故意不覆盖：示例包是本机的一次性引导，别把旧设备的
+            // 「已放过」带过来。导入非空菜单备份时 hasFoods=true，引导本来就不显示；
+            // 只有导入「空菜单备份」时才会再给一次，属预期行为。
         }
     }
 }

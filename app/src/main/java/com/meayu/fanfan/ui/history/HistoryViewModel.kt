@@ -53,6 +53,12 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
     private var lastNameById: Map<Long, String> = emptyMap()
     private var lastCategoryById: Map<Long, String> = emptyMap()
     private var lastZone: ZoneId = ZoneId.systemDefault()
+    /** 未过滤的全部分组快照：点热力格子时只改展示，不重读库。 */
+    private var allGroups: List<HistoryGroup> = emptyList()
+
+    private fun filterGroups(day: LocalDate?): List<HistoryGroup> =
+        if (day == null) allGroups
+        else allGroups.filter { it.dateLabel == formatDate(day) }
 
     fun setStatsWindow(days: Int) {
         if (days == _state.value.statsWindowDays) return
@@ -118,12 +124,10 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
                     val stats = computeStats(_state.value.statsWindowDays)
                     val counts = records.groupingBy { Instant.ofEpochMilli(it.eatenAt).atZone(zone).toLocalDate() }.eachCount()
                     val heat = heatLevelsFor(counts, LocalDate.now(zone), 84)
-                    val filtered = if (_state.value.heatDay != null) {
-                        groups.filter { it.dateLabel == formatDate(_state.value.heatDay!!) }
-                    } else groups
+                    allGroups = groups
 
                     _state.value = _state.value.copy(
-                        groups = filtered,
+                        groups = filterGroups(_state.value.heatDay),
                         total = records.size,
                         stats = stats,
                         heatCells = heat,
@@ -143,10 +147,14 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(message = null)
     }
 
+    /**
+     * 点热力格子：立即按该天过滤分组，不等数据库 Flow 下次发射（collect 只在库变化时触发，
+     * 以前只改 heatDay 不重算 groups，点了等于没点）。再点同一天取消筛选。
+     */
     fun toggleHeatDay(date: LocalDate?) {
-        _state.value = _state.value.copy(heatDay = date)
-        // 重新过滤已有 records（重新计算 heatDay 效果）：触发首次 collect 的重组
-        // 实际以 _state.groups 已过滤为准，下次 collect 时会再按 heatDay 收敛
+        val current = _state.value.heatDay
+        val next = if (date != null && date == current) null else date
+        _state.value = _state.value.copy(heatDay = next, groups = filterGroups(next))
     }
 
     /**

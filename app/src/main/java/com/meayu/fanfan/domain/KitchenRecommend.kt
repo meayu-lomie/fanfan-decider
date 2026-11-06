@@ -1,28 +1,22 @@
 package com.meayu.fanfan.domain
 
-import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.data.room.KitchenDish
 
 /**
- * P2-2: 小厨房接入推荐（今晚自己做）。
- * 逻辑：食物库候选与小厨房候选各挑一道后，按权重轮盘赌二选一。
- * 小厨房菜无辣度/价格，默认按可推不拦；忌口由 pickKitchenDish 硬过滤。
+ * 小厨房「今晚自己做」的统一入口。
+ *
+ * 规则都在 [pickKitchenDish] 里：忌口词硬过滤（撞忌口不回退）、主厨轮换用乘子而非硬排除、
+ * 久没做加权 + 轮盘赌、本轮 shown 去重。这里只做一层转发，让 UI 有稳定入口，
+ * 不再各自直接调自由函数；不要在桥里另写一套抽取规则。
  */
-data class KitchenPickResult(
-    val dish: KitchenDish,
-    val isKitchen: Boolean = true,
-)
-
 object KitchenRecommend {
 
-    fun pickCombinedKitchenDish(
+    fun pickDish(
         dishes: List<KitchenDish>,
         shown: Set<Long>,
         now: Long,
         random: kotlin.random.Random,
-        tabooWords: List<String>,
+        tabooWords: List<String> = emptyList(),
         lastChef: String? = null,
-    ): KitchenDish? {
-        return pickKitchenDish(dishes, shown, now, random, tabooWords, lastChef)
-    }
+    ): KitchenDish? = pickKitchenDish(dishes, shown, now, random, tabooWords, lastChef)
 }

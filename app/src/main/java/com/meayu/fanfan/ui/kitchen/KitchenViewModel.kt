@@ -10,7 +10,7 @@ import com.meayu.fanfan.data.room.KitchenDish
 import com.meayu.fanfan.domain.KitchenChef
 import com.meayu.fanfan.domain.KitchenStats
 import com.meayu.fanfan.domain.computeKitchenStats
-import com.meayu.fanfan.domain.pickKitchenDish
+import com.meayu.fanfan.domain.KitchenRecommend
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,7 +94,7 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
         val lastChef = allDishes.filter { it.lastCookedAt != null }
             .maxByOrNull { it.lastCookedAt ?: 0L }
             ?.chef?.takeIf { it == KitchenChef.ME || it == KitchenChef.PARTNER }
-        val dish = pickKitchenDish(dishes, shown, System.currentTimeMillis(), random, tabooWords, lastChef)
+        val dish = KitchenRecommend.pickDish(dishes, shown, System.currentTimeMillis(), random, tabooWords, lastChef)
         if (dish == null) {
             message.value = Copy.KITCHEN_TABOO_HINT
             return

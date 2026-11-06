@@ -66,6 +66,8 @@ data class HomeUiState(
     /** 备份横幅：true 表示超过 7 天没备份且今天没被关闭过；天数供文案用。 */
     val showBackupBanner: Boolean = false,
     val backupOverdueDays: Long = 0L,
+    /** 空菜单且用户没点过「放示例菜 / 跳过」时才显示一次性引导。 */
+    val showStarter: Boolean = false,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -171,6 +173,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                             reminderMeal = reminderMeal,
                             showBackupBanner = showBackupBanner,
                             backupOverdueDays = backupOverdueDays,
+                            showStarter = !hasFoods && !s.starterPackOffered,
                         )
                     }
                 }
@@ -400,44 +403,33 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         saveSelection(_state.value.mealBit, next)
     }
 
-    /** 小厨房推荐：从 kitchen_dishes 挑一道今晚自己做 */
-    fun cookTonightDish() {
-        viewModelScope.launch {
-            runCatching {
-                val now = System.currentTimeMillis()
-                val dishes = fanApp.database.kitchenDishDao().allOnce()
-                val taboo = prefs.tabooWords
-                val lastChef: String? = null // 本期不追踪上次主厨，仅按久没做权重
-                val pick = com.meayu.fanfan.domain.KitchenRecommend.pickCombinedKitchenDish(
-                    dishes = dishes, shown = emptySet(), now = now,
-                    random = random, tabooWords = taboo, lastChef = lastChef,
-                ) ?: throw IllegalStateException("no dish")
-                fanApp.database.kitchenDishDao().markCooked(pick.id, now)
-                _state.update { it.copy(message = Copy.cookedTonightText(pick.name)) }
-            }.onFailure { e ->
-                if (e is IllegalStateException) {
-                    _state.update { it.copy(message = Copy.KITCHEN_TABOO_HINT) }
-                } else {
-                    _state.update { it.copy(message = Copy.SAVE_FAILED) }
-                }
-            }
-        }
-    }
-
-    /** 空菜单时 offered 示例包：一键导入 10 条 starter，可删（幂等：已导入按 seedKey 跳过） */
+    /**
+     * 一次性示例包：导入 10 条自定义菜（seedKey=null，不会被启动清理误删），
+     * 按已有名字去重。放完就落 starterPackOffered 标记，按钮不再出现——兑现「删了不会回来」。
+     */
     fun importStarter() {
         viewModelScope.launch {
             runCatching {
                 val now = System.currentTimeMillis()
-                val existing = fanApp.database.foodDao().allSeedKeys().toSet()
-                val fresh = com.meayu.fanfan.domain.StarterPack.filterNew(existing)
+                val existingNames = fanApp.database.foodDao().allOnce().map { it.name }.toSet()
+                val fresh = com.meayu.fanfan.domain.StarterPack.filterNew(existingNames)
                     .map { it.copy(createdAt = now) }
                 if (fresh.isNotEmpty()) fanApp.database.foodDao().insertAll(fresh)
+                settingsStore.setStarterPackOffered(true)
             }.onSuccess {
-                _state.update { it.copy(message = "示例菜加好了，删掉就当没来过") }
+                _state.update { it.copy(showStarter = false, message = Copy.STARTER_ADDED) }
             }.onFailure {
                 _state.update { it.copy(message = Copy.SAVE_FAILED) }
             }
+        }
+    }
+
+    /** 跳过示例包引导：同样落标记，不再重复弹。 */
+    fun dismissStarter() {
+        viewModelScope.launch {
+            runCatching { settingsStore.setStarterPackOffered(true) }
+                .onSuccess { _state.update { it.copy(showStarter = false) } }
+                .onFailure { _state.update { it.copy(message = Copy.CLOSE_FAILED) } }
         }
     }
 

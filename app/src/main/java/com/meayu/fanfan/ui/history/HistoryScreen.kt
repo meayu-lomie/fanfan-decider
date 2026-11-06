@@ -1,6 +1,7 @@
 package com.meayu.fanfan.ui.history
 
 import com.meayu.fanfan.domain.Copy
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -245,8 +248,48 @@ fun HistoryScreen(
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            // 热力行放在普通列（LazyColumn 的统计卡下面一段，超出 84 格显示省略处理在 UI 层）
-            Spacer(Modifier.height(12.dp))
+        }
+
+        // 84 天热力：7 列 × 12 行，点格子只显示当天，再点一次取消。
+        if (state.heatCells.isNotEmpty()) {
+            item(key = "heatmap") {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = Copy.HEATMAP_TITLE,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    state.heatCells.chunked(7).forEach { week ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            week.forEach { cell ->
+                                val selected = state.heatDay == cell.date
+                                val color = when {
+                                    selected -> MaterialTheme.colorScheme.onSurface
+                                    cell.level == 3 -> MaterialTheme.colorScheme.primary
+                                    cell.level == 2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                    cell.level == 1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                }
+                                val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count)
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(color)
+                                        .clickable { vm.toggleHeatDay(cell.date) }
+                                        .semantics { contentDescription = desc },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                    }
+                    if (state.heatDay != null) {
+                        TextButton(onClick = { vm.toggleHeatDay(null) }) { Text(Copy.CLEAR_HEAT_FILTER) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
         }
 
         state.groups.forEach { group ->

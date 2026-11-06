@@ -151,6 +151,7 @@ object Copy {
     const val QUICK_DECIDE = "随便吃一个"
     const val BROWSE_MENU = "看看菜单"
     const val SHARE_LATEST_BACKUP = "分享最新备份"
+    const val SHARE_BACKUP_CHOOSER = "分享我的备份"
     const val DECIDE_FOR_ME = "帮我决定"
     const val HOME_EMPTY_DECIDE = "点下面那个大按钮\n帮我挑一个"
     const val HOME_EMPTY_ADD = "我的菜单还是空的\n先去食物库加几个爱吃的"
@@ -201,9 +202,11 @@ object Copy {
     const val FAVORITE_UPDATE_FAILED = "收藏没改上，再试一次？"
     const val CLOSE_FAILED = "没关上，再试一次？"
 
-    // 可选示例包（新装空菜单 10 条 starter，可跳过）
+    // 可选示例包（新装空菜单 10 条，可跳过；只放一次）
     const val STARTER_TITLE = "先放 10 道示例菜，我自己删"
     const val STARTER_DESC = "只帮你起步，删了不会回来"
+    const val STARTER_SKIP = "不用，我自己加"
+    const val STARTER_ADDED = "示例菜放好了，删掉就当没来过"
 
     // 食物库
     const val SEARCH_HINT = "搜名字、标签或分类"
@@ -228,6 +231,8 @@ object Copy {
 
     // 历史
     const val HEATMAP_TITLE = "最近 84 天热力"
+    const val CLEAR_HEAT_FILTER = "清除日期筛选"
+    fun heatCellDesc(month: Int, day: Int, count: Int) = "$month 月 $day 日，记了 $count 顿"
     const val HISTORY_EMPTY = "我还没有记录，去首页决定一顿吧"
     fun historyTotalText(total: Int) = "共记录 $total 顿"
     const val RECENT_7_DAYS = "最近 7 天"

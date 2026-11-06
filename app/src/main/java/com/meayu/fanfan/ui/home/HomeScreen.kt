@@ -123,12 +123,14 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
         // 上面标题、餐次、筛选固定占高，卡片一高（带封面 + 外卖三按钮）底部就容易被挤出可视区，
         // 而且居中的滚动列在内容超高时首尾都可能被裁。整页滚动后，卡片从上往下排，
         // 滑到底一定能看到外卖按钮，不再依赖小 Box 内部滚动。
+        // 滚动状态显式持有：重组/切 tab 回来后保持上次位置，不跳回顶部。
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
                 .padding(horizontal = 16.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
         ) {
             val today = remember { java.time.LocalDate.now() }
             val weekday = remember(today) {
@@ -240,7 +242,9 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                         vm.decide()
                     },
                     onBrowse = onBrowseFoods,
+                    showStarter = state.showStarter,
                     onImportStarter = vm::importStarter,
+                    onSkipStarter = vm::dismissStarter,
                 )
 
                 HomePhase.REVEALING, HomePhase.REVEALED -> FoodCard(
@@ -428,7 +432,15 @@ private fun FilterRow(filters: com.meayu.fanfan.domain.FilterSelection, onToggle
 }
 
 @Composable
-private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit, onDecide: () -> Unit = {}, onBrowse: () -> Unit = {}, onImportStarter: () -> Unit = {}) {
+private fun IdleHint(
+    hasFoods: Boolean,
+    onAddFood: () -> Unit,
+    onDecide: () -> Unit = {},
+    onBrowse: () -> Unit = {},
+    showStarter: Boolean = false,
+    onImportStarter: () -> Unit = {},
+    onSkipStarter: () -> Unit = {},
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -472,13 +484,16 @@ private fun IdleHint(hasFoods: Boolean, onAddFood: () -> Unit, onDecide: () -> U
                 // 菜单空时光给一句提示不够：直接给一个去添加的入口，不用用户自己找食物库。
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onImportStarter) { Text(Copy.STARTER_TITLE) }
-                Text(
-                    text = Copy.STARTER_DESC,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (showStarter) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = onImportStarter) { Text(Copy.STARTER_TITLE) }
+                    Text(
+                        text = Copy.STARTER_DESC,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onSkipStarter) { Text(Copy.STARTER_SKIP) }
+                }
             } else {
                 Spacer(Modifier.height(16.dp))
                 Row(
