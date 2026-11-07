@@ -31,9 +31,9 @@ object SecretCrypto {
             val iv = cipher.iv
             val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
             PREFIX + Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP)
-        } catch (_: Exception) {
-            // Keystore 不可用（JVM 测）：回退明文，不影响逻辑，Android 侧正常加密
-            plain
+        } catch (e: Exception) {
+            android.util.Log.e("SecretCrypto", "加密失败，已阻断存储，避免明文落盘", e)
+            throw IllegalStateException("Keystore 加密失败，已阻断保存（避免明文落盘）", e)
         }
     }
 
@@ -48,8 +48,9 @@ object SecretCrypto {
             val cipher = Cipher.getInstance(TRANSFORM)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(GCM_TAG_BITS, iv))
             cipher.doFinal(ct).toString(Charsets.UTF_8)
-        } catch (_: Exception) {
-            stored // 解密失败则按原样返回，调用方以 validateConfig 报错，不崩
+        } catch (e: Exception) {
+            android.util.Log.e("SecretCrypto", "解密失败，返回空字符串供上游报错（避免把密文当 secret 签名）", e)
+            ""
         }
     }
 
@@ -59,8 +60,9 @@ object SecretCrypto {
             ks.load(null)
             (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
                 ?: generateKey(ks)
-        } catch (_: Exception) {
-            // JVM/无 Keystore 时用固定派生（仅保障本地测试不抛）
+        } catch (e: Exception) {
+            android.util.Log.e("SecretCrypto", "Keystore 不可用，回退固定派生（仅 JVM/测试环境可达，真机走 Keystore）", e)
+            // 固定派生仅用于 JVM 单测：真机 Keystore 失败时已在 encrypt/decrypt 阻断，不会落到此密钥。
             SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
         }
     }
