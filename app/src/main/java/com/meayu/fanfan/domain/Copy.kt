@@ -351,11 +351,12 @@ object Copy {
     fun exportDoneText(foods: Int, records: Int, covers: Int) = "已导出 $foods 条食物、$records 条记录、$covers 张封面"
     const val UNKNOWN_ERROR = "未知错误"
     fun exportFailedText(detail: String) = "导出失败：$detail"
-    fun importDoneText(foods: Int, records: Int, covers: Int, skipped: Int, missing: Int): String {
+    fun importDoneText(foods: Int, records: Int, covers: Int, skipped: Int, missing: Int, rewritten: Int = 0): String {
         val skippedPart = if (skipped > 0) "，跳过 $skipped 条" else ""
         val coversPart = if (covers > 0) "、$covers 张封面" else ""
         val missingPart = if (missing > 0) "，$missing 张封面缺图变占位" else ""
-        return "导入 $foods 条食物、$records 条记录$coversPart$skippedPart$missingPart"
+        val rewrittenPart = if (rewritten > 0) "，$rewritten 条被改写" else ""
+        return "导入 $foods 条食物、$records 条记录$coversPart$skippedPart$missingPart$rewrittenPart"
     }
     fun importFailedText(detail: String) = "导入失败，原数据没动：$detail"
 
