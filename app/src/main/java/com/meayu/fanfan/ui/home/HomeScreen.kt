@@ -122,19 +122,17 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
         },
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
     ) { inner ->
-        // 0.9.11 起整页滚动：以前只有结果卡那块 Box（weight=1f）内部滚动，
-        // 上面标题、餐次、筛选固定占高，卡片一高（带封面 + 外卖三按钮）底部就容易被挤出可视区，
-        // 而且居中的滚动列在内容超高时首尾都可能被裁。整页滚动后，卡片从上往下排，
-        // 滑到底一定能看到外卖按钮，不再依赖小 Box 内部滚动。
-        // 滚动状态显式持有：重组/切 tab 回来后保持上次位置，不跳回顶部。
-        val scrollState = rememberScrollState()
-        Column(
+        // B-4 整页 verticalScroll → LazyColumn 迁移（修键盘遮挡 + 长列表内存）。
+        val lazyState = androidx.compose.foundation.lazy.rememberLazyListState()
+        androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .verticalScroll(scrollState),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            state = lazyState,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
         ) {
+            item {
             val today = remember { java.time.LocalDate.now() }
             val weekday = remember(today) {
                 Copy.WEEKDAY_LABELS[(today.dayOfWeek.value - 1).coerceIn(0, 6)]
@@ -282,20 +280,19 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                             val s = if (decidePressed) 0.97f else 1f
                             scaleX = s
                             scaleY = s
-                        }
-                        .align(Alignment.CenterHorizontally),
+                        },
                     shape = RoundedCornerShape(14.dp),
                 ) {
                     Text(Copy.DECIDE_FOR_ME, style = MaterialTheme.typography.titleMedium)
                 }
                 TextButton(
                     onClick = onBrowseFoods,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) { Text(Copy.BROWSE_MENU) }
             }
 
             // 底部留白：最后一项（结果卡的外卖按钮、确认页的评价按钮）不要贴着底部导航栏。
             Spacer(Modifier.height(16.dp))
+            }
         }
     }
 
@@ -490,17 +487,18 @@ private fun IdleHint(
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // 菜单空时光给一句提示不够：直接给一个去添加的入口，不用用户自己找食物库。
             Spacer(Modifier.height(16.dp))
             Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
             if (showStarter) {
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onImportStarter) { Text(Copy.STARTER_TITLE) }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = Copy.STARTER_DESC,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onImportStarter) { Text(Copy.STARTER_TITLE) }
                 TextButton(onClick = onSkipStarter) { Text(Copy.STARTER_SKIP) }
             }
         }

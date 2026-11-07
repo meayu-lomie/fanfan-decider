@@ -223,6 +223,7 @@ object Copy {
     // 历史
     const val HEATMAP_TITLE = "最近 84 天热力"
     const val CLEAR_HEAT_FILTER = "清除日期筛选"
+    const val HEAT_SELECTED_SUFFIX = "，已选中"
     fun heatCellDesc(month: Int, day: Int, count: Int) = "$month 月 $day 日，记了 $count 顿"
     const val HISTORY_EMPTY = "我还没有记录，去首页决定一顿吧"
     fun historyTotalText(total: Int) = "共记录 $total 顿"
@@ -332,6 +333,8 @@ object Copy {
     const val R2_PREFIX_LABEL = "前缀（以 / 结尾）"
     const val R2_PREFIX_HINT = "fanfan/"
     const val R2_PICK_PHOTO = "选择照片上传"
+    const val R2_EXPAND = "高级设置"
+    const val R2_COLLAPSE = "收起高级设置"
     const val R2_UPLOADING = "正在上传…"
     const val R2_UPLOADED = "传好了，岁岁念那边拉走后会删掉远端"
     const val R2_ALREADY_UPLOADED = "这张已经传过了"

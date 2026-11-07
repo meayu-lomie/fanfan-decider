@@ -2,10 +2,12 @@ package com.meayu.fanfan.ui.history
 
 import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -278,20 +280,26 @@ fun HistoryScreen(
                                     Spacer(Modifier.weight(1f).aspectRatio(1f))
                                 } else {
                                     val selected = state.heatDay == cell.date
-                                    val color = when {
-                                        selected -> MaterialTheme.colorScheme.onSurface
-                                        cell.level == 3 -> MaterialTheme.colorScheme.primary
-                                        cell.level == 2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                                        cell.level == 1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+                                    val color = when (cell.level) {
+                                        3 -> MaterialTheme.colorScheme.primary
+                                        2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                        1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
                                         else -> MaterialTheme.colorScheme.surfaceVariant
                                     }
-                                    val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count)
+                                    val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count) +
+                                        if (selected) Copy.HEAT_SELECTED_SUFFIX else ""
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .aspectRatio(1f)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(3.dp))
                                             .background(color)
+                                            .border(
+                                                width = if (selected) 2.dp else 0.dp,
+                                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background,
+                                                shape = RoundedCornerShape(3.dp),
+                                            )
                                             .clickable { vm.toggleHeatDay(cell.date) }
                                             .semantics { contentDescription = desc },
                                     )

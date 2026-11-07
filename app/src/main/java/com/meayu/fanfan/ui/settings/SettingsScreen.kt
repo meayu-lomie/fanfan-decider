@@ -91,6 +91,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     var r2Secret by remember { mutableStateOf<String?>(null) }
     var r2Bucket by remember { mutableStateOf<String?>(null) }
     var r2Prefix by remember { mutableStateOf<String?>(null) }
+    var r2Expanded by rememberSaveable { mutableStateOf(false) }
     val r2Uploading by vm.r2Uploading.collectAsStateWithLifecycle()
     val r2PendingLarge by vm.r2PendingLarge.collectAsStateWithLifecycle()
     val r2PendingRetry by vm.r2PendingRetry.collectAsStateWithLifecycle()
@@ -485,6 +486,11 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { r2Expanded = !r2Expanded }) {
+                Text(if (r2Expanded) Copy.R2_COLLAPSE else Copy.R2_EXPAND)
+            }
+            if (r2Expanded) {
+            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 shape = AppFieldShape,
                 value = r2Account ?: "",
@@ -556,6 +562,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                         Text(Copy.R2_CANCEL_PENDING)
                     }
                 }
+            }
             }
 
             Spacer(Modifier.height(20.dp))
