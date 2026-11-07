@@ -84,7 +84,11 @@ fun pickKitchenDish(
     } else {
         dishes.filter { dish ->
             val text = dish.name + dish.ingredients
-            taboo.none { text.contains(it) }
+            taboo.none { word ->
+                val hay = com.meayu.fanfan.domain.normalizeTaboo(text)
+                val norm = com.meayu.fanfan.domain.normalizeTaboo(word)
+                com.meayu.fanfan.domain.tabooHits(norm, hay)
+            }
         }
     }
     // 忌口滤空时返回 null，不回退到撞忌口的菜：调用方据此提示，而不是悄悄推一道不能吃的。

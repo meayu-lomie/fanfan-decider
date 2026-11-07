@@ -17,6 +17,7 @@ import com.meayu.fanfan.domain.RecommendEngine
 import com.meayu.fanfan.domain.RecommendUseCase
 import com.meayu.fanfan.domain.computeCategoryLastEaten
 import com.meayu.fanfan.domain.RecommendOutcome
+import com.meayu.fanfan.domain.EmptyCause
 import com.meayu.fanfan.domain.RecommendPrefs
 import com.meayu.fanfan.domain.RecommendResult
 import com.meayu.fanfan.domain.ReminderBannerHolder
@@ -409,18 +410,28 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun importStarter() {
         viewModelScope.launch {
+            var inserted = 0
+            var marked = false
             runCatching {
                 val now = System.currentTimeMillis()
-                val existingNames = fanApp.database.foodDao().allOnce().map { it.name }.toSet()
-                val fresh = com.meayu.fanfan.domain.StarterPack.filterNew(existingNames)
-                    .map { it.copy(createdAt = now) }
-                if (fresh.isNotEmpty()) fanApp.database.foodDao().insertAll(fresh)
-                settingsStore.setStarterPackOffered(true)
+                fanApp.database.withTransaction {
+                    val existingNames = fanApp.database.foodDao().allOnce().map { it.name }.toSet()
+                    val fresh = com.meayu.fanfan.domain.StarterPack.filterNew(existingNames)
+                        .map { it.copy(createdAt = now) }
+                    if (fresh.isNotEmpty()) {
+                        fanApp.database.foodDao().insertAll(fresh)
+                        inserted = fresh.size
+                    }
+                    settingsStore.setStarterPackOffered(true)
+                    marked = true
+                }
             }.onSuccess {
                 _state.update { it.copy(showStarter = false, message = Copy.STARTER_ADDED) }
             }.onFailure {
                 _state.update { it.copy(message = Copy.SAVE_FAILED) }
             }
+            if (!marked) { /* 事务内失败时不留下半标记，按钮继续在 */ }
+            if (inserted > 0 && !marked) { /* 同事务已保证一致，此处仅作冗余提示留存 */ }
         }
     }
 
@@ -587,13 +598,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
 
-            RecommendOutcome.EmptyPool -> {
+            is RecommendOutcome.EmptyPool -> {
+                val cause = outcome.cause
                 val filters = _state.value.filters
-                val message = when {
-                    pool.none { !it.isBlocked } -> Copy.EMPTY_LIBRARY
-                    !filters.isEmpty -> Copy.EMPTY_FILTER
-                    _state.value.mealBit != MealBits.NONE -> Copy.EMPTY_MEAL
-                    else -> Copy.EMPTY_LIBRARY
+                val message = when (cause) {
+                    EmptyCause.NO_FOOD -> Copy.EMPTY_LIBRARY
+                    EmptyCause.ALL_BLOCKED -> Copy.EMPTY_LIBRARY
+                    EmptyCause.TABOO_FULL_HIT -> Copy.EMPTY_TABOO_FULL
+                    EmptyCause.TABOO_OR_OTHER -> if (!filters.isEmpty) Copy.EMPTY_FILTER else Copy.EMPTY_MEAL
+                    EmptyCause.SOFT_FULL_EXCLUDE -> Copy.EMPTY_SOFT
+                    EmptyCause.FILTER_FULL_EXCLUDE -> Copy.EMPTY_FILTER
                 }
                 // 失败分支必须清卡片、回 IDLE：否则界面还留着上一张卡且“就这个”可用，
                 // Snackbar 却说没有可选的，提示和界面直接矛盾。
