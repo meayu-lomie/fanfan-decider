@@ -359,22 +359,29 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> Unit, onFoodClick: (() -> Unit)?) {
+    // 整行 clickable 包住评价 chip 会误触跳编辑页：点按限到封面+菜名区。
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FoodCoverImage(
             coverUri = row.coverUri,
             name = row.foodName,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
             category = row.category,
             sampleTargetDp = 48.dp,
         )
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = row.mealLabel,
@@ -385,9 +392,6 @@ private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> 
                 Text(text = row.foodName, style = MaterialTheme.typography.bodyLarge)
             }
             Spacer(Modifier.height(6.dp))
-            // 原来三个评分块加一个文字删除挤在同一行：窄屏上总宽超了，
-            // 删除按钮先被压扁、字显示不全。现在评分块自己横向滚动，
-            // 删除改成固定 48dp 的图标按钮，永远有完整位置，不再被挤。
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

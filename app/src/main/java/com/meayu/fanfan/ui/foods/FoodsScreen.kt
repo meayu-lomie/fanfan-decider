@@ -342,7 +342,7 @@ private fun MetaTag(text: String) {
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }

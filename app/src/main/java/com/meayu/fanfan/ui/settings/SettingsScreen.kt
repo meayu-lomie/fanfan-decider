@@ -373,11 +373,14 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 onValueChange = { vm.setAvoidRepeatDays(it.toInt()) },
                 valueRange = 0f..14f,
                 steps = 13,
+                modifier = Modifier.semantics { contentDescription = Copy.AVOID_REPEAT_LABEL + "：" + Copy.avoidRepeatText(settings.avoidRepeatDays) },
             )
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = Copy.REMEMBER_ACROSS_LABEL },
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(

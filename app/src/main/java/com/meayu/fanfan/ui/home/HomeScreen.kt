@@ -221,7 +221,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(onClick = vm::decideReminder) { Text(Copy.DECIDE_FOR_ME) }
+                                Button(onClick = vm::decideReminder) { Text(Copy.REMINDER_DECIDE) }
                                 TextButton(onClick = vm::dismissReminder) { Text(Copy.LATER) }
                             }
                         }
@@ -265,7 +265,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                 )
             }
 
-            if (state.phase == HomePhase.IDLE) {
+            if (state.phase == HomePhase.IDLE && state.hasFoods) {
                 Spacer(Modifier.height(20.dp))
                 val decideInteraction = remember { MutableInteractionSource() }
                 val decidePressed by decideInteraction.collectIsPressedAsState()
@@ -288,14 +288,10 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                 ) {
                     Text(Copy.DECIDE_FOR_ME, style = MaterialTheme.typography.titleMedium)
                 }
-                // 次要入口放在主按钮下面：以前它和「随便吃一个」挤在空卡里，
-                // 和主按钮抢视线；现在主按钮是唯一强调项。
-                if (state.hasFoods) {
-                    TextButton(
-                        onClick = onBrowseFoods,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) { Text(Copy.BROWSE_MENU) }
-                }
+                TextButton(
+                    onClick = onBrowseFoods,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) { Text(Copy.BROWSE_MENU) }
             }
 
             // 底部留白：最后一项（结果卡的外卖按钮、确认页的评价按钮）不要贴着底部导航栏。

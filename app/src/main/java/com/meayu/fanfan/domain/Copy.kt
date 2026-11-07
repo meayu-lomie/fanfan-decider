@@ -140,6 +140,7 @@ object Copy {
     const val SHARE_LATEST_BACKUP = "分享最新备份"
     const val SHARE_BACKUP_CHOOSER = "分享我的备份"
     const val DECIDE_FOR_ME = "帮我决定"
+    const val REMINDER_DECIDE = "先切餐次帮我决定"
     const val HOME_EMPTY_DECIDE = "还没想好？点下面的「帮我决定」"
     const val HOME_EMPTY_ADD = "我的菜单还是空的\n先去食物库加几个爱吃的"
     const val GO_ADD = "去添加"
