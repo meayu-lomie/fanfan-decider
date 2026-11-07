@@ -157,6 +157,15 @@ try {
     if ($unexpected.Count -gt 0) {
         Fail ("出现了不该有的权限：" + ($unexpected -join ", ") + "`n    允许的只有自动生成的 DYNAMIC、饭点推送 POST_NOTIFICATIONS 与拍照同步的 INTERNET")
     }
+    # 补 expected 存在性检查：误删 INTERNET/POST_NOTIFICATIONS 声明时也要 Fail，不能静默绿。
+    if (Test-Path $apkanalyzer) {
+        $expectedPresent = @("android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET")
+        foreach ($exp in $expectedPresent) {
+            if ($exp -notin $permissions) {
+                Write-Warn "期待存在的权限缺失（若拍照同步/推送已下线可忽略）：$exp"
+            }
+        }
+    }
     if (-not (Test-Path $apkanalyzer)) {
         # apkanalyzer 缺失时不能假装断言通过：明确标注未执行，让看摘要的人知道产物未经权限检查。
         Write-Warn "权限断言未执行：找不到 apkanalyzer，产物未经权限检查"

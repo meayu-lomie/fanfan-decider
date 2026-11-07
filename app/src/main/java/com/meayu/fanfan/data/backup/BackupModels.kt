@@ -93,6 +93,7 @@ data class RemapPlan(
     val settings: Settings,
     val skippedRecords: Int,
     val kitchenDishes: List<KitchenDish> = emptyList(),
+    val rewrittenCount: Int = 0,
 )
 
 data class PendingRecord(
@@ -238,6 +239,9 @@ object BackupMapper {
             )
         }
         val foods = file.foods.map { it.toEntity(importedAt) }
+        val rewritten = file.foods.count { food ->
+            food.kind != "brand" && food.kind != "dish"
+        } + file.foods.count { it.category !in CATEGORIES }
         val validIds = file.foods.map { it.id }.toSet()
         var skipped = 0
 
@@ -270,7 +274,7 @@ object BackupMapper {
             rememberCrossDay = file.settings.rememberCrossDay,
         )
 
-        return RemapPlan(foods = foods, records = records, settings = settings, skippedRecords = skipped, kitchenDishes = kitchenDishes)
+        return RemapPlan(foods = foods, records = records, settings = settings, skippedRecords = skipped, kitchenDishes = kitchenDishes, rewrittenCount = rewritten)
     }
 
     private fun BackupFood.toEntity(createdAtFallback: Long): Food = Food(

@@ -2,10 +2,12 @@ package com.meayu.fanfan.ui.history
 
 import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -278,20 +280,26 @@ fun HistoryScreen(
                                     Spacer(Modifier.weight(1f).aspectRatio(1f))
                                 } else {
                                     val selected = state.heatDay == cell.date
-                                    val color = when {
-                                        selected -> MaterialTheme.colorScheme.onSurface
-                                        cell.level == 3 -> MaterialTheme.colorScheme.primary
-                                        cell.level == 2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                                        cell.level == 1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+                                    val color = when (cell.level) {
+                                        3 -> MaterialTheme.colorScheme.primary
+                                        2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                        1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
                                         else -> MaterialTheme.colorScheme.surfaceVariant
                                     }
-                                    val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count)
+                                    val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count) +
+                                        if (selected) Copy.HEAT_SELECTED_SUFFIX else ""
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .aspectRatio(1f)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(3.dp))
                                             .background(color)
+                                            .border(
+                                                width = if (selected) 2.dp else 0.dp,
+                                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background,
+                                                shape = RoundedCornerShape(3.dp),
+                                            )
                                             .clickable { vm.toggleHeatDay(cell.date) }
                                             .semantics { contentDescription = desc },
                                     )
@@ -359,22 +367,29 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> Unit, onFoodClick: (() -> Unit)?) {
+    // 整行 clickable 包住评价 chip 会误触跳编辑页：点按限到封面+菜名区。
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FoodCoverImage(
             coverUri = row.coverUri,
             name = row.foodName,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
             category = row.category,
             sampleTargetDp = 48.dp,
         )
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = row.mealLabel,
@@ -385,9 +400,6 @@ private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> 
                 Text(text = row.foodName, style = MaterialTheme.typography.bodyLarge)
             }
             Spacer(Modifier.height(6.dp))
-            // 原来三个评分块加一个文字删除挤在同一行：窄屏上总宽超了，
-            // 删除按钮先被压扁、字显示不全。现在评分块自己横向滚动，
-            // 删除改成固定 48dp 的图标按钮，永远有完整位置，不再被挤。
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

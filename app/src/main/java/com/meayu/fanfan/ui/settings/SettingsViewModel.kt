@@ -148,7 +148,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 // 导入成功后清小组件状态：它存的是旧库的 foodId，新库里已不存在，
                 // 不清的话小组件会一直显示已不存在的食物名，直到用户下次点击才变成“食物没了”。
                 runCatching { com.meayu.fanfan.ui.widget.WidgetStateStore(fanApp).clear() }
-                _message.value = Copy.importDoneText(it.foods, it.records, it.covers, it.skipped, it.coversMissing)
+                _message.value = Copy.importDoneText(it.foods, it.records, it.covers, it.skipped, it.coversMissing, it.rewritten)
             }
             .onFailure { _message.value = Copy.importFailedText(it.message ?: Copy.UNKNOWN_ERROR) }
     }

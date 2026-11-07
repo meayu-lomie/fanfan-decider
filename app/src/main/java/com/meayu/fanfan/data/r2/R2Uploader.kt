@@ -145,8 +145,11 @@ object R2Uploader {
      */
     suspend fun retryPendingIfAny(context: Context, store: SettingsStore): Boolean {
         var anyOk = false
-        // 遍历队列，成功删，失败留（上限 20）
+        // 遍历队列，成功删，失败留（上限 20）；死队列停在队尾继续下一张，避免队头毒丸堵住。
+        var safety = 0
         while (true) {
+            safety++
+            if (safety > 25) break
             val queue = store.r2PendingQueue.first()
             if (queue.isEmpty()) break
             val pending = queue.first()
@@ -173,7 +176,13 @@ object R2Uploader {
                 Log.i(TAG, "断点续传成功")
                 anyOk = true
             } catch (e: Exception) {
-                Log.w(TAG, "断点续传失败（保留下次再试）", e)
+                Log.w(TAG, "断点续传失败，队头停在队尾继续下一张", e)
+                // 把毒丸挪到队尾（旋转队列），继续尝试后续，而不是 break 死等。
+                val rotated = queue.drop(1) + pending
+                if (rotated != queue) {
+                    runCatching { store.setR2PendingQueue(rotated) }
+                    continue
+                }
                 break
             }
         }

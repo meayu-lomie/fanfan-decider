@@ -21,10 +21,16 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -60,9 +66,12 @@ private val tabs = listOf(
     TabItem("settings", Copy.TAB_SETTINGS) { Icon(Icons.Filled.Settings, contentDescription = Copy.TAB_SETTINGS) },
 )
 
+val LocalSnackbarHostState = staticCompositionLocalOf<SnackbarHostState> { error("未提供") }
+
 @Composable
 fun FanfanRoot() {
     val navController = rememberNavController()
+    val snackbar = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val context = LocalContext.current
@@ -89,8 +98,17 @@ fun FanfanRoot() {
         }
     }
 
+    CompositionLocalProvider(LocalSnackbarHostState provides snackbar) {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        snackbarHost = {
+            SnackbarHost(snackbar) { snackbarData ->
+                Snackbar(
+                    snackbarData = snackbarData,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                )
+            }
+        },
         bottomBar = {
             if (showBottomBar) {
                 // 底栏用透明容器叠在页面渐变上：以前铺 surfaceContainer 实底再压一条分隔线，
@@ -195,5 +213,6 @@ fun FanfanRoot() {
             }
             composable("settings") { SettingsScreen() }
         }
+    }
     }
 }

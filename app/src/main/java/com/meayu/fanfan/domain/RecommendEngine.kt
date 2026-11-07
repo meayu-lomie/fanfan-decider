@@ -6,6 +6,52 @@ import kotlin.math.pow
 import java.text.Normalizer
 import kotlin.random.Random
 
+// ---------- 忌口归一共用（引擎与小厨房同口径） ----------
+
+/** 归一化一个忌口词：NFKC + 去全部空白 + 小写，与 haystack 归一致。调用方须先 split 分隔符并去空白。 */
+fun normalizeTaboo(raw: String): String =
+    Normalizer.normalize(raw, Normalizer.Form.NFKC)
+        .replace(TABOO_WHITESPACE, "")
+        .lowercase()
+
+private val TABOO_WHITESPACE = Regex("\\s+")
+
+/** 忌口是否命中 haystack：长度（归一后）≥3 子串，≤2 词界（段首/段尾/分隔符边界）。 */
+fun tabooHits(taboo: String, haystack: String): Boolean {
+    if (taboo.isEmpty()) return false
+    return if (taboo.length >= 3) {
+        haystack.contains(taboo)
+    } else if (taboo.length == 1) {
+        // 单字：仅当单字本身是某个段（分隔符切分后整词）时命中，不在长词内部子串命中。
+        val parts = haystack.split(*TABOO_DELIMITERS.toCharArray())
+        parts.any { it == taboo }
+    } else {
+        // 双字：判 taboo 作为某段的前缀或整段（"葱花"命中"葱花饼"但不命中"香葱花"? 语义按段首）。
+        val parts = haystack.split(*TABOO_DELIMITERS.toCharArray())
+        parts.any { it.startsWith(taboo) || it == taboo || it.endsWith(taboo) }
+    }
+}
+
+    private val TABOO_DELIMITERS = listOf(',', '，', '、', ' ', '|')
+
+/** 把原始忌口字符串拆成归一化词（含去空白、去空词、过滤非法 |%）。 */
+fun parseTabooWords(raw: String): List<String> {
+    if (raw.isBlank()) return emptyList()
+    return raw.split(',', '，', '、')
+        .map { normalizeTaboo(it) }
+        .filter { it.isNotEmpty() && !it.contains('|') && !it.contains('%') }
+}
+
+/** tags 规范化工具：统一英文逗号、去空白、去空段。 */
+fun normalizeTags(raw: String): List<String> =
+    raw.split(',', '，', '、').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+fun joinTags(tags: List<String>): String = tags.joinToString(",")
+
+/** tags 是否命中「清淡」：子串命中（与忌口同口径，不再要求整段相等）。 */
+fun tagsHitsLight(tagsRaw: String): Boolean =
+    normalizeTags(tagsRaw).any { normalizeTaboo(it).contains(normalizeTaboo("清淡")) }
+
 /** 快捷筛选 chips，见 docs/04 §3。 */
 data class FilterSelection(
     val light: Boolean = false,
@@ -47,6 +93,16 @@ enum class ReasonId {
     RANDOM,
 }
 
+/** 空池细分：具体哪个硬条件把库清空了。 */
+enum class EmptyCause {
+    NO_FOOD,
+    ALL_BLOCKED,
+    TABOO_FULL_HIT,
+    TABOO_OR_OTHER,
+    SOFT_FULL_EXCLUDE,
+    FILTER_FULL_EXCLUDE,
+}
+
 data class RecommendResult(
     val food: Food,
     val reason: ReasonId,
@@ -59,7 +115,7 @@ data class RecommendResult(
 /** 引擎的三态输出：命中 / 硬过滤为空 / 软排除后为空（三者对应不同空状态文案）。 */
 sealed interface RecommendOutcome {
     data class Hit(val result: RecommendResult) : RecommendOutcome
-    data object EmptyPool : RecommendOutcome
+    data class EmptyPool(val cause: EmptyCause) : RecommendOutcome
     data object AllSoftExcluded : RecommendOutcome
 }
 
@@ -93,10 +149,13 @@ class RecommendEngine(private val random: Random = Random.Default) {
             else -> prefs.maxSpicy
         }
         val effectivePrice = if (f.cheap) PriceLevel.CHEAP else prefs.maxPrice
-        val repeatSince = now - prefs.avoidRepeatDays.toLong() * EngineConstants.DAY_MILLIS
+        // 备份导入可写到 365 天（UI 上限 14），引擎入口钳 0..365，防 repeatSince 溢出。
+        val avoidDays = prefs.avoidRepeatDays.coerceIn(0, 365)
+        val repeatSince = now - avoidDays.toLong() * EngineConstants.DAY_MILLIS
         val softSince = now - EngineConstants.SOFT_EXCLUDE_DAYS.toLong() * EngineConstants.DAY_MILLIS
-        // 忌口词里混进分隔符 | 会撞上 name|tags 的拼接符，导致全库被排除，所以先滤掉含 | 的词。
-        val taboo = prefs.tabooWords.map(::normalize).filter { it.isNotEmpty() && !it.contains("|") }
+        // 忌口含 | 会撞上 name|tags 拼接符，导致全库被误排除，所以过滤非法词。
+        val taboo = prefs.tabooWords.map(::normalizeTaboo)
+            .filter { it.isNotEmpty() && !it.contains("|") && !it.contains('%') }
 
         // 1. 硬过滤。mealBit == NONE（不限）时不按餐次过滤：不限是放宽，不是只留不限餐次的食物。
         val hard = pool.filter { food ->
@@ -107,7 +166,9 @@ class RecommendEngine(private val random: Random = Random.Default) {
                 food.priceLevel <= effectivePrice &&
                 !hitsTaboo(food, taboo)
         }
-        if (hard.isEmpty()) return RecommendOutcome.EmptyPool
+        if (hard.isEmpty()) {
+            return RecommendOutcome.EmptyPool(emptyCause(pool, prefs, taboo, f, mealBit, effectiveSpicy, effectivePrice))
+        }
 
         // 2. 软排除：最近一条评价=不想再吃，且评价时刻在 30 天内（含恰好 30 天整，按文档 ≥ 口径排除）。
         // latestRatingAt 缺键时按 0L 处理：DAO 层已用 COALESCE(ratedAt, eatenAt) 兜底，正常链路不会缺键；
@@ -142,7 +203,7 @@ class RecommendEngine(private val random: Random = Random.Default) {
         val shownCategories = pool.filter { it.id in shown }.map { it.category }.toSet()
         val weights = finalPool.map { weightOf(it, latestRating, latestRatingAt, f, now, shownCategories, categoryLastEaten) }
         val total = weights.sum()
-        if (total <= 0.0) return RecommendOutcome.EmptyPool
+        if (total <= 0.0) return RecommendOutcome.EmptyPool(EmptyCause.NO_FOOD)
 
         var roll = random.nextDouble() * total
         var picked = finalPool.last()
@@ -235,27 +296,36 @@ class RecommendEngine(private val random: Random = Random.Default) {
     }
 
     private fun hitsFilterBonus(food: Food, filters: FilterSelection): Boolean =
-        (filters.light && food.tags.split(',').any { it.trim() == "清淡" }) ||
+        (filters.light && tagsHitsLight(food.tags)) ||
             (filters.spicy && food.spicy >= SpicyLevel.MEDIUM) ||
-            // 便宜点以前只收紧价格、不给加权、不给理由，点了像没点：现在便宜菜也算命中筛选，
-            // 权重和理由都跟上，清淡/能吃辣/便宜点三颗按钮在理由上对齐。
             (filters.cheap && food.priceLevel <= PriceLevel.CHEAP)
-
     private fun hitsTaboo(food: Food, taboo: List<String>): Boolean {
         if (taboo.isEmpty()) return false
-        // 0.9.6 起忌口也查分类：以前只查菜名和标签，忌口写“面食”挡不住分类是面食的菜，
-        // 而搜索是查分类的，两边口径不一致。现在三处都查，仍是子串匹配。
-        val haystack = normalize(food.name) + "|" + normalize(food.tags) + "|" + normalize(food.category)
-        return taboo.any { haystack.contains(it) }
+        val haystack = normalizeTaboo(food.name) + "|" + normalizeTaboo(food.tags) + "|" + normalizeTaboo(food.category)
+        return taboo.any { tabooHits(it, haystack) }
     }
-
-    private fun normalize(raw: String): String =
-        Normalizer.normalize(raw, Normalizer.Form.NFKC)
-            .replace(WHITESPACE, "")
-            .lowercase()
-
-    private companion object {
-        val WHITESPACE = Regex("\\s+")
+    private fun emptyCause(
+        pool: List<Food>,
+        prefs: RecommendPrefs,
+        taboo: List<String>,
+        f: FilterSelection,
+        mealBit: Int,
+        effectiveSpicy: Int,
+        effectivePrice: Int,
+    ): EmptyCause {
+        val nonBlocked = pool.filter { !it.isBlocked }
+        if (nonBlocked.isEmpty()) return if (pool.isEmpty()) EmptyCause.NO_FOOD else EmptyCause.ALL_BLOCKED
+        // 忌口单独撞全库时，明确提示，而不是笼统「条件太苛刻」
+        val withoutTaboo = nonBlocked.filter { food ->
+            (mealBit == MealBits.NONE || food.mealTypes == MealBits.NONE || (food.mealTypes and mealBit) != 0) &&
+                food.spicy <= effectiveSpicy &&
+                (!f.spicy || food.spicy >= SpicyLevel.MEDIUM) &&
+                food.priceLevel <= effectivePrice
+        }
+        if (taboo.isNotEmpty() && withoutTaboo.isNotEmpty() && withoutTaboo.all { hitsTaboo(it, taboo) }) {
+            return EmptyCause.TABOO_FULL_HIT
+        }
+        return EmptyCause.TABOO_OR_OTHER
     }
 }
 

@@ -113,7 +113,7 @@
 
 | 权限 | 是否声明 | 说明 |
 |------|---------|------|
-| `android.permission.INTERNET` | 0.9.13 起 ✅ | 仅拍照同步传照片到 R2（用户点上传时才发请求）；其余场景不联网。M4 断言以 §8 口径为准 |
+| `android.permission.INTERNET` | 0.9.13 起 ✅ | 仅拍照同步传照片到 R2（用户点上传时才发请求，冷启动时补传未完成的上次上传）；其余场景不联网。M4 断言以 §8 口径为准 |
 | `android.permission.VIBRATE` | ❌ | 触感反馈走 `HapticFeedback`，不需要该权限 |
 | 存储权限 | ❌ | 备份走 SAF（系统文件选择器），不申请 READ_MEDIA / WRITE_EXTERNAL |
 | 位置 / 相机 / 通讯录 | ❌ | 不涉及 |

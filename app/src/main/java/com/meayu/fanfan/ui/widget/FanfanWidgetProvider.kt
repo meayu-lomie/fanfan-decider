@@ -18,6 +18,7 @@ import com.meayu.fanfan.data.room.AppDatabase
 import com.meayu.fanfan.data.room.EatRecord
 import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.domain.FilterSelection
+import com.meayu.fanfan.domain.EmptyCause
 import com.meayu.fanfan.domain.MealBits
 import com.meayu.fanfan.domain.RatingValue
 import com.meayu.fanfan.domain.RecommendEngine
@@ -166,8 +167,12 @@ class FanfanWidgetProvider : AppWidgetProvider() {
                     reason = text,
                 )
             }
-            RecommendOutcome.EmptyPool -> {
-                val message = if (pool.none { !it.isBlocked }) Copy.EMPTY_LIBRARY else Copy.EMPTY_MEAL
+            is RecommendOutcome.EmptyPool -> {
+                val message = when (outcome.cause) {
+                    EmptyCause.NO_FOOD, EmptyCause.ALL_BLOCKED -> Copy.EMPTY_LIBRARY
+                    EmptyCause.TABOO_FULL_HIT -> Copy.EMPTY_TABOO_FULL
+                    else -> if (pool.none { !it.isBlocked }) Copy.EMPTY_LIBRARY else Copy.EMPTY_MEAL
+                }
                 store.savePrompt(message)
             }
             RecommendOutcome.AllSoftExcluded -> store.savePrompt(Copy.EMPTY_SOFT)

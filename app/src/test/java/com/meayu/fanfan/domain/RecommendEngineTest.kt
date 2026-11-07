@@ -55,7 +55,7 @@ class RecommendEngineTest {
             mealBit = MealBits.DINNER, filters = FilterSelection(), prefs = RecommendPrefs(),
             shown = emptySet(), now = now,
         )
-        assertEquals(RecommendOutcome.EmptyPool, outcome)
+        assertTrue(outcome is RecommendOutcome.EmptyPool)
     }
 
     @Test
@@ -77,7 +77,7 @@ class RecommendEngineTest {
             pool, emptyMap(), emptyMap(), MealBits.LUNCH, FilterSelection(),
             RecommendPrefs(maxSpicy = 1, maxPrice = 2), emptySet(), now,
         )
-        assertEquals(RecommendOutcome.EmptyPool, outcome)
+        assertTrue(outcome is RecommendOutcome.EmptyPool)
     }
 
     @Test
@@ -431,7 +431,7 @@ class RecommendEngineTest {
             pool, emptyMap(), emptyMap(), MealBits.LUNCH, FilterSelection(),
             RecommendPrefs(), emptySet(), now,
         )
-        assertEquals(RecommendOutcome.EmptyPool, outcome)
+        assertTrue(outcome is RecommendOutcome.EmptyPool)
     }
 
     @Test
@@ -440,7 +440,7 @@ class RecommendEngineTest {
             emptyList(), emptyMap(), emptyMap(), MealBits.LUNCH, FilterSelection(),
             RecommendPrefs(), emptySet(), now,
         )
-        assertEquals(RecommendOutcome.EmptyPool, outcome)
+        assertTrue(outcome is RecommendOutcome.EmptyPool)
     }
 }
 

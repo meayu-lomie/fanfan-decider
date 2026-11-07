@@ -29,6 +29,8 @@ data class BackupSummary(
     val covers: Int = 0,
     /** zip 导入时映射里有、但包里缺图的封面数；缺图不导致导入失败，该食物只变占位。 */
     val coversMissing: Int = 0,
+    /** 导入时把非法 kind/category 改写的条数。 */
+    val rewritten: Int = 0,
 )
 
 /**
@@ -68,8 +70,7 @@ class BackupRepository(
     suspend fun createAutoBackup(): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val file = createBackupFile()
-            val stamp = backupStampOf(file.name) ?: System.currentTimeMillis()
-            settingsStore.setLastBackupAt(stamp)
+            settingsStore.setLastBackupAt(file.lastModified())
             pruneAutoBackups(File(context.filesDir, BACKUPS_DIR))
             file
         }
@@ -193,6 +194,11 @@ class BackupRepository(
                 coversMissing += 1
                 return@forEach
             }
+            // 只打包 jpg/png，其他（webp 等）按缺图计数，避免导出 webp、导入却拒 webp 的自相矛盾。
+            if (source.extension.lowercase() !in setOf("jpg", "jpeg", "png")) {
+                coversMissing += 1
+                return@forEach
+            }
             val entryName = "covers/${UUID.randomUUID()}.jpg"
             mappings.add(CoverMapping(food.id, entryName))
             coverFiles.add(entryName to source)
@@ -246,10 +252,21 @@ class BackupRepository(
         try {
             ZipInputStream(FileInputStream(zipFile)).use { zip ->
                 var entry = zip.nextEntry
+                var entryCount = 0
                 while (entry != null) {
+                    entryCount++
+                    if (entryCount > MAX_ZIP_ENTRIES) error("zip 条目超过上限")
                     when (entry.name) {
-                        "backup.json" -> backupText = zip.readBytes().toString(Charsets.UTF_8)
-                        "covers.json" -> coversText = zip.readBytes().toString(Charsets.UTF_8)
+                        "backup.json" -> {
+                            val bytes = zip.readBytes()
+                            if (bytes.size > MAX_BACKUP_JSON_BYTES) error("backup.json 超出安全大小")
+                            backupText = bytes.toString(Charsets.UTF_8)
+                        }
+                        "covers.json" -> {
+                            val bytes = zip.readBytes()
+                            if (bytes.size > MAX_COVERS_JSON_BYTES) error("covers.json 超出安全大小")
+                            coversText = bytes.toString(Charsets.UTF_8)
+                        }
                         else -> {
                             if (isSafeCoverEntry(entry.name)) {
                                 val tmp = File(cacheDir, "${UUID.randomUUID()}.tmp")
@@ -404,11 +421,12 @@ class BackupRepository(
                 skipped = plan.skippedRecords,
                 covers = coversImported,
                 coversMissing = coversMissing,
+                rewritten = plan.rewrittenCount,
             )
         } catch (e: Exception) {
             // 事后步骤失败：尽力把数据库和设置恢复成导入前。恢复成功时原样抛导入错误，
             // 调用方提示“原数据没动”才是真的；恢复也失败时必须换一条错误，绝不能再说原数据没动。
-            val restored = runCatching {
+            val restored = runCatching<Unit> {
                 db.withTransaction {
                     db.eatRecordDao().clear()
                     db.foodDao().clear()
@@ -420,6 +438,14 @@ class BackupRepository(
                 }
                 settingsStore.applyAll(snapshotSettings)
                 settingsStore.setLastBackupAt(snapshotLastBackupAt)
+                // 失败路径也清理孤儿：本次新拷入但没被引用的封面避免驻留膨胀。
+                runCatching {
+                    val coversDirNow = File(context.filesDir, "covers")
+                    val referenced = db.foodDao().allOnce().mapNotNull { it.coverUri }.toSet()
+                    coversDirNow.listFiles()?.forEach { f ->
+                        if (f.isFile && f.absolutePath !in referenced) runCatching { f.delete() }
+                    }
+                }
             }.onFailure { Log.e(TAG, "导入失败后恢复原数据失败", it) }.isSuccess
             if (restored) throw e
             throw IllegalStateException("导入失败，且原数据恢复失败，请立即用原来的备份文件重新导入一次", e)
@@ -439,5 +465,8 @@ class BackupRepository(
         const val BACKUPS_DIR = "backups"
         const val KEEP_AUTO_BACKUPS = 3
         const val MAX_COVER_BYTES = 10 * 1024 * 1024
+        const val MAX_BACKUP_JSON_BYTES = 20 * 1024 * 1024
+        const val MAX_COVERS_JSON_BYTES = 2 * 1024 * 1024
+        const val MAX_ZIP_ENTRIES = 5000
     }
 }

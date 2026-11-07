@@ -32,7 +32,7 @@ interface FoodDao {
      * 吃过、收藏、封印、加过封面的预置菜已经是用户自己的数据，留着不动；
      * 以后不再新增预置菜，这条语句每次启动跑都是幂等的，删完就删无可删。
      */
-    @Query("DELETE FROM foods WHERE seedKey IS NOT NULL AND isFavorite = 0 AND isBlocked = 0 AND coverUri IS NULL AND id NOT IN (SELECT foodId FROM eat_records)")
+    @Query("DELETE FROM foods WHERE seedKey IS NOT NULL AND isFavorite = 0 AND isBlocked = 0 AND coverUri IS NULL AND eatenCount = 0 AND lastEatenAt IS NULL")
     suspend fun deleteUntouchedSeeds(): Int
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -58,7 +58,7 @@ interface FoodDao {
     @Query("UPDATE foods SET coverUri = :coverUri WHERE id = :id")
     suspend fun setCover(id: Long, coverUri: String?)
 
-    @Query("UPDATE foods SET lastEatenAt = :at, eatenCount = eatenCount + 1 WHERE id = :id")
+    @Query("UPDATE foods SET lastEatenAt = CASE WHEN lastEatenAt IS NULL OR lastEatenAt < :at THEN :at ELSE lastEatenAt END, eatenCount = eatenCount + 1 WHERE id = :id")
     suspend fun markEaten(id: Long, at: Long)
 
     /** 冗余字段的唯一重算入口：导入、删记录后调用（docs/02 §3.2）。 */

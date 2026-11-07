@@ -1,5 +1,6 @@
 package com.meayu.fanfan.ui.common
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,7 @@ fun SelectedChip(selected: Boolean, onClick: () -> Unit, label: String) {
     FilterChip(
         selected = selected,
         onClick = onClick,
+        modifier = Modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(10.dp),
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,

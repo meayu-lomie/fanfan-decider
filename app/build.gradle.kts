@@ -80,6 +80,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation("androidx.room:room-testing:2.8.5")
 
     debugImplementation(libs.compose.ui.tooling)
 }
