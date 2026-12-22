@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">吃啥呢</string>
-    <string name="widget_description">点一下，帮我决定这顿吃什么</string>
+    <string name="app_name">味签</string>
+    <string name="widget_description">抽一张，定这一味</string>
 </resources>

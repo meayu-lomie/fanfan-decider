@@ -4,5 +4,7 @@
          注意：Compose 界面跟随用户在设置里选的明暗，启动页只跟随系统，
          用户锁定了与系统相反的明暗时，冷启动仍可能闪一下，这是已知取舍。 -->
     <color name="window_background">#241D22</color>
-    <color name="ic_launcher_background">#4E2735</color>
+    <!-- 味签图标（2026-12-22 定版 B1 香气漩涡）：图标底/启动页底是樱粉，不随系统明暗变；
+         之前短暂用过深梅子图标时这里改成过 #19061A，已随 B1 定版同步回樱粉 #F4D1D4。 -->
+    <color name="ic_launcher_background">#F4D1D4</color>
 </resources>

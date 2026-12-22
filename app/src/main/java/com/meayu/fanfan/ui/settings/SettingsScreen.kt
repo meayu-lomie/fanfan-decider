@@ -4,9 +4,6 @@ import com.meayu.fanfan.BuildConfig
 import com.meayu.fanfan.domain.Copy
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,35 +13,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.Lifecycle
@@ -59,10 +44,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.data.r2.R2Upload
-import com.meayu.fanfan.ui.theme.AppFieldShape
-import com.meayu.fanfan.ui.theme.AppFont
-import com.meayu.fanfan.ui.theme.appFontFamily
-import com.meayu.fanfan.ui.theme.ThemeColor
 import com.meayu.fanfan.ui.theme.ThemeMode
 import com.meayu.fanfan.domain.SpicyLevel
 import android.Manifest
@@ -73,12 +54,19 @@ import android.provider.Settings as SystemSettings
 import androidx.core.content.ContextCompat
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.meayu.fanfan.ui.theme.AppShape
+import com.meayu.fanfan.ui.common.SelectedChip
+import com.meayu.fanfan.ui.common.GlassField
+import com.meayu.fanfan.ui.common.scrollEdgeFade
 
 @Composable
 fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    // 提示条统一走根部玻璃宿主
+    val snackbar = com.meayu.fanfan.ui.LocalSnackbarHostState.current
 
     var nickname by remember { mutableStateOf<String?>(null) }
     var tabooInput by remember { mutableStateOf("") }
@@ -146,54 +134,26 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(vm::import) }
 
+    val settingsScroll = rememberScrollState()
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { inner ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .scrollEdgeFade(enabled = settingsScroll.value > 40)
+                .verticalScroll(settingsScroll)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 16.dp,
+                    bottom = 16.dp + com.meayu.fanfan.ui.common.LocalDockInset.current,
+                ),
         ) {
+            com.meayu.fanfan.ui.common.PageHeader(title = Copy.TAB_SETTINGS)
+            Spacer(Modifier.height(12.dp))
             SectionTitle(Copy.APPEARANCE_TITLE)
-            Text(
-                text = Copy.COLOR_SCHEME_LABEL,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ThemeColor.entries.forEach { color ->
-                    FilterChip(
-                        selected = settings.themeColor == color.id,
-                        onClick = { vm.setThemeColor(color.id) },
-                        label = {
-                            Text(
-                                when (color) {
-                                    ThemeColor.MIST -> Copy.THEME_MIST
-                                    ThemeColor.DAIQING -> Copy.THEME_DAIQING
-                                    ThemeColor.DUSK -> Copy.THEME_DUSK
-                                    ThemeColor.TURQUOISE -> Copy.THEME_TURQUOISE
-                                    ThemeColor.AMBER -> Copy.THEME_AMBER
-                                    ThemeColor.GRAPHITE -> Copy.THEME_GRAPHITE
-                                    ThemeColor.PINK -> Copy.THEME_PINK
-                                    ThemeColor.WALLPAPER -> Copy.THEME_WALLPAPER
-                                }
-                            )
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = Copy.THEME_WALLPAPER_HINT,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
             Text(
                 text = Copy.DARK_MODE_LABEL,
                 style = MaterialTheme.typography.bodyLarge,
@@ -203,46 +163,23 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ThemeMode.entries.forEach { mode ->
-                    FilterChip(
+                    val label = when (mode) {
+                        ThemeMode.SYSTEM -> Copy.THEME_SYSTEM
+                        ThemeMode.LIGHT -> Copy.THEME_LIGHT
+                        ThemeMode.DARK -> Copy.THEME_DARK
+                    }
+                    SelectedChip(
                         selected = settings.themeMode == mode.id,
                         onClick = { vm.setThemeMode(mode.id) },
-                        label = {
-                            Text(
-                                when (mode) {
-                                    ThemeMode.SYSTEM -> Copy.THEME_SYSTEM
-                                    ThemeMode.LIGHT -> Copy.THEME_LIGHT
-                                    ThemeMode.DARK -> Copy.THEME_DARK
-                                }
-                            )
-                        },
+                        label = label,
                     )
                 }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = Copy.FONT_TITLE,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = Copy.FONT_DESC,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            AppFont.entries.forEach { font ->
-                FontChoiceRow(
-                    font = font,
-                    selected = settings.fontFamily == font.id,
-                    onClick = { vm.setFontFamily(font.id) },
-                )
             }
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
             SectionTitle(Copy.NICKNAME_TITLE)
-            OutlinedTextField(
-                shape = AppFieldShape,
+            GlassField(
                 value = nickname ?: "",
                 onValueChange = {
                     nickname = it
@@ -265,7 +202,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 )
                 SliderValueBadge(SpicyLevel.label(settings.maxSpicy))
             }
-            Slider(
+            com.meayu.fanfan.ui.common.FanfanSlider(
                 value = settings.maxSpicy.toFloat(),
                 onValueChange = { vm.setMaxSpicy(it.toInt()) },
                 valueRange = 0f..3f,
@@ -281,7 +218,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 )
                 SliderValueBadge(PriceLevel.label(settings.maxPrice))
             }
-            Slider(
+            com.meayu.fanfan.ui.common.FanfanSlider(
                 value = settings.maxPrice.toFloat(),
                 onValueChange = { vm.setMaxPrice(it.toInt()) },
                 valueRange = 1f..3f,
@@ -299,16 +236,15 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
                     .forEach { word ->
-                        FilterChip(
+                        SelectedChip(
                             selected = true,
                             onClick = { vm.removeTaboo(word) },
-                            label = { Text("$word ✕") },
+                            label = "$word ✕",
                         )
                     }
             }
             Row {
-                OutlinedTextField(
-                    shape = AppFieldShape,
+                GlassField(
                     value = tabooInput,
                     onValueChange = { tabooInput = it },
                     label = { Text(Copy.ADD_ONE) },
@@ -332,16 +268,15 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
                     .forEach { word ->
-                        FilterChip(
+                        SelectedChip(
                             selected = true,
                             onClick = { vm.removePartnerTaboo(word) },
-                            label = { Text("$word ✕") },
+                            label = "$word ✕",
                         )
                     }
             }
             Row {
-                OutlinedTextField(
-                    shape = AppFieldShape,
+                GlassField(
                     value = partnerTabooInput,
                     onValueChange = { partnerTabooInput = it },
                     label = { Text(Copy.ADD_ONE) },
@@ -369,7 +304,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     Copy.avoidRepeatText(settings.avoidRepeatDays)
                 )
             }
-            Slider(
+            com.meayu.fanfan.ui.common.FanfanSlider(
                 value = settings.avoidRepeatDays.toFloat(),
                 onValueChange = { vm.setAvoidRepeatDays(it.toInt()) },
                 valueRange = 0f..14f,
@@ -392,6 +327,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 Switch(
                     checked = settings.rememberCrossDay,
                     onCheckedChange = { vm.setRememberCrossDay(it) },
+                    colors = com.meayu.fanfan.ui.common.fanfanSwitchColors(),
                 )
             }
 
@@ -422,6 +358,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                             pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     },
+                    colors = com.meayu.fanfan.ui.common.fanfanSwitchColors(),
                 )
             }
             if (settings.pushEnabled) {
@@ -430,25 +367,25 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(
+                    SelectedChip(
                         selected = settings.pushBreakfast,
                         onClick = { vm.setPushMeals(!settings.pushBreakfast, settings.pushLunch, settings.pushDinner, settings.pushLateNight) },
-                        label = { Text(Copy.MEAL_BREAKFAST) },
+                        label = Copy.MEAL_BREAKFAST,
                     )
-                    FilterChip(
+                    SelectedChip(
                         selected = settings.pushLunch,
                         onClick = { vm.setPushMeals(settings.pushBreakfast, !settings.pushLunch, settings.pushDinner, settings.pushLateNight) },
-                        label = { Text(Copy.MEAL_LUNCH) },
+                        label = Copy.MEAL_LUNCH,
                     )
-                    FilterChip(
+                    SelectedChip(
                         selected = settings.pushDinner,
                         onClick = { vm.setPushMeals(settings.pushBreakfast, settings.pushLunch, !settings.pushDinner, settings.pushLateNight) },
-                        label = { Text(Copy.MEAL_DINNER) },
+                        label = Copy.MEAL_DINNER,
                     )
-                    FilterChip(
+                    SelectedChip(
                         selected = settings.pushLateNight,
                         onClick = { vm.setPushMeals(settings.pushBreakfast, settings.pushLunch, settings.pushDinner, !settings.pushLateNight) },
-                        label = { Text(Copy.MEAL_LATE_NIGHT) },
+                        label = Copy.MEAL_LATE_NIGHT,
                     )
                 }
                 if (permissionTick >= 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -491,8 +428,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
             if (r2Expanded) {
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                shape = AppFieldShape,
+            GlassField(
                 value = r2Account ?: "",
                 onValueChange = { r2Account = it; vm.setR2AccountId(it) },
                 label = { Text(Copy.R2_ACCOUNT_ID_LABEL) },
@@ -500,16 +436,14 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                shape = AppFieldShape,
+            GlassField(
                 value = r2KeyId ?: "",
                 onValueChange = { r2KeyId = it; vm.setR2AccessKeyId(it) },
                 label = { Text(Copy.R2_KEY_ID_LABEL) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                shape = AppFieldShape,
+            GlassField(
                 value = r2Secret ?: "",
                 onValueChange = { r2Secret = it; vm.setR2SecretAccessKey(it) },
                 label = { Text(Copy.R2_SECRET_LABEL) },
@@ -518,16 +452,14 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                shape = AppFieldShape,
+            GlassField(
                 value = r2Bucket ?: "",
                 onValueChange = { r2Bucket = it; vm.setR2Bucket(it) },
                 label = { Text(Copy.R2_BUCKET_LABEL) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                shape = AppFieldShape,
+            GlassField(
                 value = r2Prefix ?: "",
                 onValueChange = { r2Prefix = it; vm.setR2Prefix(it) },
                 label = { Text(Copy.R2_PREFIX_LABEL) },
@@ -536,13 +468,12 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Button(
+            com.meayu.fanfan.ui.common.GlassButton(
+                text = if (r2Uploading) Copy.R2_UPLOADING else Copy.R2_PICK_PHOTO,
                 onClick = { photoPicker.launch("image/*") },
                 enabled = !r2Uploading,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (r2Uploading) Copy.R2_UPLOADING else Copy.R2_PICK_PHOTO)
-            }
+            )
             if (r2PendingRetry != null) {
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -569,19 +500,22 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             HorizontalDivider()
             SectionTitle(Copy.DATA_TITLE)
 
-            Button(
+            com.meayu.fanfan.ui.common.GlassButton(
+                text = Copy.EXPORT_BACKUP,
                 onClick = {
                     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))
                     exportLauncher.launch("fanfan-backup-$stamp.zip")
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(Copy.EXPORT_BACKUP) }
+            )
 
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            com.meayu.fanfan.ui.common.GlassButton(
+                text = Copy.IMPORT_BACKUP,
                 onClick = { confirmImport = true },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(Copy.IMPORT_BACKUP) }
+                style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+            )
 
             Spacer(Modifier.height(8.dp))
             Text(
@@ -615,10 +549,8 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     }
 
     if (confirmImport) {
-        AlertDialog(
+        com.meayu.fanfan.ui.common.GlassDialog(
             onDismissRequest = { confirmImport = false },
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 0.dp,
             title = { Text(Copy.IMPORT_TITLE) },
             text = { Text(Copy.IMPORT_TEXT) },
             confirmButton = {
@@ -636,10 +568,8 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     // >20MB 的照片：先确认再传（手机流量上传慢）
     val largePhoto = r2PendingLarge
     if (largePhoto != null) {
-        AlertDialog(
+        com.meayu.fanfan.ui.common.GlassDialog(
             onDismissRequest = { vm.cancelLarge() },
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 0.dp,
             title = { Text(Copy.R2_LARGE_TITLE) },
             text = { Text(Copy.r2LargeText(R2Upload.formatBytes(largePhoto.size))) },
             confirmButton = {
@@ -658,7 +588,7 @@ private fun SliderValueBadge(text: String) {
     // 滑的时候标题和数值都在视线里，不用松手看。
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = RoundedCornerShape(10.dp),
+        shape = AppShape.Capsule,
     ) {
         Text(
             text = text,
@@ -671,64 +601,8 @@ private fun SliderValueBadge(text: String) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = text,
-        style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Spacer(Modifier.height(14.dp))
+    com.meayu.fanfan.ui.common.SectionLabel(text)
     Spacer(Modifier.height(8.dp))
 }
 
-/**
- * 字体选项：上面是名字，下面直接用该字体渲染预览句——选之前就能看见效果。
- * 三款字体都在 res/font 里，切换只是换 FontFamily，不涉及下载。
- */
-@Composable
-private fun FontChoiceRow(font: AppFont, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
-                else Color.Transparent,
-            )
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = shape,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = fontLabel(font),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = Copy.FONT_PREVIEW,
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = appFontFamily(font),
-                maxLines = 1,
-            )
-        }
-        if (selected) {
-            Text(
-                text = Copy.FONT_SELECTED,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-}
-
-private fun fontLabel(font: AppFont): String = when (font) {
-    AppFont.SYSTEM -> Copy.FONT_SYSTEM
-    AppFont.KUAILE -> Copy.FONT_KUAILE
-}

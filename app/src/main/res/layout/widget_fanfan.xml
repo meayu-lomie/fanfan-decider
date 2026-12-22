@@ -16,7 +16,7 @@
         android:id="@+id/widget_meal"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="今天吃什么呀"
+        android:text="味签"
         android:textSize="14sp"
         android:textColor="@color/widget_text_secondary" />
 
@@ -25,7 +25,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="点一下，帮我决定"
+        android:text="抽一张，定这一味"
         android:textSize="22sp"
         android:textStyle="bold"
         android:textColor="@color/widget_text"
@@ -52,24 +52,35 @@
         <Button
             android:id="@+id/widget_btn_decide"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_weight="1"
-            android:text="帮我决定" />
+            android:background="@drawable/widget_button_primary"
+            android:textColor="@color/widget_button_text"
+            android:textSize="15sp"
+            android:text="抽一张" />
 
         <Button
             android:id="@+id/widget_btn_swap"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_button_secondary"
+            android:textColor="@color/widget_button_secondary_text"
+            android:textSize="15sp"
             android:visibility="gone"
-            android:text="换一个" />
+            android:text="再抽一张" />
 
         <Button
             android:id="@+id/widget_btn_confirm"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_button_primary"
+            android:textColor="@color/widget_button_text"
+            android:textSize="15sp"
             android:visibility="gone"
-            android:text="就这个" />
+            android:text="就它了" />
     </LinearLayout>
 </LinearLayout>

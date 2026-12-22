@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    吃啥呢 · 一键打包脚本
+    味签 · 一键打包脚本
 
 .DESCRIPTION
     检查环境 → 跑单测 → 打 debug APK → 权限断言 → 复制到 dist/ 并输出摘要。
@@ -162,7 +162,7 @@ try {
         $expectedPresent = @("android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET")
         foreach ($exp in $expectedPresent) {
             if ($exp -notin $permissions) {
-                Write-Warn "期待存在的权限缺失（若拍照同步/推送已下线可忽略）：$exp"
+                Fail ("期待存在的权限缺失：" + $exp + "`n    三类允许权限（DYNAMIC / POST_NOTIFICATIONS / INTERNET）应都在，不能误删。")
             }
         }
     }
@@ -197,6 +197,8 @@ try {
     $hash = (Get-FileHash $apkPath -Algorithm SHA256).Hash.ToLower()
 
     New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+    # 清掉同名前缀的旧包：归档后 dist/ 只保留本次的产物，避免传错版本。
+    Get-ChildItem "dist" -Filter "fanfan-decider-*.apk" -ErrorAction SilentlyContinue | Remove-Item -Force
     $outputApk = Join-Path "dist" "fanfan-decider-$versionName-debug.apk"
     Copy-Item $apkPath $outputApk -Force
     Write-Ok $outputApk

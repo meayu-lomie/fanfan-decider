@@ -7,9 +7,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,34 +27,29 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -79,11 +73,17 @@ import com.meayu.fanfan.domain.TakeoutPlatform
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.domain.RatingValue
 import com.meayu.fanfan.domain.SpicyLevel
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.meayu.fanfan.ui.theme.AppShape
+import com.meayu.fanfan.ui.common.scrollEdgeFade
+import com.meayu.fanfan.ui.common.showUndoSnackbar
 
 @Composable
 fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBrowseFoods: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    // 提示条统一由根部玻璃宿主渲染，这里只借用宿主状态（撤销入口仍靠返回值判定）
+    val snackbar = com.meayu.fanfan.ui.LocalSnackbarHostState.current
     val haptics = LocalHapticFeedback.current
     var sealTargetFood by remember { mutableStateOf<Food?>(null) }
 
@@ -97,29 +97,17 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
 
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
-        val result = if (state.undoSealFood != null) {
-            snackbar.showSnackbar(msg, actionLabel = Copy.UNDO)
+        if (state.undoSealFood != null) {
+            // 封印撤销：固定 5 秒可点「撤销」（原来默认 4 秒 Short）。
+            val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+            if (result == SnackbarResult.ActionPerformed) vm.undoSeal() else vm.clearUndoSeal()
         } else {
             snackbar.showSnackbar(msg)
-        }
-        if (result == SnackbarResult.ActionPerformed) {
-            vm.undoSeal()
-        } else {
-            // 本条提示结束且用户没点撤销时，撤销入口才过期；新消息到来不应提前吃掉它。
-            vm.clearUndoSeal()
         }
         vm.consumeMessage()
     }
 
     Scaffold(
-        snackbarHost = {
-            SnackbarHost(snackbar) { snackbarData ->
-                Snackbar(
-                    snackbarData = snackbarData,
-                    shape = RoundedCornerShape(14.dp),
-                )
-            }
-        },
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
     ) { inner ->
         // B-4 整页 verticalScroll → LazyColumn 迁移（修键盘遮挡 + 长列表内存）。
@@ -128,9 +116,14 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .scrollEdgeFade(enabled = lazyState.firstVisibleItemIndex > 0 || lazyState.firstVisibleItemScrollOffset > 40)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             state = lazyState,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
+            // 底部避让：内容要能滚到悬浮玻璃底栏下面，最后一项不被条子压住
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = 0.dp,
+                bottom = 16.dp + com.meayu.fanfan.ui.common.LocalDockInset.current,
+            ),
         ) {
             item {
             val today = remember { java.time.LocalDate.now() }
@@ -139,7 +132,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             }
             Text(
                 text = if (state.nickname.isBlank()) Copy.HOME_GREETING_EMPTY else Copy.homeGreeting(state.nickname),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.5).sp),
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -182,10 +175,10 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     border = androidx.compose.foundation.BorderStroke(
-                        0.5.dp,
+                        1.dp,
                         MaterialTheme.colorScheme.outlineVariant,
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(AppShape.MD),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         if (showBackupBanner) {
@@ -199,7 +192,11 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(onClick = vm::shareLatestBackup) { Text(Copy.SHARE_LATEST_BACKUP) }
+                                com.meayu.fanfan.ui.common.GlassButton(
+                                    text = Copy.SHARE_LATEST_BACKUP,
+                                    onClick = vm::shareLatestBackup,
+                                    height = 40.dp,
+                                )
                                 TextButton(onClick = vm::dismissBackupBanner) { Text(Copy.LATER) }
                             }
                         }
@@ -219,7 +216,11 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(onClick = vm::decideReminder) { Text(Copy.REMINDER_DECIDE) }
+                                com.meayu.fanfan.ui.common.GlassButton(
+                                    text = Copy.REMINDER_DECIDE,
+                                    onClick = vm::decideReminder,
+                                    height = 40.dp,
+                                )
                                 TextButton(onClick = vm::dismissReminder) { Text(Copy.LATER) }
                             }
                         }
@@ -238,7 +239,9 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                     onSkipStarter = vm::dismissStarter,
                 )
 
-                HomePhase.REVEALING, HomePhase.REVEALED -> FoodCard(
+                HomePhase.REVEALING -> SignShufflePanel(onSkip = vm::skipReveal)
+
+                HomePhase.REVEALED -> FoodCard(
                     state = state,
                     onSwap = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -265,29 +268,23 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
 
             if (state.phase == HomePhase.IDLE && state.hasFoods) {
                 Spacer(Modifier.height(20.dp))
-                val decideInteraction = remember { MutableInteractionSource() }
-                val decidePressed by decideInteraction.collectIsPressedAsState()
-                Button(
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.DECIDE_FOR_ME,
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.decide()
                     },
-                    interactionSource = decideInteraction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .graphicsLayer {
-                            val s = if (decidePressed) 0.97f else 1f
-                            scaleX = s
-                            scaleY = s
-                        },
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Text(Copy.DECIDE_FOR_ME, style = MaterialTheme.typography.titleMedium)
-                }
-                TextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 54.dp,
+                )
+                Spacer(Modifier.height(8.dp))
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.BROWSE_MENU,
                     onClick = onBrowseFoods,
-                ) { Text(Copy.BROWSE_MENU) }
+                    modifier = Modifier.fillMaxWidth(),
+                    style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+                    height = 44.dp,
+                )
             }
 
             // 底部留白：最后一项（结果卡的外卖按钮、确认页的评价按钮）不要贴着底部导航栏。
@@ -298,10 +295,8 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
 
     // 卡片上点"封印"：永久操作，先确认
     if (sealTargetFood != null) {
-        AlertDialog(
+        com.meayu.fanfan.ui.common.GlassDialog(
             onDismissRequest = { sealTargetFood = null },
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 0.dp,
             title = { Text(Copy.SEAL_CONFIRM_TITLE) },
             text = { Text(Copy.SEAL_CONFIRM_TEXT) },
             confirmButton = {
@@ -324,10 +319,8 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
 
     // 评价"不想再吃"后，再问一次要不要永久封印
     if (state.sealAskFood != null) {
-        AlertDialog(
+        com.meayu.fanfan.ui.common.GlassDialog(
             onDismissRequest = { vm.answerSeal(false) },
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 0.dp,
             title = { Text(Copy.SEAL_AFTER_NEVER_TITLE) },
             text = { Text(Copy.SEAL_AFTER_NEVER_TEXT) },
             confirmButton = {
@@ -352,7 +345,7 @@ private fun Eyebrow(text: String) {
 @Composable
 private fun InfoChip(text: String, leading: @Composable (() -> Unit)? = null) {
     androidx.compose.material3.Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = AppShape.Capsule,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
@@ -443,20 +436,14 @@ private fun IdleHint(
     onSkipStarter: () -> Unit = {},
 ) {
     if (hasFoods) {
-        // 菜单非空时不再摆一张空卡 + 两个按钮：主按钮就在下面，这里再放一个「随便吃一个」
-        // 等于同屏两个主 CTA，视线没有落点。留一行轻提示，把注意力交给下面的主按钮。
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+        // 未抽时的主视觉：三支玻璃签条（中签抽起）占住原先空掉的下半屏；
+        // 口号放在签条下面，主 CTA 再往下，整屏只留一个主动作。
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(6.dp))
+            com.meayu.fanfan.ui.common.SignBarsHero()
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = Copy.HOME_EMPTY_DECIDE,
                 style = MaterialTheme.typography.bodyMedium,
@@ -474,12 +461,7 @@ private fun IdleHint(
                 .padding(vertical = 28.dp, horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp),
-            )
+            com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
             Spacer(Modifier.height(12.dp))
             Text(
                 text = Copy.HOME_EMPTY_ADD,
@@ -488,7 +470,7 @@ private fun IdleHint(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onAddFood) { Text(Copy.GO_ADD) }
+            com.meayu.fanfan.ui.common.GlassButton(text = Copy.GO_ADD, onClick = onAddFood, height = 44.dp)
             if (showStarter) {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -545,6 +527,7 @@ private fun FoodCard(
     }
 
     FanfanCard(
+        shape = RoundedCornerShape(AppShape.LG),
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -573,7 +556,7 @@ private fun FoodCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
-                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                        .clip(RoundedCornerShape(topStart = AppShape.LG, topEnd = AppShape.LG))
                         .reveal(pop, 0, motionEnabled),
                     category = food.category,
                     sampleTargetDp = 180.dp,
@@ -583,14 +566,20 @@ private fun FoodCard(
                 Spacer(Modifier.height(24.dp))
             }
             Column(Modifier.padding(horizontal = 16.dp)) {
-            if (food.kind == FoodKind.BRAND) {
+            // 签面抬头：漩涡徽 + 「这一味」；品牌/分类并进下面的标签行
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.meayu.fanfan.ui.common.SwirlMark(
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    text = Copy.BRAND_LABEL,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = Copy.RESULT_TASTE_LABEL,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Spacer(Modifier.height(4.dp))
             }
+            Spacer(Modifier.height(4.dp))
 
             Text(
                 text = food.name,
@@ -609,7 +598,9 @@ private fun FoodCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                InfoChip(food.category)
+                InfoChip(
+                    if (food.kind == FoodKind.BRAND) "${food.category} · ${Copy.BRAND_LABEL}" else food.category,
+                )
                 InfoChip(PriceLevel.label(food.priceLevel))
                 val spicyLevel = food.spicy
                 InfoChip(
@@ -625,13 +616,7 @@ private fun FoodCard(
                 modifier = Modifier.reveal(pop, 3, motionEnabled),
             )
 
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = Copy.shownCount(state.shownCount, state.swapCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.reveal(pop, 4, motionEnabled),
-            )
+            Spacer(Modifier.height(12.dp))
             state.teaseText?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -643,23 +628,14 @@ private fun FoodCard(
 
             Spacer(Modifier.height(18.dp))
             // 主操作独占一行：竖屏下四个控件挤一行会把"就这个"压成两行
-            val confirmInteraction = remember { MutableInteractionSource() }
-            val confirmPressed by confirmInteraction.collectIsPressedAsState()
-            Button(
+            com.meayu.fanfan.ui.common.GlassButton(
+                text = Copy.DECIDE_THIS,
                 onClick = onConfirm,
-                interactionSource = confirmInteraction,
                 modifier = Modifier
                     .reveal(pop, 5, motionEnabled)
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .graphicsLayer {
-                        val s = if (confirmPressed) 0.97f else 1f
-                        scaleX = s
-                        scaleY = s
-                    },
-            ) {
-                Text(Copy.DECIDE_THIS, maxLines = 1, style = MaterialTheme.typography.labelLarge)
-            }
+                    .fillMaxWidth(),
+                height = 50.dp,
+            )
 
             Spacer(Modifier.height(8.dp))
             Row(
@@ -667,32 +643,36 @@ private fun FoodCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilledTonalButton(onClick = onSwap) { Text(Copy.SWAP_ONE, maxLines = 1) }
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.SWAP_ONE,
+                    onClick = onSwap,
+                    style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+                    height = 40.dp,
+                )
                 Spacer(Modifier.weight(1f))
-                // 收藏、封印以前只有图标：爱心还好猜，锁根本猜不到是永久封印，
-                // 偏偏封印是永久操作。现在图标配文字，点之前就知道自己在干什么。
-                TextButton(onClick = onFavorite) {
+                // 收藏 / 封印降为图标按钮：和主按钮「就它了」同一行的视觉权重让位；
+                // 封印是永久操作，点之前仍弹二次确认，contentDescription 带文案。
+                com.meayu.fanfan.ui.common.GlassIconButton(
+                    onClick = onFavorite,
+                    size = 40.dp,
+                    tint = if (food.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                ) {
                     Icon(
                         imageVector = if (food.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = if (food.isFavorite) Copy.FAVORITE_DONE else Copy.FAVORITE,
                         tint = if (food.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (food.isFavorite) Copy.FAVORITE_DONE else Copy.FAVORITE, maxLines = 1)
                 }
-                TextButton(
+                com.meayu.fanfan.ui.common.GlassIconButton(
                     onClick = onSeal,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
+                    size = 40.dp,
+                    tint = MaterialTheme.colorScheme.error,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = Copy.SEAL,
                         tint = MaterialTheme.colorScheme.error,
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(Copy.SEAL, maxLines = 1)
                 }
             }
 
@@ -709,30 +689,30 @@ private fun FoodCard(
                 modifier = Modifier.fillMaxWidth().reveal(pop, 7, motionEnabled),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.TAKEOUT_MEITUAN,
                     onClick = { onTakeout(TakeoutPlatform.MEITUAN) },
                     modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(Copy.TAKEOUT_MEITUAN, maxLines = 1)
-                }
-                OutlinedButton(
+                    style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+                    height = 40.dp,
+                    icon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                )
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.TAKEOUT_JD,
                     onClick = { onTakeout(TakeoutPlatform.JD) },
                     modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(Copy.TAKEOUT_JD, maxLines = 1)
-                }
-                OutlinedButton(
+                    style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+                    height = 40.dp,
+                    icon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                )
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.TAKEOUT_SHANGOU,
                     onClick = { onTakeout(TakeoutPlatform.SHANGOU) },
                     modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(Copy.TAKEOUT_SHANGOU, maxLines = 1)
-                }
+                    style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+                    height = 40.dp,
+                    icon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                )
             }
             Spacer(Modifier.height(24.dp))
             }
@@ -780,6 +760,7 @@ private fun ConfirmedPanel(
             )
         }
     }
+    FanfanCard(modifier = Modifier.fillMaxWidth()) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -795,7 +776,8 @@ private fun ConfirmedPanel(
                     scaleY = s
                     alpha = p
                 }
-            },
+            }
+            .padding(horizontal = 16.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -813,7 +795,7 @@ private fun ConfirmedPanel(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .height(140.dp)
-                        .clip(RoundedCornerShape(20.dp)),
+                        .clip(RoundedCornerShape(AppShape.LG)),
                     category = food.category,
                     sampleTargetDp = 140.dp,
                 )
@@ -832,12 +814,62 @@ private fun ConfirmedPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
+        val tones = com.meayu.fanfan.ui.theme.ratingTones(
+            MaterialTheme.colorScheme.background.luminance() < 0.5f,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onRate(RatingValue.GOOD) }) { Text(Copy.RATING_GOOD) }
-            OutlinedButton(onClick = { onRate(RatingValue.SOSO) }) { Text(Copy.RATING_SOSO) }
-            OutlinedButton(onClick = { onRate(RatingValue.NEVER) }) { Text(Copy.RATING_NEVER) }
+            RatingAction(Copy.RATING_GOOD, tones.good) { onRate(RatingValue.GOOD) }
+            RatingAction(Copy.RATING_SOSO, tones.soso) { onRate(RatingValue.SOSO) }
+            RatingAction(Copy.RATING_NEVER, tones.never) { onRate(RatingValue.NEVER) }
         }
         Spacer(Modifier.height(4.dp))
         TextButton(onClick = onLater) { Text(Copy.LATER) }
+        Spacer(Modifier.height(8.dp))
+        // 下半屏留白要有构图：放一支抽中的签条（紧凑版）收尾
+        com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
+    }
+    }
+}
+
+/** 抽签等待态：签条轻晃 + 漩涡转动，点一下跳过（600ms 后自动进入 REVEALED）。 */
+@Composable
+private fun SignShufflePanel(onSkip: () -> Unit) {
+    val reduceMotion = com.meayu.fanfan.ui.common.LocalReduceMotion.current
+    FanfanCard(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !reduceMotion, onClick = onSkip)
+                .padding(vertical = 40.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.meayu.fanfan.ui.common.SignShuffleHero()
+        }
+    }
+}
+
+/** 评价三态的语义色药丸：青绿=好吃 / 琥珀=一般 / 砖红=不想再吃（48dp 高，整块可点）。 */
+@Composable
+private fun RatingAction(
+    label: String,
+    tone: com.meayu.fanfan.ui.theme.RatingTone,
+    onClick: () -> Unit,
+) {
+    val shape = AppShape.Capsule
+    Box(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(shape)
+            .background(tone.container)
+            .border(1.5.dp, tone.border, shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = tone.fg,
+            modifier = Modifier.padding(horizontal = 14.dp),
+        )
     }
 }

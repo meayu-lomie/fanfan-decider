@@ -30,25 +30,25 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 占位配色：只作装饰，不承载正文以外的文字（名字首字除外），浅底配深字，对比度够用。
- * 按分类哈希固定取色：同一分类永远同一色，不同分类尽量不同色，列表一眼能区分。
+ * 占位配色（1.1.0）：只用樱粉同族——玫瑰/樱粉/奶油/梅子深浅，不再出现蓝绿黄彩虹色块；
+ * 浅底配深字、深底配浅字，对比度 ≥ 4.5。按分类哈希固定取色，同分类永远同色。
  */
 private val placeholderPaletteDark = listOf(
-    Color(0xFF7C2D12) to Color(0xFFFFEDD5),
-    Color(0xFF14532D) to Color(0xFFDCFCE7),
-    Color(0xFF92400E) to Color(0xFFFEF3C7),
-    Color(0xFF3730A3) to Color(0xFFE0E7FF),
-    Color(0xFF9D174D) to Color(0xFFFCE7F3),
-    Color(0xFF0C4A6E) to Color(0xFFE0F2FE),
+    Color(0xFF3A1E2A) to Color(0xFFF7D6E0),
+    Color(0xFF33202C) to Color(0xFFF1C6D7),
+    Color(0xFF3A2521) to Color(0xFFF5D3C5),
+    Color(0xFF2B1F2E) to Color(0xFFE3C4EA),
+    Color(0xFF3D2130) to Color(0xFFF8D3E1),
+    Color(0xFF35231F) to Color(0xFFF0D3C8),
 )
 
 private val placeholderPalette = listOf(
-    Color(0xFFFFE3D6) to Color(0xFF7C2D12),
-    Color(0xFFE6F4EA) to Color(0xFF1B5E20),
-    Color(0xFFFEF3C7) to Color(0xFF92400E),
-    Color(0xFFE0E7FF) to Color(0xFF3730A3),
-    Color(0xFFFCE7F3) to Color(0xFF9D174D),
-    Color(0xFFE0F2FE) to Color(0xFF0C4A6E),
+    Color(0xFFFBE0E8) to Color(0xFF8A2D4D),
+    Color(0xFFF6D6E2) to Color(0xFF7A2C49),
+    Color(0xFFFCEAE4) to Color(0xFF7C3B2C),
+    Color(0xFFF1D9EC) to Color(0xFF6A2A58),
+    Color(0xFFFDE8F1) to Color(0xFF93405B),
+    Color(0xFFF7E3DC) to Color(0xFF7E3A2E),
 )
 
 /**

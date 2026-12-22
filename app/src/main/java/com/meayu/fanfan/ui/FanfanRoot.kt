@@ -6,35 +6,37 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.meayu.fanfan.ui.common.GlassDock
+import com.meayu.fanfan.ui.common.GlassDockItem
+import com.meayu.fanfan.ui.common.GlassSnackbar
+import com.meayu.fanfan.ui.common.GlassTokens
+import com.meayu.fanfan.ui.common.LocalDockInset
+import com.meayu.fanfan.ui.common.glassBackdropSource
+import com.meayu.fanfan.ui.common.rememberGlassBackdrop
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -51,6 +53,7 @@ import com.meayu.fanfan.ui.history.HistoryScreen
 import com.meayu.fanfan.ui.home.HomeScreen
 import com.meayu.fanfan.ui.settings.SettingsScreen
 import com.meayu.fanfan.R
+import androidx.compose.runtime.getValue
 
 private data class TabItem(
     val route: String,
@@ -98,52 +101,31 @@ fun FanfanRoot() {
         }
     }
 
-    CompositionLocalProvider(LocalSnackbarHostState provides snackbar) {
+    val backdrop = rememberGlassBackdrop()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // 玻璃条 + 上下内边距 + 系统导航栏 = 被悬浮底栏盖住的高度，各页列表据此留避让
+    val dockInset = if (showBottomBar) GlassTokens.DOCK_HEIGHT + GlassTokens.DOCK_VERTICAL_PADDING * 2 else 0.dp
+
+    CompositionLocalProvider(
+        LocalSnackbarHostState provides snackbar,
+        LocalDockInset provides dockInset,
+    ) {
+    Box(Modifier.fillMaxSize()) {
+    // 整屏都是玻璃的模糊源：底栏玻璃压在内容上方，源层必须铺满整屏（含底栏背后），
+    // 只录内容区的话底栏背后没有可透的东西，玻璃会退化成纯色块。
+    Box(Modifier.fillMaxSize().glassBackdropSource(backdrop)) {
+    // 根 Scaffold 不再自己吃 systemBars：各页面自己的 Scaffold 已经按 inset 留了边，
+    // 两层各扣一次会让每页顶部多出 ~100dp 空白（1.0.4 实测）。
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        snackbarHost = {
-            SnackbarHost(snackbar) { snackbarData ->
-                Snackbar(
-                    snackbarData = snackbarData,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                )
-            }
-        },
-        bottomBar = {
-            if (showBottomBar) {
-                // 底栏用透明容器叠在页面渐变上：以前铺 surfaceContainer 实底再压一条分隔线，
-                // 结果卡（同色）和底栏之间夹出一条更亮的页面底色，看起来像"隔了一层白"。
-                // 选中态已经靠实心主色药丸表达，不需要再用整条底色划边界。
-                NavigationBar(
-                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    tonalElevation = 0.dp,
-                ) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = { switchTab(tab.route) },
-                            icon = { tab.icon() },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                // 选中态用实心主色药丸：primaryContainer 和导航条容器
-                                // 都是浅容器色，浅色下对比度只有 1.0x，等于没高亮。
-                                // 图标用 onPrimary 反白，标签保留主色，强调面积仍 ≤5%。
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            }
-        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { inner ->
         NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = Modifier.padding(inner),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner),
             enterTransition = { fadeIn(tween(enterMs)) },
             exitTransition = { fadeOut(tween(exitMs)) },
             popEnterTransition = { fadeIn(tween(enterMs)) },
@@ -213,6 +195,30 @@ fun FanfanRoot() {
             }
             composable("settings") { SettingsScreen() }
         }
+    }
+    }
+    // 提示条浮在玻璃底栏上方，避免被底栏盖住
+    SnackbarHost(
+        hostState = snackbar,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = if (showBottomBar) dockInset + navBottom + 8.dp else 8.dp),
+    ) { snackbarData -> GlassSnackbar(snackbarData) }
+    if (showBottomBar) {
+        GlassDock(
+            backdrop = backdrop,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            tabs.forEach { tab ->
+                GlassDockItem(
+                    selected = currentRoute == tab.route,
+                    onClick = { switchTab(tab.route) },
+                    icon = { tab.icon() },
+                    label = tab.label,
+                )
+            }
+        }
+    }
     }
     }
 }

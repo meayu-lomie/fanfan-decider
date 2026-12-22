@@ -13,16 +13,10 @@ import androidx.compose.ui.unit.dp
 import com.meayu.fanfan.ui.theme.AppShape
 
 /**
- * 统一的「玻璃卡片」。
+ * 内容卡片（实色，内容层不做玻璃——文字不能压在会糊的底上）。
  *
- * 以前四个页面各抄了一份：`Color.White.copy(alpha = 0.62f)` 叠在浅色底上、
- * `0.05f` 叠在深色底上，再靠 `surface.luminance() < 0.5f` 分叉。问题有两个：
- * 1. 浅色下白 62% 盖在近白页面上，卡片和页面几乎同色，层次全靠 0.5dp 半透明描边，
- *    实际是「看不出卡片、字像散在背景上」；
- * 2. 分叉判断用的是 `surface`（等于页面底色）当明暗探针，语义错了，换主题就容易走错分支。
- *
- * 现在只认主题角色：容器面用 `surfaceContainer`（比页面深/浅一档），描边换成 1dp 实色
- * `outlineVariant`，深色浅色都由配色表决定，页面里不再出现白 alpha 常量。
+ * 1.0.3 起按 Liquid Glass 的几何规则：卡片 16dp 大圆角 + 1dp 描边，内部封面/缩略图/标签
+ * 用 concentric 圆角（卡片圆角 − 内边距），不再用 14dp 这种"方"角。
  */
 @Composable
 fun FanfanCard(

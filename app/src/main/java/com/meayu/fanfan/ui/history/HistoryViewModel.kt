@@ -44,6 +44,8 @@ data class HistoryUiState(
     val heatCells: List<com.meayu.fanfan.domain.HeatCell> = emptyList(),
     val heatDay: java.time.LocalDate? = null,
     val message: String? = null,
+    /** 刚删过一条记录：Snackbar 带「撤销」，5 秒后清掉。 */
+    val canUndoDelete: Boolean = false,
 )
 
 class HistoryViewModel(app: Application) : AndroidViewModel(app) {
@@ -144,7 +146,7 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun consumeMessage() {
-        _state.value = _state.value.copy(message = null)
+        _state.value = _state.value.copy(message = null, canUndoDelete = false)
     }
 
     /**
@@ -161,11 +163,32 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
      * 删单条记录：只删这一顿，不删食物本身。删完重算派生字段，
      * 否则食物的“上次吃过 / 吃过几次”还会停在已删的那顿上。
      */
+    /** 最近一条被删的记录，供 5 秒内撤销恢复（保留原 id / 时间 / 评价）。 */
+    private var lastDeleted: com.meayu.fanfan.data.room.EatRecord? = null
+
     fun deleteRecord(recordId: Long) {
         viewModelScope.launch {
             runCatching {
+                val snapshot = db.eatRecordDao().getById(recordId)
                 db.withTransaction {
                     db.eatRecordDao().deleteById(recordId)
+                    db.foodDao().recomputeAggregates()
+                }
+                lastDeleted = snapshot
+                _state.value = _state.value.copy(message = Copy.RECORD_DELETED, canUndoDelete = snapshot != null)
+            }.onFailure { _state.value = _state.value.copy(message = Copy.DELETE_FAILED) }
+        }
+    }
+
+    /** 撤销刚才的删除：把快照按原 id 写回并重算聚合。 */
+    fun undoDeleteRecord() {
+        val snapshot = lastDeleted ?: return
+        lastDeleted = null
+        _state.value = _state.value.copy(canUndoDelete = false)
+        viewModelScope.launch {
+            runCatching {
+                db.withTransaction {
+                    db.eatRecordDao().insert(snapshot)
                     db.foodDao().recomputeAggregates()
                 }
             }.onFailure { _state.value = _state.value.copy(message = Copy.DELETE_FAILED) }

@@ -635,6 +635,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 抽签动效期间点一下跳过：直接把阶段推到 REVEALED；旧的延时回调看到阶段不是 REVEALING 会自动放弃。 */
+    fun skipReveal() {
+        if (_state.value.phase == HomePhase.REVEALING) {
+            _state.update { it.copy(phase = HomePhase.REVEALED) }
+        }
+    }
+
     private fun resetToIdle() {
         drawToken += 1
         shown.clear()

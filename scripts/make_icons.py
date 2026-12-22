@@ -1,4 +1,4 @@
-"""生成「吃啥呢」的全部启动图标与启动页 logo。
+"""生成「味签」的全部启动图标与启动页 logo。
 
 输入：docs/art/icon-source.png —— 正方形源图，浅色边距里套一个带深色描边的圆角方框，主体居中。
 输出：app/src/main/res/mipmap-*/ic_launcher*.png、drawable/ic_splash_logo.png、

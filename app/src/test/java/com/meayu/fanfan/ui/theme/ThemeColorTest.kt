@@ -6,38 +6,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 主题契约：默认 pink 必须真的落在粉，不许再被老 id 迁移规则拽去暮紫。
- *
- * 0.9.13 修的 bug：`Settings.themeColor` 默认就是 "pink"，而 `fromId("pink")` 当时映射到 DUSK，
- * 于是「默认浅粉」实际一直是紫色；旧 PINK 色值 `#B07A9E` 本身也是藕紫，白字对比度只有 3.43。
- * 这两条现在钉死在这里，改回去必须让测试变红。
+ * 主题契约（1.0.2 起只剩浅粉一套）：
+ * - 任何历史 id（mist/dusk/warm/blue/dynamic…）都落到 PINK，不报错；
+ * - 浅粉主色白字 ≥ 4.5，浅色/深色背景上正文与提示字 ≥ 4.5；
+ * - 背景色斑叠完后，正文与提示字仍过 AA（液态玻璃的底）；
+ * - 配色内部角色（tertiary / inverse*）不泄漏 M3 基线紫。
  */
 class ThemeColorTest {
 
     @Test
-    fun legacy_pink_maps_to_pink_not_dusk() {
-        assertEquals(ThemeColor.PINK, ThemeColor.fromId("pink"))
-    }
-
-    @Test
-    fun legacy_ids_keep_their_targets() {
-        assertEquals(ThemeColor.AMBER, ThemeColor.fromId("warm"))
-        assertEquals(ThemeColor.DAIQING, ThemeColor.fromId("blue"))
-        assertEquals(ThemeColor.TURQUOISE, ThemeColor.fromId("green"))
-        assertEquals(ThemeColor.DUSK, ThemeColor.fromId("purple"))
-        assertEquals(ThemeColor.WALLPAPER, ThemeColor.fromId("dynamic"))
-        assertEquals(ThemeColor.MIST, ThemeColor.fromId(null))
-        assertEquals(ThemeColor.MIST, ThemeColor.fromId("nonsense"))
+    fun every_legacy_id_falls_back_to_pink() {
+        listOf("pink", "mist", "daiqing", "dusk", "turquoise", "amber", "graphite",
+            "wallpaper", "warm", "blue", "green", "purple", "dynamic", null, "nonsense")
+            .forEach { assertEquals("id=$it", ThemeColor.PINK, ThemeColor.fromId(it)) }
     }
 
     @Test
     fun pink_light_palette_is_rose_with_pink_neutrals() {
         val p = fanfanPalette(ThemeColor.PINK, dark = false)
         assertEquals(Color(0xFFB25070), p.primary)
-        // 中性面也换成暖粉：继续用雾蓝底，整页会读成灰紫
         assertEquals(Color(0xFFFFF6FA), p.background)
-        assertEquals(Color(0xFFFDEEF5), p.backdropTop)
-        assertEquals(Color(0xFFFCE3EC), p.primaryContainer)
+        assertEquals(Color(0xFFFFF3F8), p.backdropTop)
+        assertEquals(Color(0xFFFBE3EC), p.primaryContainer)
+        // 1.0.2：secondary 从冷蓝灰换成暖灰玫，和暖粉页不打架
+        assertEquals(Color(0xFF7A5A66), p.secondary)
+        assertEquals(Color(0xFFF3E3EA), p.secondaryContainer)
     }
 
     @Test
@@ -50,25 +43,14 @@ class ThemeColorTest {
     }
 
     @Test
-    fun other_colors_keep_mist_neutrals() {
-        val mist = fanfanPalette(ThemeColor.MIST, dark = false)
-        val dusk = fanfanPalette(ThemeColor.DUSK, dark = false)
-        assertEquals(Color(0xFFF0F4FD), mist.background)
-        assertEquals(mist.background, dusk.background)
-        assertEquals(mist.surfaceVariant, dusk.surfaceVariant)
-    }
-
-    @Test
     fun dark_pink_uses_warm_slate() {
         val p = fanfanPalette(ThemeColor.PINK, dark = true)
-        assertEquals(Color(0xFF221B1F), p.background)
+        assertEquals(Color(0xFF171216), p.background)
         assertEquals(Color(0xFFE8A4BE), p.primary)
     }
 
     @Test
     fun no_purple_material_baseline_leaks() {
-        // M3 默认的 tertiary / inverseSurface 都是紫调，不覆盖就会从 Snackbar、Tooltip、
-        // 少数组件里漏出来。这里钉住：tertiary 跟主色一致，反色跟正文/底色互换。
         listOf(true, false).forEach { dark ->
             val p = fanfanPalette(ThemeColor.PINK, dark)
             assertEquals(p.primary, p.tertiary)
@@ -80,19 +62,38 @@ class ThemeColorTest {
 
     @Test
     fun text_on_cards_passes_aa_in_both_modes() {
-        // 卡片容器面是 surfaceContainer：正文与提示字压在上面都得过 AA（4.5:1）
         listOf(true, false).forEach { dark ->
             val p = fanfanPalette(ThemeColor.PINK, dark)
-            assertTrue(
-                "正文/surfaceContainer dark=$dark",
-                contrastRatio(p.onSurface, p.container) >= 4.5,
-            )
-            assertTrue(
-                "提示字/surfaceContainer dark=$dark",
-                contrastRatio(p.onSurfaceVariant, p.container) >= 4.5,
-            )
+            assertTrue("正文/surfaceContainer dark=$dark", contrastRatio(p.onSurface, p.container) >= 4.5)
+            assertTrue("提示字/surfaceContainer dark=$dark", contrastRatio(p.onSurfaceVariant, p.container) >= 4.5)
         }
     }
+
+    @Test
+    fun text_on_backdrop_blobs_passes_aa_in_both_modes() {
+        // 背景色斑是整页最亮/最彩的地方，正文与提示字压在上面必须仍然过 AA
+        // 浅色三团 alpha 0.55 / 0.55 / 0.40，深色 0.55 / 0.55 / 0.45（见 Theme.kt）
+        listOf(true, false).forEach { dark ->
+            val p = fanfanPalette(ThemeColor.PINK, dark)
+            val blobs = listOf(
+                p.blobA to (if (dark) 0.30f else 0.34f),
+                p.blobB to (if (dark) 0.30f else 0.34f),
+                p.blobC to (if (dark) 0.24f else 0.26f),
+            )
+            blobs.forEachIndexed { i, (blob, alpha) ->
+                val bg = blend(blob, p.backdropTop, alpha)
+                assertTrue("正文/色斑$i dark=$dark", contrastRatio(p.onBackground, bg) >= 4.5)
+                assertTrue("提示字/色斑$i dark=$dark", contrastRatio(p.onSurfaceVariant, bg) >= 4.5)
+            }
+        }
+    }
+
+    private fun blend(fg: Color, bg: Color, alpha: Float): Color = Color(
+        red = fg.red * alpha + bg.red * (1f - alpha),
+        green = fg.green * alpha + bg.green * (1f - alpha),
+        blue = fg.blue * alpha + bg.blue * (1f - alpha),
+        alpha = 1f,
+    )
 
     private fun contrastRatio(a: Color, b: Color): Double {
         val la = luminance(a)

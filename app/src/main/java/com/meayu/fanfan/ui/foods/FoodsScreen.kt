@@ -25,33 +25,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,9 +53,12 @@ import com.meayu.fanfan.domain.FoodKind
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.ui.common.FanfanCard
 import com.meayu.fanfan.ui.common.FoodCoverImage
-import com.meayu.fanfan.ui.theme.AppFieldShape
-import com.meayu.fanfan.ui.common.SpicyFlames
 import com.meayu.fanfan.domain.SpicyLevel
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.meayu.fanfan.ui.theme.AppShape
+import com.meayu.fanfan.ui.common.GlassField
+import com.meayu.fanfan.ui.common.scrollEdgeFade
 
 @Composable
 fun FoodsScreen(
@@ -77,7 +67,8 @@ fun FoodsScreen(
     vm: FoodsViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    // 提示条统一走根部玻璃宿主
+    val snackbarHostState = com.meayu.fanfan.ui.LocalSnackbarHostState.current
 
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
@@ -85,17 +76,10 @@ fun FoodsScreen(
         vm.clearMessage()
     }
 
+    val foodsLazyState = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAdd,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(Copy.ADD) },
-                shape = RoundedCornerShape(20.dp),
-            )
-        },
     ) { inner ->
         Column(
             modifier = Modifier
@@ -103,8 +87,24 @@ fun FoodsScreen(
                 .padding(inner)
                 .padding(horizontal = 16.dp),
         ) {
-            OutlinedTextField(
-                shape = AppFieldShape,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.meayu.fanfan.ui.common.PageHeader(
+                    title = Copy.TAB_FOODS,
+                    subtitle = "${state.total} 道",
+                    modifier = Modifier.weight(1f),
+                )
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.ADD,
+                    onClick = onAdd,
+                    height = 42.dp,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            GlassField(
                 value = state.query,
                 onValueChange = vm::setQuery,
                 singleLine = true,
@@ -114,7 +114,7 @@ fun FoodsScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotBlank()) {
-                        IconButton(onClick = { vm.setQuery("") }) {
+                        com.meayu.fanfan.ui.common.GlassIconButton(onClick = { vm.setQuery("") }, size = 36.dp) {
                             Icon(Icons.Filled.Clear, contentDescription = Copy.CLEAR_SEARCH)
                         }
                     }
@@ -131,14 +131,23 @@ fun FoodsScreen(
                 "${state.category} ${state.categoryCounts[state.category] ?: 0}"
             }
             Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { categoryMenuExpanded = true }) {
-                    Text(Copy.categoryText(categoryLabel), maxLines = 1)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(imageVector = Icons.Filled.ArrowDropDown, contentDescription = null)
-                }
+                com.meayu.fanfan.ui.common.GlassButton(
+                    text = Copy.categoryText(categoryLabel),
+                    onClick = { categoryMenuExpanded = true },
+                    style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+                    height = 44.dp,
+                    icon = { Icon(imageVector = Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+                // 下拉浮在独立窗口里拿不到页面背景，按玻璃弹层（L2 的实色回退档 + 缘光）上色
                 DropdownMenu(
                     expanded = categoryMenuExpanded,
                     onDismissRequest = { categoryMenuExpanded = false },
+                    shape = RoundedCornerShape(AppShape.LG),
+                    containerColor = com.meayu.fanfan.ui.common.glassPopupTint(),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        com.meayu.fanfan.ui.common.glassPopupRim(),
+                    ),
                 ) {
                     DropdownMenuItem(
                         text = { Text(Copy.allCategoriesText(state.total)) },
@@ -213,13 +222,19 @@ fun FoodsScreen(
                     )
                     if (state.total == 0) {
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = onAdd) { Text(Copy.GO_ADD) }
+                        com.meayu.fanfan.ui.common.GlassButton(text = Copy.GO_ADD, onClick = onAdd, height = 44.dp)
                     }
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 88.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEdgeFade(enabled = foodsLazyState.firstVisibleItemIndex > 0 || foodsLazyState.firstVisibleItemScrollOffset > 40),
+                    state = foodsLazyState,
+                    // 底部留出玻璃悬浮条 + 添加按钮的位置，最后一行不被压住
+                    contentPadding = PaddingValues(
+                        bottom = 24.dp + com.meayu.fanfan.ui.common.LocalDockInset.current,
+                    ),
                 ) {
                     itemsIndexed(state.items, key = { _, it -> it.id }) { index, food ->
                         // 列表错峰（dsh-go stagger 30ms / 上升 8dp，前 8 项）：只做装饰，不阻塞点击。
@@ -258,6 +273,8 @@ fun FoodsScreen(
             }
         }
     }
+
+    }
 }
 
 @Composable
@@ -276,7 +293,7 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
             FoodCoverImage(
                 coverUri = food.coverUri,
                 name = food.name,
-                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(AppShape.SM)),
                 category = food.category,
                 sampleTargetDp = 52.dp,
             )
@@ -319,14 +336,16 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
                     )
                 }
             }
-            TextButton(
+            // 行尾只留一个小图标：每行重复「进小厨房」文字链太吵；文案在 contentDescription 里
+            com.meayu.fanfan.ui.common.GlassIconButton(
                 onClick = onAddToKitchen,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                size = 38.dp,
             ) {
-                Text(
-                    text = Copy.ADD_TO_KITCHEN,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = Copy.ADD_TO_KITCHEN,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -341,7 +360,7 @@ private fun MetaTag(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(AppShape.Capsule)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )

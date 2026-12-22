@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "fanfan_settings")
@@ -30,11 +29,9 @@ data class Settings(
     val avoidRepeatDays: Int = 3,
     val seedVersion: Int = 0,
     val removedSeedKeys: Set<String> = emptySet(),
-    // 0.3 主题：配色 id（mist/daiqing/dusk/turquoise/amber/graphite/wallpaper/pink）、明暗 id（system/light/dark）。
+    // 0.3 主题：配色 id（1.0.2 起只剩 pink 一套，字段保留只为兼容旧设置与备份）、明暗 id（system/light/dark）。
     val themeColor: String = "pink",
     val themeMode: String = "system",
-    // 1.0.0 字体：system / kuaile / huangyou。字体文件打包在 res/font，不联网下载。
-    val fontFamily: String = "kuaile",
     // 0.3 餐次记忆：跨天开关默认关；上次选择默认 -1/空日期表示没存过。
     val rememberCrossDay: Boolean = false,
     val lastMealBit: Int = -1,
@@ -83,7 +80,6 @@ class SettingsStore(private val context: Context) {
         val REMOVED_SEED_KEYS = stringSetPreferencesKey("removedSeedKeys")
         val THEME_COLOR = stringPreferencesKey("themeColor")
         val THEME_MODE = stringPreferencesKey("themeMode")
-        val FONT_FAMILY = stringPreferencesKey("fontFamily")
         val REMEMBER_CROSS_DAY = booleanPreferencesKey("rememberCrossDay")
         val LAST_MEAL_BIT = intPreferencesKey("lastMealBit")
         val LAST_MEAL_DATE = stringPreferencesKey("lastMealDate")
@@ -129,7 +125,6 @@ class SettingsStore(private val context: Context) {
             removedSeedKeys = p[Keys.REMOVED_SEED_KEYS] ?: emptySet(),
             themeColor = p[Keys.THEME_COLOR] ?: "pink",
             themeMode = p[Keys.THEME_MODE] ?: "system",
-            fontFamily = p[Keys.FONT_FAMILY] ?: "kuaile",
             rememberCrossDay = p[Keys.REMEMBER_CROSS_DAY] ?: false,
             lastMealBit = p[Keys.LAST_MEAL_BIT] ?: -1,
             lastMealDate = p[Keys.LAST_MEAL_DATE] ?: "",
@@ -187,16 +182,8 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.AVOID_REPEAT_DAYS] = value }
     }
 
-    suspend fun setThemeColor(value: String) {
-        context.settingsDataStore.edit { it[Keys.THEME_COLOR] = value }
-    }
-
     suspend fun setThemeMode(value: String) {
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = value }
-    }
-
-    suspend fun setFontFamily(value: String) {
-        context.settingsDataStore.edit { it[Keys.FONT_FAMILY] = value }
     }
 
     suspend fun saveDismissedReminder(mealBit: Int, date: String) {
@@ -375,7 +362,6 @@ class SettingsStore(private val context: Context) {
             p[Keys.REMOVED_SEED_KEYS] = settings.removedSeedKeys
             p[Keys.THEME_COLOR] = settings.themeColor
             p[Keys.THEME_MODE] = settings.themeMode
-            p[Keys.FONT_FAMILY] = settings.fontFamily
             // 跨天记住开关是偏好项，不是“记忆内容”，恢复时要一起带过去，不能悄悄归零。
             p[Keys.REMEMBER_CROSS_DAY] = settings.rememberCrossDay
             // 推送开关故意不覆盖：通知权限是按设备给的，换设备恢复时不该默认开着。

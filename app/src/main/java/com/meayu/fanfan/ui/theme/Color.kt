@@ -3,47 +3,24 @@ package com.meayu.fanfan.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * 主题配色：照抄 dsh-go 的雾蓝玻璃 (Mist Glass) 体系，色值权威表见 docs/04 §7。
- * 兼容说明（P3-2）：老设置 id warm/pink/blue/green/purple/dynamic 映射只为存量迁移，
- * 新写入一律用 id="mist/daiqing/dusk/turquoise/amber/graphite/pink/wallpaper"。
- * **pink 不再映射到暮紫**：草莓粉本来就是粉，映射成 DUSK 会让默认主题（Settings.themeColor
- * 默认就是 "pink"）整体发紫，0.9.13 修；purple（葡萄）仍单独映射到 DUSK，老用户观感不变。
- * 设计来自 ccch1mneyyy/dsh-Go 的 lib/ui/theme/palette.dart + accent.dart。
- * 枚举只保留 id（存量设置用的稳定标识）；显示名在 domain/Copy.kt（THEME_*），
- * 这里不再存中文，避免文案两份事实源。
+ * 主题配色（1.0.2 收敛）：只保留浅粉一套 + 明暗两档，色值权威表见 docs/04 §7。
  *
- * 与原五色（番茄/草莓/蓝莓/抹茶/葡萄）的区别：
- * - 70% 中性面（竖向渐变 + 玻璃半透）、25% 文字与细线、≤5% 强调色，不大面积铺强调色；
- * - 手工构造低彩度雾蓝，不走 Material3 的 fromSeed 动态取色（避免高彩度现代 App 色阶）；
- * - 大面积不用纯白/纯黑，纯白只出现在主按钮字、玻璃高光上。
+ * 以前有 8 套（雾蓝/黛青/暮紫/松石/琥珀/石墨/浅粉/跟随壁纸），但只有 PINK 有专属中性面，
+ * 其余共用雾蓝纸，色差只在按钮/药丸上，切换主题页面几乎不变；上了液态玻璃之后每套主题
+ * 还要各配一套背景/缘光/对比度测试，成本翻倍收益很低。所以砍到一套。
  *
- * 中性色说明：默认是雾蓝中性面（dsh-go 用 OKLCH 把中性色转到每套 accent 的色调，本工程
- * 简化为「只换强调色两档」）。唯一例外是 PINK：粉主色压在雾蓝白纸上会整片发紫，
- * 所以它单独带一套低彩度樱粉中性面（浅色暖粉纸 / 深色暖石板），其余配色仍共用雾蓝。
+ * 兼容：存量设置与备份里可能还是 mist/daiqing/dusk/turquoise/amber/graphite/wallpaper
+ * 或更老的 warm/blue/green/purple/dynamic —— fromId 一律回落到 PINK，不报错、不迁移写回。
+ *
+ * 中性色：低彩度樱粉（浅色暖粉纸 / 深色暖石板），不走 M3 fromSeed（避免高彩度现代色阶）；
+ * 大面积不用纯白/纯黑，纯白只出现在主按钮字、玻璃高光上。
  */
 enum class ThemeColor(val id: String) {
-    // PINK 排第一：它是 0.9.13 起的默认配色，选择器按枚举顺序铺开，
-    // 默认项排在最左边才不会一进设置就“没有任何一个被选中”。
-    PINK("pink"),
-    MIST("mist"),
-    DAIQING("daiqing"),
-    DUSK("dusk"),
-    TURQUOISE("turquoise"),
-    AMBER("amber"),
-    GRAPHITE("graphite"),
-    WALLPAPER("wallpaper");
+    PINK("pink");
 
     companion object {
-        fun fromId(id: String?): ThemeColor = when (id) {
-            // 老 id 迁移：warm=番茄→琥珀，blue=蓝莓→黛青，green=抹茶→松石，purple=葡萄→暮紫，
-            // dynamic=跟随壁纸。pink（草莓粉）不再拦在这里，走枚举查表直接命中 PINK。
-            "warm" -> AMBER
-            "blue" -> DAIQING
-            "green" -> TURQUOISE
-            "purple" -> DUSK
-            "dynamic" -> WALLPAPER
-            else -> entries.firstOrNull { it.id == id } ?: MIST
-        }
+        /** 任何未知 / 历史 id 都落到 PINK：现在只有这一套。 */
+        fun fromId(id: String?): ThemeColor = PINK
     }
 }
 
@@ -92,6 +69,10 @@ data class AppColors(
     // 页面背景渐变两端（浅色晨雾 / 深色石板）
     val backdropTop: Color,
     val backdropBottom: Color,
+    // 液态玻璃背景色斑（1.0.2）：页面底上叠三团可辨的色斑，玻璃才有东西可透（docs/04 §7.3）
+    val blobA: Color,
+    val blobB: Color,
+    val blobC: Color,
     // 四档容器阶梯：Lowest/Low/Container/High/Highest
     val containerLowest: Color,
     val containerLow: Color,
@@ -100,202 +81,120 @@ data class AppColors(
     val containerHighest: Color,
 )
 
-/** accent 一套的强调色两档（照抄 dsh-go accent.dart）。 */
-private data class DshAccent(
-    val seed: Color,
-    val container: Color,
-    val onContainer: Color,
-    val seedDark: Color,
-    val onSeedDark: Color,
-    val containerDark: Color,
-    val onContainerDark: Color,
-)
+// 樱粉主色两档（0.9.13 调过：原 #B07A9E 是藕紫，白字对比度 3.43 不达 AA；#B25070 白字 4.91）
+private val ACCENT_PINK_LIGHT_SEED = Color(0xFFB25070)
+private val ACCENT_PINK_LIGHT_CONTAINER = Color(0xFFFCE3EC)
+private val ACCENT_PINK_LIGHT_ON_CONTAINER = Color(0xFF5D2035)
+private val ACCENT_PINK_DARK_SEED = Color(0xFFE8A4BE)
+private val ACCENT_PINK_DARK_ON_SEED = Color(0xFF33131F)
+private val ACCENT_PINK_DARK_CONTAINER = Color(0xFF4E2735)
+private val ACCENT_PINK_DARK_ON_CONTAINER = Color(0xFFF8D7E2)
 
-/**
- * 中性面：页面底、容器阶梯、描边，以及绑在它上面的文字色。
- * 只有 PINK 单独一套，其余配色共用雾蓝 —— 文字色必须跟着底走，所以一起定义。
- */
-private data class DshNeutral(
-    val background: Color,
-    val onBackground: Color,
-    val surfaceVariant: Color,
-    val onSurfaceVariant: Color,
-    val backdropTop: Color,
-    val backdropBottom: Color,
-    val containerLowest: Color,
-    val containerLow: Color,
-    val container: Color,
-    val containerHigh: Color,
-    val containerHighest: Color,
-    val outline: Color,
-    val outlineVariant: Color,
-)
-
-private val ACCENT_MIST = DshAccent(
-    Color(0xFF4B67B4), Color(0xFFDEE8FF), Color(0xFF213262),
-    Color(0xFF97B1F0), Color(0xFF121C34), Color(0xFF2E3C5F), Color(0xFFD8E1F6),
-)
-private val ACCENT_DAIQING = DshAccent(
-    Color(0xFF236185), Color(0xFFDBEAF5), Color(0xFF123950),
-    Color(0xFF8CB9D7), Color(0xFF0D1F2B), Color(0xFF274152), Color(0xFFD5E3ED),
-)
-private val ACCENT_DUSK = DshAccent(
-    Color(0xFF726291), Color(0xFFEAE5F4), Color(0xFF392F4C),
-    Color(0xFFB8ABD2), Color(0xFF1F1A29), Color(0xFF40394F), Color(0xFFE2DEEC),
-)
-private val ACCENT_TURQUOISE = DshAccent(
-    Color(0xFF34766F), Color(0xFFDBECE9), Color(0xFF123D39),
-    Color(0xFF8DBEB7), Color(0xFF0D211F), Color(0xFF274340), Color(0xFFD6E5E2),
-)
-private val ACCENT_AMBER = DshAccent(
-    Color(0xFF8D6636), Color(0xFFF2E6D9), Color(0xFF483011),
-    Color(0xFFCCAC87), Color(0xFF271A0C), Color(0xFF4C3A25), Color(0xFFEADFD3),
-)
-private val ACCENT_GRAPHITE = DshAccent(
-    Color(0xFF2C2E32), Color(0xFFE3E6EC), Color(0xFF2C2E32),
-    Color(0xFFE5E8ED), Color(0xFF191B1E), Color(0xFF3B3D41), Color(0xFFDEE1E7),
-)
-// 0.9.13 重调：原 #B07A9E 是藕紫，白字对比度只有 3.43（不达 AA），且和 DUSK 撞脸。
-// 换成 #B25070 樱粉（白字 4.91），容器与深色档一起换，才真的是「浅粉」而不是「灰紫」。
-private val ACCENT_PINK = DshAccent(
-    Color(0xFFB25070), Color(0xFFFCE3EC), Color(0xFF5D2035),
-    Color(0xFFE8A4BE), Color(0xFF33131F), Color(0xFF4E2735), Color(0xFFF8D7E2),
-)
-
-private val NEUTRAL_MIST_LIGHT = DshNeutral(
-    background = Color(0xFFF0F4FD), onBackground = Color(0xFF1E232E),
-    surfaceVariant = Color(0xFFEEF1F9), onSurfaceVariant = Color(0xFF4F5562),
-    backdropTop = Color(0xFFEBF1FE), backdropBottom = Color(0xFFF6F7FC),
-    containerLowest = Color(0xFFFBFCFF), containerLow = Color(0xFFF6F9FE),
-    container = Color(0xFFEEF1F9), containerHigh = Color(0xFFE7EBF4), containerHighest = Color(0xFFDFE4EE),
-    outline = Color(0xFF7E838D), outlineVariant = Color(0xFFDCE0E8),
-)
-private val NEUTRAL_MIST_DARK = DshNeutral(
-    background = Color(0xFF1C1F28), onBackground = Color(0xFFE6E9F0),
-    surfaceVariant = Color(0xFF272C36), onSurfaceVariant = Color(0xFFB6BBC5),
-    backdropTop = Color(0xFF1D222C), backdropBottom = Color(0xFF1B1C23),
-    containerLowest = Color(0xFF14171E), containerLow = Color(0xFF232730),
-    container = Color(0xFF272C36), containerHigh = Color(0xFF2D323C), containerHighest = Color(0xFF343944),
-    outline = Color(0xFF737781), outlineVariant = Color(0xFF343841),
-)
-// 浅粉：暖白纸面 + 同色调容器阶梯 + 暖灰描边。继续用雾蓝中性面时整页会读成灰紫。
-private val NEUTRAL_PINK_LIGHT = DshNeutral(
-    background = Color(0xFFFFF6FA), onBackground = Color(0xFF2A1F25),
-    surfaceVariant = Color(0xFFFCEFF5), onSurfaceVariant = Color(0xFF645760),
-    backdropTop = Color(0xFFFDEEF5), backdropBottom = Color(0xFFFFFAFC),
-    containerLowest = Color(0xFFFFFCFD), containerLow = Color(0xFFFDF6F9),
-    container = Color(0xFFFBEDF3), containerHigh = Color(0xFFF7E5EE), containerHighest = Color(0xFFF2DEE8),
-    outline = Color(0xFF8A7880), outlineVariant = Color(0xFFEDDCE4),
-)
-// 深粉：暖石板，明度与雾蓝深色同一档，不跟着走纯黑。
-private val NEUTRAL_PINK_DARK = DshNeutral(
-    background = Color(0xFF221B1F), onBackground = Color(0xFFEFE6EA),
-    surfaceVariant = Color(0xFF2C2429), onSurfaceVariant = Color(0xFFC0B3B9),
-    backdropTop = Color(0xFF241D22), backdropBottom = Color(0xFF1F191D),
-    containerLowest = Color(0xFF1A1518), containerLow = Color(0xFF2A2327),
-    container = Color(0xFF2C2429), containerHigh = Color(0xFF332A2F), containerHighest = Color(0xFF3A3035),
-    outline = Color(0xFF7D6F76), outlineVariant = Color(0xFF3D353A),
-)
-
-private fun accentFor(color: ThemeColor): DshAccent = when (color) {
-    ThemeColor.MIST -> ACCENT_MIST
-    ThemeColor.DAIQING -> ACCENT_DAIQING
-    ThemeColor.DUSK -> ACCENT_DUSK
-    ThemeColor.TURQUOISE -> ACCENT_TURQUOISE
-    ThemeColor.AMBER -> ACCENT_AMBER
-    ThemeColor.GRAPHITE -> ACCENT_GRAPHITE
-    ThemeColor.PINK -> ACCENT_PINK
-    ThemeColor.WALLPAPER -> ACCENT_MIST
-}
-
-/** 浅色：中性纸面 + 主色白字。文字对比度：ink 对浅色面 ≥ 13。 */
-private fun lightPalette(accent: DshAccent, neutral: DshNeutral): AppColors = AppColors(
-    primary = accent.seed,
+// 浅色：暖白纸面 + 同色调容器阶梯 + 暖灰描边。雾蓝中性面会让粉主色整页发紫，所以单独一套。
+private val PINK_LIGHT = AppColors(
+    primary = Color(0xFFB25070),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = accent.container,
-    onPrimaryContainer = accent.onContainer,
-    secondary = Color(0xFF545E6F),
+    primaryContainer = Color(0xFFFBE3EC),
+    onPrimaryContainer = Color(0xFF7A2C49),
+    secondary = Color(0xFF7A5A66),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE2E6F0),
-    onSecondaryContainer = Color(0xFF1E232E),
-    tertiary = accent.seed,
+    secondaryContainer = Color(0xFFF3E3EA),
+    onSecondaryContainer = Color(0xFF3A2430),
+    tertiary = Color(0xFFB25070),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = accent.container,
-    onTertiaryContainer = accent.onContainer,
-    inverseSurface = neutral.onBackground,
-    inverseOnSurface = neutral.background,
-    inversePrimary = accent.seed,
-    surfaceDim = neutral.containerHigh,
-    surfaceBright = neutral.containerLowest,
-    background = neutral.background,
-    onBackground = neutral.onBackground,
-    surface = neutral.background,
-    onSurface = neutral.onBackground,
-    surfaceVariant = neutral.surfaceVariant,
-    onSurfaceVariant = neutral.onSurfaceVariant,
-    outline = neutral.outline,
-    outlineVariant = neutral.outlineVariant,
+    tertiaryContainer = Color(0xFFFBE3EC),
+    onTertiaryContainer = Color(0xFF7A2C49),
+    inverseSurface = Color(0xFF241820),
+    inverseOnSurface = Color(0xFFFFF6FA),
+    inversePrimary = Color(0xFFB25070),
+    surfaceDim = Color(0xFFF3E2EB),
+    surfaceBright = Color(0xFFFFFCFD),
+    background = Color(0xFFFFF6FA),
+    onBackground = Color(0xFF241820),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF241820),
+    surfaceVariant = Color(0xFFF8ECF2),
+    onSurfaceVariant = Color(0xFF6E5C66),
+    outline = Color(0xFFBFA3AE),
+    outlineVariant = Color(0xFFE8D5DE),
     error = Color(0xFFA54743),
-    onError = Color(0xFFFDF9F8),
-    errorContainer = Color(0xFFFFE2E0),
-    onErrorContainer = Color(0xFF642724),
-    backdropTop = neutral.backdropTop,
-    backdropBottom = neutral.backdropBottom,
-    containerLowest = neutral.containerLowest,
-    containerLow = neutral.containerLow,
-    container = neutral.container,
-    containerHigh = neutral.containerHigh,
-    containerHighest = neutral.containerHighest,
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF9E0DE),
+    onErrorContainer = Color(0xFF6E2A27),
+    backdropTop = Color(0xFFFFF3F8),
+    backdropBottom = Color(0xFFFFFAFC),
+    blobA = Color(0xFFF3B9CC),
+    blobB = Color(0xFFFFD9C4),
+    blobC = Color(0xFFEDB7CA),
+    containerLowest = Color(0xFFFFFFFF),
+    containerLow = Color(0xFFFFF9FC),
+    container = Color(0xFFFFFFFF),
+    containerHigh = Color(0xFFFBF0F5),
+    containerHighest = Color(0xFFF5E7EE),
 )
 
-/** 深色：暖/冷石板 + 提亮主色深墨字。明度 0.23–0.25，不是纯黑科技风。 */
-private fun darkPalette(accent: DshAccent, neutral: DshNeutral): AppColors = AppColors(
-    primary = accent.seedDark,
-    onPrimary = accent.onSeedDark,
-    primaryContainer = accent.containerDark,
-    onPrimaryContainer = accent.onContainerDark,
-    secondary = Color(0xFFB3BED2),
-    onSecondary = Color(0xFF1A2230),
-    secondaryContainer = Color(0xFF2B323F),
-    onSecondaryContainer = Color(0xFFE6E9F0),
-    tertiary = accent.seedDark,
-    onTertiary = accent.onSeedDark,
-    tertiaryContainer = accent.containerDark,
-    onTertiaryContainer = accent.onContainerDark,
-    inverseSurface = neutral.onBackground,
-    inverseOnSurface = neutral.background,
-    inversePrimary = accent.seedDark,
-    surfaceDim = neutral.containerLowest,
-    surfaceBright = neutral.containerHighest,
-    background = neutral.background,
-    onBackground = neutral.onBackground,
-    surface = neutral.background,
-    onSurface = neutral.onBackground,
-    surfaceVariant = neutral.surfaceVariant,
-    onSurfaceVariant = neutral.onSurfaceVariant,
-    outline = neutral.outline,
-    outlineVariant = neutral.outlineVariant,
-    error = Color(0xFFE69089),
-    onError = Color(0xFF331513),
-    errorContainer = Color(0xFF542C29),
-    onErrorContainer = Color(0xFFF8D9D7),
-    backdropTop = neutral.backdropTop,
-    backdropBottom = neutral.backdropBottom,
-    containerLowest = neutral.containerLowest,
-    containerLow = neutral.containerLow,
-    container = neutral.container,
-    containerHigh = neutral.containerHigh,
-    containerHighest = neutral.containerHighest,
+// 深色：暖石板，明度 0.23–0.25，不跟着走纯黑。
+private val PINK_DARK = AppColors(
+    primary = Color(0xFFE8A4BE),
+    onPrimary = Color(0xFF2A121B),
+    primaryContainer = Color(0xFF452B36),
+    onPrimaryContainer = Color(0xFFF8D7E2),
+    secondary = Color(0xFFC9A9B5),
+    onSecondary = Color(0xFF2A141D),
+    secondaryContainer = Color(0xFF33262C),
+    onSecondaryContainer = Color(0xFFF0DDE4),
+    tertiary = Color(0xFFE8A4BE),
+    onTertiary = Color(0xFF2A121B),
+    tertiaryContainer = Color(0xFF452B36),
+    onTertiaryContainer = Color(0xFFF8D7E2),
+    inverseSurface = Color(0xFFF4EAEE),
+    inverseOnSurface = Color(0xFF171216),
+    inversePrimary = Color(0xFFE8A4BE),
+    surfaceDim = Color(0xFF120E11),
+    surfaceBright = Color(0xFF332A30),
+    background = Color(0xFF171216),
+    onBackground = Color(0xFFF4EAEE),
+    surface = Color(0xFF221B20),
+    onSurface = Color(0xFFF4EAEE),
+    surfaceVariant = Color(0xFF2B2329),
+    onSurfaceVariant = Color(0xFFC6B4BC),
+    outline = Color(0xFF6A5A62),
+    outlineVariant = Color(0xFF443A41),
+    error = Color(0xFFF0A29D),
+    onError = Color(0xFF33110F),
+    errorContainer = Color(0xFF5A2B28),
+    onErrorContainer = Color(0xFFFFDAD6),
+    backdropTop = Color(0xFF1B1519),
+    backdropBottom = Color(0xFF130F12),
+    blobA = Color(0xFF6B3A4A),
+    blobB = Color(0xFF7A4A3A),
+    blobC = Color(0xFF3A2430),
+    containerLowest = Color(0xFF1A1519),
+    containerLow = Color(0xFF1D171B),
+    container = Color(0xFF221B20),
+    containerHigh = Color(0xFF2A2227),
+    containerHighest = Color(0xFF332A30),
 )
 
-private fun neutralFor(color: ThemeColor, dark: Boolean): DshNeutral = when {
-    color == ThemeColor.PINK -> if (dark) NEUTRAL_PINK_DARK else NEUTRAL_PINK_LIGHT
-    dark -> NEUTRAL_MIST_DARK
-    else -> NEUTRAL_MIST_LIGHT
-}
+/** 现在只有浅粉一套；color 参数保留给调用方（已全部落到 PINK）。 */
+fun fanfanPalette(color: ThemeColor, dark: Boolean): AppColors =
+    if (dark) PINK_DARK else PINK_LIGHT
+/** 评价三态语义色（1.1.0 起与主色粉拉开）：好吃=青绿 / 一般=琥珀 / 不想再吃=砖红。
+ *  fg 压 container ≥ 5.4（浅）/ ≥ 7.2（深）；fg 压 surface 也 ≥ 6.4，深浅成对。 */
+data class RatingTone(val fg: Color, val container: Color, val border: Color)
 
-fun fanfanPalette(color: ThemeColor, dark: Boolean): AppColors {
-    val accent = accentFor(color)
-    val neutral = neutralFor(color, dark)
-    return if (dark) darkPalette(accent, neutral) else lightPalette(accent, neutral)
+data class RatingTones(val good: RatingTone, val soso: RatingTone, val never: RatingTone)
+
+fun ratingTones(dark: Boolean): RatingTones = if (dark) {
+    RatingTones(
+        good = RatingTone(Color(0xFF86D9B1), Color(0xFF1E3A2E), Color(0xFF4FAF86)),
+        soso = RatingTone(Color(0xFFEFC56A), Color(0xFF3A2D14), Color(0xFFC99A3C)),
+        never = RatingTone(Color(0xFFF2A398), Color(0xFF3E211D), Color(0xFFC96A5C)),
+    )
+} else {
+    RatingTones(
+        good = RatingTone(Color(0xFF1E6B47), Color(0xFFDDF1E7), Color(0xFF3E8F68)),
+        soso = RatingTone(Color(0xFF7A5200), Color(0xFFFAEBCB), Color(0xFFB37E20)),
+        never = RatingTone(Color(0xFF8C2F27), Color(0xFFF7E0DC), Color(0xFFB5483C)),
+    )
 }

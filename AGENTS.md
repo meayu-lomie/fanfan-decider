@@ -1,4 +1,4 @@
-# AGENTS.md · 吃啥呢
+# AGENTS.md · 味签
 
 给在本仓库工作的 AI / 人类协作者的硬性说明。**与本文冲突的直觉一律以本文为准**；
 本文没写的，先看 `docs/`，再问人。
@@ -75,10 +75,12 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 6. 模拟器窗口默认横屏 1920×1080，但可以用
    `adb shell wm size 1080x2340 && adb shell wm density 440 && adb shell settings put system user_rotation 0`
    强制成手机竖屏比例来验证布局；验证完记得 `wm size reset`。
-7. **无头模拟器截不到图**：`-no-window` + swiftshader 时 `screencap` 输出全黑。
-   要截图必须带窗口启动；本机已有 AVD `fanfan`（`system-images;android-35;aosp_atd;x86_64`），
-   启动命令：`C:\Env\android-sdk\emulator\emulator.exe -avd fanfan -no-audio -no-boot-anim -no-snapshot`。
-   控件坐标用 `uiautomator dump` 拿，别凭截图猜。
+7. **模拟器截图全黑 = 镜像问题，不是 swiftshader**：`aosp_atd`（旧 AVD `fanfan`）是测试专用镜像，**不渲染画面**，
+   `screencap` / `screenrecord` / 窗口截图一律纯黑（2026-12-22 实测；之前记成 swiftshader 是误判）。
+   验收 UI 用 `fanfan-ui`（`system-images;android-35;google_apis;x86_64`，Pixel 7，1080×2400/420dpi），
+   启动命令：`C:\Env\android-sdk\emulator\emulator.exe -avd fanfan-ui -no-audio -no-boot-anim -no-snapshot`，
+   装包后等首帧（首次启动会先停几秒启动页）再 `adb exec-out screencap -p > x.png`；控件坐标用 `uiautomator dump` 拿。
+   别去截 Windows 桌面/窗口当 App 截图（会截到盖在上面的浏览器）。
 
 ## 6. 交付纪律
 
@@ -114,4 +116,10 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] 1.0.0 真机反馈修复（2026-11-06）：图标按描边重心居中、去掉悬浮爱心/闪光、底色压深并提饱和；首页标题改「吃啥呢」；「看看菜单」与底栏共用 `switchTab`（修进菜单后回不到首页）；底栏透明（修结果卡下方白缝）；食物库行改小胶囊标签 + 单行省略；历史热力改 GitHub 版式铺满宽度；淘宝按钮改按包名拉起淘宝（原来写死 eleme://home）。
 - [x] 1.0.0 字体（2026-11-06）：设置新增「字体」二选一（系统 / 站酷快乐体，默认快乐体），字体打包在 `res/font` 不联网；`fanfanTypography` 逐个角色套 FontFamily，`eyebrowStyle` 跟随。黄油体因缺 `·`、小字糊、8MB 被剔除。121 条单测全绿，APK 18.4MB。
 - [x] 1.0.0 结果卡动效（2026-11-06）：首张卡 scale 0.86→1 + 上浮 32dp，spring 阻尼 0.72 带轻微过冲；卡片内部 8 段按进度阈值依次抬起 8dp；「换一个」降级成 220ms 轻淡入；去掉 2° 旋转。系统动画比例为 0 时直接落位。
+- [x] 1.0.2 液态玻璃（2026-12-21）：玻璃只上功能层（底部导航悬浮玻璃条 `GlassDock`、编辑页顶栏 `GlassTopBar`、对话框 `GlassDialog`、`GlassSnackbar`、`GlassFab`、下拉菜单回退档），内容卡 `FanfanCard` 仍实色；`Glass.kt` 用 `GraphicsLayer` 录背景源 + `BlurEffect` 真模糊（Android 12+，低版本抬 alpha 回退）；数值单一事实源 `GlassTokens.kt`，`GlassTokensTest` 钉住档位与玻璃上文字 AA 对比度（深色两档 alpha 因此抬到 0.72/0.78）。136 条单测全绿，AVD 上首页/食物库/设置/编辑页/对话框无崩溃。模拟器截图仍全黑（swiftshader 下 screencap 全 0，历史遗留），视觉未截图验收。
+- [x] 1.0.2 主题收敛 + 换字体（2026-12-21）：只保留浅粉一套配色（删 6 套 `ACCENT_*`/`NEUTRAL_*`、`ThemeColor` 枚举只剩 PINK、`fromId` 一律回落 PINK、设置页删「配色」整组、`setThemeColor` 删、备份 `themeColor` 字段保留不读）；`secondary` 从冷蓝灰改暖灰玫 `#7A5A66`；页面背景加三团色斑（`blobA/B/C`，液态玻璃的模糊源，`glassBackdropSource` 把整页底色一起录进层）；字体换得意黑（`font_smiley.ttf` 2.5MB，OFL 文本在 `assets/licenses/`），`fanfanTypography` 只把 `display*`/`headline*` 换成展示字、正文/标签回系统字体，`baseTypography` 展示字统一 400；`SettingsStore.fontFamily` 默认 `smiley`、旧 `kuaile` 回落默认；设置页字体预览改成标题+正文两行。135 条单测全绿（`ThemeColorTest` 重写 + 新增色斑对比度断言）。
+- [x] 1.0.3 液态玻璃几何 + 字体写死（2026-12-21）：按 iOS 26 三条几何规则重排——控件一律 capsule（`AppShape.Capsule`，按钮/FilterChip/输入框/导航条/Snackbar/FAB）、卡片 16dp / 结果卡 22dp / 弹层 28dp、卡内 concentric 小一档，`FanfanShapes` 覆盖 M3 默认 Shapes，描边统一 1dp；编辑页顶栏按钮换 40dp 圆形玻璃 `GlassIconButton`；FAB 文字改 `onPrimaryContainer`（primary 压玻璃只有 4.18）。字体方案写死（`FanfanFonts`：展示字得意黑 / 正文系统字体），删 `AppFont`、`Settings.fontFamily`、设置页「字体」分组与 `setFontFamily`。135 条单测全绿。
+- [x] 1.0.4 功能层玻璃全量（P0–P2，2026-12-21）：`GlassButton`/`GlassField`/`GlassIconButton`/`GlassDialog`(遮罩+动效)/`GlassSheet`/`GlassFab`(按压态)/`scrollEdgeFade` 全部落地；15 个裸 FilterChip 收进 `SelectedChip`、16 个 OutlinedTextField 收进 `GlassField`、3 个裸 IconButton 换玻璃版、5 个 Slider 共用 `glassSliderColors()`；底栏升 L3 折射（Android 13+ AGSL RuntimeShader，低版本退回 L2）；`LocalReduceMotion`/`LocalReduceTransparency` 无障碍回退；删 10 个 Copy 死常量与 `AppShape.XS`/`AppControlShape`/`GlassRim.NONE`。138 条单测全绿。
+- [x] 1.1.0 UI 整体重做（2026-12-22）：真机模拟器（AVD `fanfan-ui`，google_apis android-35）逐页截图审计后一次性重构——修深色模式纯黑字（`LocalContentColor` 兜底）、根 `Scaffold` 双倍状态栏 inset、主按钮改实心主色；液态玻璃退场（对话框/菜单/底栏/顶栏/按钮/输入全部实色，遮罩/描边/对比度按 docs/04 §7 新表）；新增 `FanfanSlider` 自绘滑块、`fanfanSwitchColors`、`PageHeader`、`SectionLabel`；食物库/小厨房的 FAB 改为标题右侧「添加」按钮（不再压列表）；编辑页顶栏改文字「保存」+ 删除收成红色图标；历史页补 `PageHeader` + 白卡 + 空热力格描边；设置页 PageHeader + 新滑块/开关。138 条单测通过，浅色/深色/弹层截图见 `C:\Workspace\Hermes6-12-22anfan-ui-review\shots`（v2-*）。
+- [x] 味签 1.1.0 第二波（2026-12-22）：图标定版 B1 香气漩涡（樱粉 #F4D1D4 + 玻璃签条；values-night 同步 #F4D1D4）；品牌落地——CTA「抽一张」、结果卡签面（漩涡徽+「这一味」）、「再抽一张」「就它了」、首页未抽主视觉 `SignBarsHero` 三支签条；评价三态语义色（青绿/琥珀/砖红，`ratingTones`）；食物库占位色只用樱粉同族、行尾改图标按钮、底 padding 24+dock；小厨房空态插画 + 结论句；历史结论句 + 热力图去 min48 + 图例 + 「连续天数」；小组件文案改抽签口径。138 条单测通过。
 - [ ] 装机验证并收反馈

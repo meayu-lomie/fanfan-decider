@@ -45,6 +45,9 @@ interface EatRecordDao {
     @Query("UPDATE eat_records SET rating = :rating, ratedAt = :ratedAt WHERE id = :id")
     suspend fun updateRating(id: Long, rating: Int, ratedAt: Long)
 
+    @Query("SELECT * FROM eat_records WHERE id = :id")
+    suspend fun getById(id: Long): EatRecord?
+
     @Query("DELETE FROM eat_records WHERE id = :id")
     suspend fun deleteById(id: Long)
 

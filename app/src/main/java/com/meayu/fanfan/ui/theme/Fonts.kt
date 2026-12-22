@@ -5,28 +5,16 @@ import androidx.compose.ui.text.font.FontFamily
 import com.meayu.fanfan.R
 
 /**
- * 字体二选一（1.0.0 起）。
+ * 字体方案（1.0.3 起写死，不提供设置）。
  *
- * 字体只能打进 APK：这个 App 默认全程离线，不能像网页那样按需下载字体。
- * 中文字体动辄十几 MB（思源黑体单字重 10MB+、霞鹜文楷 25MB），所以只收了一款
- * 体积可接受、可商用（SIL OFL 1.1）的站酷快乐体（1.4MB，7053 字形）。
- *
- * 试过但没进包的：
- * - 站酷庆科黄油体：缺「·」（App 的分隔符到处在用），8MB，小字号笔画粘连；
- * - 霞鹜文楷：单字重 25MB，APK 直接翻倍。
- * 快乐体只覆盖常用字，生僻字 Android 会自动回退到系统字体，不会出现豆腐块。
+ * 设计：展示字用得意黑（Smiley Sans，2.5MB TTF，9497 字形，SIL OFL 1.1，
+ * 许可文本在 assets/licenses/SmileySans-OFL.txt），只套 display* / headline*；
+ * 正文、标签、按钮一律平台系统字体——小字号最稳、真字重齐全、0 体积。
+ * 这个 App 默认全程离线，字体只能打进 APK，不联网下载。
  */
-enum class AppFont(val id: String, val resId: Int) {
-    SYSTEM("system", 0),
-    KUAILE("kuaile", R.font.font_kuaile),
-    ;
-
-    companion object {
-        val DEFAULT = KUAILE
-        fun fromId(id: String?): AppFont = entries.firstOrNull { it.id == id } ?: DEFAULT
-    }
+object FanfanFonts {
+    /** 展示字体族：标题、菜名、大数字、对话框标题。 */
+    val Display: FontFamily = FontFamily(Font(R.font.font_smiley))
+    /** 正文字体族：平台默认。 */
+    val Body: FontFamily = FontFamily.Default
 }
-
-/** 主字体族；SYSTEM 用平台默认，其余读 res/font 里打包的 ttf。 */
-fun appFontFamily(font: AppFont): FontFamily =
-    if (font.resId == 0) FontFamily.Default else FontFamily(Font(font.resId))

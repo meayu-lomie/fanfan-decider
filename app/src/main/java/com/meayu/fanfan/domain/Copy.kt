@@ -93,7 +93,6 @@ object Copy {
     const val ADD = "添加"
     const val ADD_ONE = "加一个"
     const val CLEAR_SEARCH = "清除搜索"
-    const val EDIT = "编辑"
     const val UNDO = "撤销"
     const val GOT_IT = "知道了"
     const val GO_SYSTEM_SETTINGS = "去系统设置"
@@ -130,24 +129,26 @@ object Copy {
     const val SEAL = "封印"
 
     // 首页
-    const val HOME_GREETING_EMPTY = "吃啥呢"
-    fun homeGreeting(nickname: String) = "吃啥呢，$nickname"
+    const val HOME_GREETING_EMPTY = "味签"
+    fun homeGreeting(nickname: String) = "味签，$nickname"
     const val HOME_MEAL_TITLE = "餐次"
     const val HOME_FILTER_TITLE = "筛选（清淡与能吃辣只能二选一）"
     fun homeSubtitleLine(dateText: String, mealText: String) = "$dateText · 这一顿是$mealText"
-    const val QUICK_DECIDE = "随便吃一个"
     const val BROWSE_MENU = "看看菜单"
     const val SHARE_LATEST_BACKUP = "分享最新备份"
     const val SHARE_BACKUP_CHOOSER = "分享我的备份"
-    const val DECIDE_FOR_ME = "帮我决定"
-    const val REMINDER_DECIDE = "先切餐次帮我决定"
-    const val HOME_EMPTY_DECIDE = "还没想好？点下面的「帮我决定」"
+    const val DECIDE_FOR_ME = "抽一张"
+    const val REMINDER_DECIDE = "先切餐次再抽一张"
+    const val HOME_EMPTY_DECIDE = "抽一张，定这一味"
     const val HOME_EMPTY_ADD = "我的菜单还是空的\n先去食物库加几个爱吃的"
     const val GO_ADD = "去添加"
     const val BRAND_LABEL = "店"
     fun shownCount(shown: Int, swaps: Int) = "已展示 $shown 个 · 本轮已换 $swaps 次"
-    const val DECIDE_THIS = "就这个"
-    const val SWAP_ONE = "换一个"
+    const val DECIDE_THIS = "就它了"
+    const val SHUFFLE_HINT = "摇签中…"
+    const val SHUFFLE_SKIP = "点一下跳过"
+    const val SWAP_ONE = "再抽一张"
+    const val RESULT_TASTE_LABEL = "这一味"
     const val CONFIRMED_TEXT = "就吃这个！"
     const val RATE_PROMPT = "吃完了，我来评一下"
 
@@ -164,7 +165,6 @@ object Copy {
     const val MEAL_TYPES_TITLE = "适合餐次（不选=不限）"
     const val FOOD_KIND_TITLE = "类型"
     const val FOOD_KIND_DISH = "菜品"
-    const val FOOD_KIND_BRAND = "店"
     const val TAG_TITLE = "标签"
     const val TAG_HINT = "只用于搜索，辣不辣、贵不贵看下面两档"
     const val TAG_ADD_LABEL = "回车添加"
@@ -172,7 +172,6 @@ object Copy {
     fun priceTitle(label: String) = "价格：$label"
     const val SEAL_SWITCH_LABEL = "永久封印"
     const val SEAL_SWITCH_DESC = "永不推荐，但保留历史"
-    const val DELETE_FOOD_TITLE = "删除这道菜？"
     const val DELETE_FOOD_TEXT_KEEP = "只是从我的菜单里移除，它的吃饭记录也会一起删除。以后不想再看到它，建议用永久封印。"
     const val DELETE_FOOD_TEXT_GONE = "删了就找不回来了，它的吃饭记录也会一起删除。"
 
@@ -188,6 +187,7 @@ object Copy {
     const val UNSEAL_FAILED = "解封失败，再试一次？"
     fun sealedText(name: String) = "已封印：$name"
     const val FAVORITE_UPDATE_FAILED = "收藏没改上，再试一次？"
+    const val RECORD_DELETED = "已删除这条记录"
     const val CLOSE_FAILED = "没关上，再试一次？"
 
     // 可选示例包（新装空菜单 10 条，可跳过；只放一次）
@@ -202,7 +202,6 @@ object Copy {
     fun categoryText(label: String) = "分类：$label"
     const val TAB_ALL = "全部"
     const val TAB_FAVORITE = "我的爱吃清单"
-    const val TAB_SEALED = "永久封印"
     const val EMPTY_FOODS = "我的菜单还是空的，点右下角加一个"
     fun emptySearchText(query: String) = "没有搜到“$query”，换个词试试？"
     fun emptyFavoriteCategoryText(category: String) = "“$category”里还没有收藏的爱吃，换个分类看看？"
@@ -211,7 +210,6 @@ object Copy {
     const val EMPTY_SEALED_TAB = "我还没有封印任何食物"
     const val EMPTY_ONLY_SEALED = "我的菜单里只剩下被封印的食物了，去“永久封印”里看看？"
     const val EMPTY_CATEGORY = "这个分类下还没有东西，换个分类看看？"
-    const val BRAND_SUFFIX = " · 店"
 
     /** 列表/卡片上用的小标签，不带分隔符。 */
     const val BRAND_TAG = "店"
@@ -246,7 +244,6 @@ object Copy {
     // 小厨房
     const val KITCHEN_ADD_TITLE = "加一道会做的菜"
     const val KITCHEN_EDIT_TITLE = "改这道菜"
-    const val DISH_NAME_LABEL = "菜名"
     const val WHO_COOKS = "谁会做"
     const val CHEF_ME = "我会"
     const val CHEF_PARTNER = "对象会"
@@ -266,6 +263,7 @@ object Copy {
     const val KITCHEN_SUBTITLE = "只存我们会做的菜，不含外卖和店"
     fun kitchenSummaryText(dishes: Int, cookedTotal: Int) = "我家小厨房：$dishes 道菜，共做过 $cookedTotal 次"
     fun chefCountsText(me: Int, partner: Int, both: Int) = "我会 $me 道 · 对象会 $partner 道 · 两个都会 $both 道"
+    fun kitchenConclusionText(dishes: Int, cookedTotal: Int) = if (cookedTotal == 0) "小厨房有 $dishes 道菜，还没开过火" else "小厨房有 $dishes 道菜，已做过 $cookedTotal 次"
     fun topDishText(name: String, cookedCount: Int) = "拿手菜：$name（已做 $cookedCount 次）"
     const val COOK_TONIGHT = "今晚自己做"
     fun dishMinutesText(minutes: Int) = " · 约${minutes}分钟"
@@ -273,8 +271,12 @@ object Copy {
     fun ingredientsText(text: String) = "食材：$text"
     const val COOK_THIS = "就做这个"
     const val SEARCH_DISH_HINT = "搜菜名或食材"
-    const val KITCHEN_EMPTY = "小厨房还是空的，点右下角加一道会做的菜"
+    const val KITCHEN_EMPTY = "小厨房还是空的，加一道会做的菜吧"
     const val KITCHEN_EMPTY_HINT = "小厨房还是空的，先加一道会做的菜"
+    const val KITCHEN_EMPTY_ADD = "添加第一道"
+    const val KITCHEN_SUGGEST_TITLE = "今晚抽一道"
+    const val KITCHEN_SUGGEST_DESC = "菜还不多，让签筒帮你定一道会做的"
+    const val KITCHEN_SUGGEST_ACTION = "抽一道"
     const val KITCHEN_TABOO_HINT = "小厨房里的菜都撞上我俩的忌口了，换个忌口或加道菜吧"
     fun cookedTonightText(name: String) = "记下了，今晚就做$name"
 
@@ -284,14 +286,6 @@ object Copy {
 
     // 设置
     const val APPEARANCE_TITLE = "外观"
-    const val COLOR_SCHEME_LABEL = "配色"
-    // 字体（1.0.0）：三款都打包在 res/font，不联网下载。
-    const val FONT_TITLE = "字体"
-    const val FONT_DESC = "字体都打包在 App 里，不联网下载；生僻字会自动回退到系统字体"
-    const val FONT_SYSTEM = "系统默认"
-    const val FONT_KUAILE = "快乐体"
-    const val FONT_PREVIEW = "吃啥呢 番茄鸡蛋面"
-    const val FONT_SELECTED = "已选中"
     const val DARK_MODE_LABEL = "明暗"
     const val NICKNAME_TITLE = "我的称呼"
     const val NICKNAME_LABEL = "称呼"
@@ -343,7 +337,6 @@ object Copy {
     const val R2_RETRY = "立即重传"
     const val R2_CANCEL_PENDING = "放弃这张"
     const val R2_FAILED = "传失败了，照片留着，下次打开 App 会再试"
-    const val R2_NOT_CONFIGURED = "先把上面的 R2 配置填完"
     const val R2_FILE_UNSUPPORTED = "这个格式传不过去（只支持 jpg、png、webp、gif、heic）"
     const val R2_FILE_TOO_BIG = "这张超过 256MB，传不了"
     const val R2_READ_FAILED = "这张图读不了，换一张试试？"
@@ -376,26 +369,22 @@ object Copy {
 
     // 历史统计单位（History 直接用，别手写“顿”）
     const val HISTORY_MEAL_UNIT = "顿"
-    const val HISTORY_STREAK_UNIT = "连续天"
+    const val HEAT_LEGEND_LOW = "少"
+    const val HEAT_LEGEND_HIGH = "多"
+    const val HEATMAP_TITLE_4W = "最近 4 周热力"
+    const val HEAT_EXPAND = "展开 84 天"
+    const val HEAT_COLLAPSE = "只看最近 4 周"
+    const val HISTORY_STREAK_UNIT = "连续天数"
+    fun historyConclusionText(days: Int, total: Int, topName: String?) =
+        if (topName == null) "最近 $days 天吃了 $total 顿" else "最近 $days 天吃了 $total 顿 · 最常吃：$topName"
 
-    // 主题（移动端设置页显示用；枚举 label 仅作内部标识，不再是显示文案的事实源）
-    const val THEME_MIST = "雾蓝"
-    const val THEME_DAIQING = "黛青"
-    const val THEME_DUSK = "暮紫"
-    const val THEME_TURQUOISE = "松石"
-    const val THEME_AMBER = "琥珀"
-    const val THEME_GRAPHITE = "石墨"
-    const val THEME_PINK = "浅粉"
-    const val THEME_WALLPAPER = "跟随壁纸"
-    const val THEME_WALLPAPER_HINT = "仅安卓 12 及以上跟随壁纸，低版本回退雾蓝"
+    // 明暗三选一（1.0.2 起只剩浅粉一套配色，配色名已删）
     const val THEME_SYSTEM = "跟随系统"
     const val THEME_LIGHT = "浅色"
     const val THEME_DARK = "深色"
 
     // 小组件与封面
-    const val WIDGET_CONFIRMED = "就吃这个！"
-    const val WIDGET_GREETING = "今天吃什么呀"
-    const val WIDGET_DECIDE = "点一下，帮我决定"
+    const val WIDGET_DECIDE = "抽一张，定这一味"
     const val WIDGET_RATED = "已记录，去 App 里评价"
     const val WIDGET_PICK = "我来帮你挑，不纠结"
     const val PLACEHOLDER_FIRST_CHAR = "饭"

@@ -37,7 +37,7 @@ data class BackupSettings(
     val maxPrice: Int = 3,
     val avoidRepeatDays: Int = 3,
     val removedSeedKeys: List<String> = emptyList(),
-    val themeColor: String = "warm",
+    val themeColor: String = "pink",
     val themeMode: String = "system",
     val rememberCrossDay: Boolean = false,
 )

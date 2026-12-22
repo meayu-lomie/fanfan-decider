@@ -1,24 +1,29 @@
 package com.meayu.fanfan.ui.theme
 
 import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.meayu.fanfan.ui.common.LocalReduceMotion
+import com.meayu.fanfan.ui.common.LocalReduceTransparency
 
 private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
     if (dark) {
@@ -111,16 +118,21 @@ private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
     }
 
 /**
- * 字体：默认走系统无衬线，字重只用 400 / 600 两档（ + 展示字 300），
- * 照抄 dsh-go 的 typography.dart。标题大而轻，不靠粗。
+ * 字体（1.0.2 改）：展示字（display* / headline*）用选定的展示字体（默认得意黑），
+ * 正文与标签（title* / body* / label*）走系统无衬线。
+ *
+ * 为什么只给展示层：以前把快乐体套到 15 个角色，包括 labelSmall 11sp / bodySmall 12sp，
+ * 中文小字在圆体里笔画粘连、可读性最差；而且快乐体只有 Regular 一个字重，
+ * baseTypography 里 Light/SemiBold 在它身上只能伪粗或被忽略。
+ * 展示字统一用 400（得意黑本身只有一档），正文用系统字体的 400/600 真字重。
  */
 private val baseTypography = Typography(
-    displayLarge = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Light, lineHeight = 43.sp),
-    displayMedium = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light, lineHeight = 38.sp),
-    displaySmall = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Light, lineHeight = 35.sp),
-    headlineLarge = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp),
-    headlineMedium = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 29.sp),
-    headlineSmall = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp),
+    displayLarge = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Normal, lineHeight = 43.sp),
+    displayMedium = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Normal, lineHeight = 38.sp),
+    displaySmall = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Normal, lineHeight = 35.sp),
+    headlineLarge = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Normal, lineHeight = 34.sp),
+    headlineMedium = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Normal, lineHeight = 29.sp),
+    headlineSmall = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Normal, lineHeight = 27.sp),
     titleLarge = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.sp),
     titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp),
     titleSmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
@@ -133,46 +145,65 @@ private val baseTypography = Typography(
 )
 
 /**
- * 把整套排版换成选定字体：15 个 M3 角色逐个 copy，漏一个就会在那处回退成系统字体，
- * 屏幕上同时出现两种字形。默认字体是系统无衬线。
+ * 展示字体只套到 display* / headline* 六个角色；其余角色保持系统字体。
+ * 传入 FontFamily.Default 时（选了「系统字体」）全部回到系统字重。
  */
-fun fanfanTypography(fontFamily: FontFamily): Typography = with(baseTypography) {
+fun fanfanTypography(displayFontFamily: FontFamily): Typography = with(baseTypography) {
     Typography(
-        displayLarge = displayLarge.copy(fontFamily = fontFamily),
-        displayMedium = displayMedium.copy(fontFamily = fontFamily),
-        displaySmall = displaySmall.copy(fontFamily = fontFamily),
-        headlineLarge = headlineLarge.copy(fontFamily = fontFamily),
-        headlineMedium = headlineMedium.copy(fontFamily = fontFamily),
-        headlineSmall = headlineSmall.copy(fontFamily = fontFamily),
-        titleLarge = titleLarge.copy(fontFamily = fontFamily),
-        titleMedium = titleMedium.copy(fontFamily = fontFamily),
-        titleSmall = titleSmall.copy(fontFamily = fontFamily),
-        bodyLarge = bodyLarge.copy(fontFamily = fontFamily),
-        bodyMedium = bodyMedium.copy(fontFamily = fontFamily),
-        bodySmall = bodySmall.copy(fontFamily = fontFamily),
-        labelLarge = labelLarge.copy(fontFamily = fontFamily),
-        labelMedium = labelMedium.copy(fontFamily = fontFamily),
-        labelSmall = labelSmall.copy(fontFamily = fontFamily),
+        displayLarge = displayLarge.copy(fontFamily = displayFontFamily),
+        displayMedium = displayMedium.copy(fontFamily = displayFontFamily),
+        displaySmall = displaySmall.copy(fontFamily = displayFontFamily),
+        headlineLarge = headlineLarge.copy(fontFamily = displayFontFamily),
+        headlineMedium = headlineMedium.copy(fontFamily = displayFontFamily),
+        headlineSmall = headlineSmall.copy(fontFamily = displayFontFamily),
+        titleLarge = titleLarge,
+        titleMedium = titleMedium,
+        titleSmall = titleSmall,
+        bodyLarge = bodyLarge,
+        bodyMedium = bodyMedium,
+        bodySmall = bodySmall,
+        labelLarge = labelLarge,
+        labelMedium = labelMedium,
+        labelSmall = labelSmall,
     )
 }
 
 /**
- * 圆角五档（照抄 dsh-go AppShape）：xs 6 / sm 10 / md 14 / lg 20 / xl 28。
- * API 37 / Compose BOM 2026.09 不提供连续曲率 API，RoundedCornerShape 足够接近。
+ * 圆角体系（1.0.3 按 iOS 26 Liquid Glass 的几何规则重排）：
+ * - 控件（按钮、芯片、输入框、药丸）一律 capsule：圆角 = 高度一半，随高度自适应；
+ * - 卡片/容器用固定大圆角，嵌套元素 concentric（内圆角 = 外圆角 − 内边距）；
+ * - 五档只保留给卡片层级：sm 12 / md 16 / lg 22 / xl 28。
  */
 object AppShape {
-    val XS = 6.dp
+    /** 胶囊：按钮、芯片、搜索框、导航选中态。 */
+    val Capsule = CircleShape
+    /** 小圆角：封面缩略图、小标签、菜单项（嵌套在卡片内时 = 卡片圆角 − 内边距）。 */
     val SM = 10.dp
-    val MD = 14.dp
+    /** 卡片默认圆角。 */
+    val MD = 16.dp
+    /** 大容器/结果卡。 */
     val LG = 20.dp
-    val XL = 28.dp
+    /** 对话框、底部弹层。 */
+    val XL = 26.dp
 }
 
 /**
- * 输入框统一圆角。M3 的 OutlinedTextField 默认只有 4dp（容器 token 写死，不吃 MaterialTheme.shapes），
- * 和卡片/按钮的 14dp 摆在一起像上个时代的控件，所以每个输入框都得显式带上这个 shape。
+ * M3 Shapes：把默认的 4/8/12/16/28 换成我们的体系，组件不吃显式 shape 参数时也会拿到对的圆角
+ * （例如 FilledTonalButton、Card、OutlinedTextField 的容器）。
  */
-val AppFieldShape = RoundedCornerShape(AppShape.MD)
+val FanfanShapes = Shapes(
+    extraSmall = RoundedCornerShape(AppShape.SM),
+    small = RoundedCornerShape(AppShape.SM),
+    medium = RoundedCornerShape(AppShape.MD),
+    large = RoundedCornerShape(AppShape.LG),
+    extraLarge = RoundedCornerShape(AppShape.XL),
+)
+
+/**
+ * 输入框统一圆角：胶囊（1.0.3 起按 Liquid Glass 控件规则）。M3 的 OutlinedTextField 默认只有 4dp
+ * （容器 token 写死，不吃 MaterialTheme.shapes），所以每个输入框都得显式带上这个 shape。
+ */
+val AppFieldShape = RoundedCornerShape(14.dp)
 
 /**
  * 动效时长（照抄 dsh-go AppMotion）：按压 90 / 淡入 160 / 转场 300。
@@ -180,8 +211,8 @@ val AppFieldShape = RoundedCornerShape(AppShape.MD)
  */
 object AppMotion {
     const val PRESS_MS = 90
-    const val QUICK_MS = 160
-    const val PUSH_MS = 300
+    const val QUICK_MS = 180
+    const val PUSH_MS = 240
     const val STAGGER_MS = 30
     const val STAGGER_LIMIT = 8
     const val RISE_DP = 8f
@@ -198,18 +229,64 @@ fun eyebrowStyle() = TextStyle(
 )
 
 /**
- * 明暗由 ThemeMode 决定（跟随系统/浅色/深色），配色由 ThemeColor 决定
- * （浅粉/雾蓝/黛青/暮紫/松石/琥珀/石墨/跟随壁纸）。默认跟随系统、浅粉。
- * 跟随壁纸走系统动态取色（Android 12+），低版本回退雾蓝。
+ * 页面底色（竖向渐变 + 三团色斑）。单独抽出来是为了让玻璃的模糊源也能画同一份底：
+ * 底部导航/顶栏的玻璃要透出的是「色斑 + 卡片」，只录内容不录底色的话，空白处的玻璃
+ * 磨砂不到色斑，就退化成一块纯色板。
+ */
+data class PageBackdrop(
+    val top: Color,
+    val bottom: Color,
+    val blobA: Color,
+    val blobB: Color,
+    val blobC: Color,
+    val blobAAlpha: Float,
+    val blobCAlpha: Float,
+)
+
+val LocalPageBackdrop = staticCompositionLocalOf<PageBackdrop?> { null }
+
+/**
+ * 画整页底色：竖向渐变 + 三团错开的径向色斑（左上 / 右上 / 底部偏左）。
+ * [area] 默认取当前绘制区域；玻璃录背景源时要按整屏尺寸重画，才能和页面上的底对齐。
+ */
+fun DrawScope.drawPageBackdrop(b: PageBackdrop, area: Size = size) {
+    drawRect(brush = Brush.verticalGradient(listOf(b.top, b.bottom)), size = area)
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(b.blobA.copy(alpha = b.blobAAlpha), Color.Transparent),
+            center = Offset(area.width * 0.12f, area.height * 0.06f),
+            radius = area.width * 0.85f,
+        ),
+        size = area,
+    )
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(b.blobB.copy(alpha = b.blobAAlpha), Color.Transparent),
+            center = Offset(area.width * 0.98f, area.height * 0.18f),
+            radius = area.width * 0.8f,
+        ),
+        size = area,
+    )
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(b.blobC.copy(alpha = b.blobCAlpha), Color.Transparent),
+            center = Offset(area.width * 0.38f, area.height * 1.02f),
+            radius = area.width * 0.9f,
+        ),
+        size = area,
+    )
+}
+
+/**
+ * 明暗由 ThemeMode 决定（跟随系统/浅色/深色），配色固定浅粉一套（1.0.2 收敛）。
  *
- * 页面背景是竖向渐变（mistTop → mistBottom / nightTop → nightBottom），
- * 切 tab 时背景不动，只有前景内容在变 —— dsh-go 的 AppBackdrop 同款。
+ * 页面背景 = 竖向渐变 + 三团色斑（主色 / 暖杏 / 淡玫）。色斑不是装饰：
+ * 液态玻璃要透出有层次的底才成立，纯色渐变磨砂后看不出变化（docs/04 §7.3）。
+ * 色斑是整页最底层，切 tab 时不动，只有前景在变。
  */
 @Composable
 fun FanfanTheme(
-    themeColor: ThemeColor = ThemeColor.PINK,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    font: AppFont = AppFont.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -217,31 +294,49 @@ fun FanfanTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    val palette = fanfanPalette(ThemeColor.PINK, dark)
+    val colorScheme = fanfanColorScheme(palette, dark)
+    val pageBackdrop = PageBackdrop(
+        top = palette.backdropTop,
+        bottom = palette.backdropBottom,
+        blobA = palette.blobA,
+        blobB = palette.blobB,
+        blobC = palette.blobC,
+        blobAAlpha = if (dark) 0.30f else 0.34f,
+        blobCAlpha = if (dark) 0.24f else 0.26f,
+    )
     val context = LocalContext.current
-    val useDynamic = themeColor == ThemeColor.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val palette = fanfanPalette(themeColor, dark)
-    val colorScheme = if (useDynamic) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        fanfanColorScheme(palette, dark)
+    val reduceMotion = remember(context) {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
     }
+    val reduceTransparency = remember(context) {
+        // 高对比度文字：读 Secure 设置（部分 ROM 的 AccessibilityManager 没有这个方法，不能直接调 API）
+        val highContrast = runCatching {
+            android.provider.Settings.Secure.getInt(context.contentResolver, "high_text_contrast_enabled", 0) == 1
+        }.getOrDefault(false)
+        highContrast || reduceMotion
+    }
+    CompositionLocalProvider(
+        LocalPageBackdrop provides pageBackdrop,
+        LocalReduceMotion provides reduceMotion,
+        LocalReduceTransparency provides reduceTransparency,
+    ) {
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = fanfanTypography(appFontFamily(font)),
+        typography = fanfanTypography(FanfanFonts.Display),
+        shapes = FanfanShapes,
     ) {
-        val backdropBrush = if (useDynamic) {
-            Brush.verticalGradient(
-                listOf(colorScheme.background, colorScheme.background),
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(palette.backdropTop, palette.backdropBottom),
-            )
-        }
+        // 关键修复：页面根没有 Surface 时 LocalContentColor 默认 Color.Black，
+        // 深色模式下不写 color 的 Text 会变纯黑压在深底上；这里统一给 onBackground。
+        CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(brush = backdropBrush),
+                .drawBehind { drawPageBackdrop(pageBackdrop) },
         ) {
             // 状态栏/导航栏图标跟着「App 选的明暗」走，而不是系统：
             // enableEdgeToEdge() 只按系统深浅决定图标黑白，用户在设置里锁定与系统相反的
@@ -256,17 +351,9 @@ fun FanfanTheme(
                     }
                 }
             }
-            // 单光晕（0.9.13 收敛）：以前右上 + 左下两道 560dp 径向渐变叠在页面上，
-            // 深色下等于给背景加了两块色斑，压得正文对比度不稳；现在只留右上角一道、
-            // 半径缩到 420dp、alpha 压到 0.10/0.08，够透出玻璃层次，不抢字。
-            val glow = palette.primary.copy(alpha = if (dark) 0.08f else 0.10f)
-            Box(
-                modifier = Modifier
-                    .size(420.dp)
-                    .align(Alignment.TopEnd)
-                    .background(brush = Brush.radialGradient(colors = listOf(glow, Color.Transparent))),
-            )
             content()
         }
+        }
+    }
     }
 }

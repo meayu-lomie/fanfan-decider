@@ -5,13 +5,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meayu.fanfan.ui.FanfanRoot
 import com.meayu.fanfan.ui.reminder.ReminderScheduler
 import com.meayu.fanfan.ui.theme.FanfanTheme
-import com.meayu.fanfan.ui.theme.ThemeColor
 import com.meayu.fanfan.ui.theme.ThemeMode
+import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,9 +24,7 @@ class MainActivity : ComponentActivity() {
                 initialValue = com.meayu.fanfan.data.prefs.Settings(),
             )
             FanfanTheme(
-                themeColor = ThemeColor.fromId(settings.themeColor),
                 themeMode = ThemeMode.fromId(settings.themeMode),
-                font = com.meayu.fanfan.ui.theme.AppFont.fromId(settings.fontFamily),
             ) {
                 FanfanRoot()
             }

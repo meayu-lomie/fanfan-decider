@@ -1,6 +1,6 @@
-# 吃啥呢 🍚
+# 味签
 
-> 「这顿吃啥」决策小工具 —— 打开、选餐次、3 秒出结果。
+> 抽一张，定这一味 —— 打开、选餐次、3 秒出结果。
 
 纯本地安卓 App：Kotlin + Jetpack Compose + Room，**默认全程离线、数据只存这台手机**；仅饭点推送与 0.9.13 可选的照片同步会申请权限（INTERNET 只为用户主动开启的照片上传存在）。
 
@@ -28,8 +28,11 @@
 
 ## 图标与启动页
 
-应用图标由 `docs/art/icon-source.png`（AI 生成）切成各密度与自适应图标，背景抠成透明；
-启动页用 Android 12+ 的 `windowSplashScreen*`，暖色底 + 饭碗。改图标只需替换源图后重跑切图脚本思路。
+应用图标由 `docs/art/icon-source.png`（AI 生成，2026-12-22 定版 B1「香气漩涡」：樱粉底 + 三支液态玻璃签条，中间一支被抽起，签面是香气漩涡纹 + 印点，扣「抽一张，定这一味」）切成各密度与自适应图标；
+自适应 foreground 是源图缩到中央 2/3 贴在模糊延展的同色渐变底上，圆角/圆形/方形裁切都不切签。启动页用 Android 12+ 的 `windowSplashScreen*`，樱粉底 #F4D1D4（`values-v31/themes.xml`），图标为圆形签条徽章。
+旧版源图留作 legacy：粉色饭碗 `docs/art/icon-source-bowl-legacy.png`、深梅子玻璃卡 `docs/art/icon-source-darkcard-legacy.png`。改图标只需替换源图后重跑切图脚本思路。
+
+**候选版增益（2026-12-22 Meayu 圈选，已正式装入）**：在 B1 源图切出的各档资源上统一做 +8% 居中放大、对比度 ×1.22、饱和度 ×1.28（5 档 ic_launcher / ic_launcher_round / ic_launcher_foreground 与 `drawable/ic_splash_logo.png` 同一套处理），让小尺寸下三支签条和漩涡纹更清晰；`docs/art/icon-source.png` 仍是 B1 原图，`ic_launcher_background` 维持 #F4D1D4。
 
 ## 环境
 
