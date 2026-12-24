@@ -200,7 +200,7 @@ class RecommendEngineTest {
     }
 
     @Test
-    fun `收藏的明显更容易被抽中`() {
+    fun `收藏后验先验更高且保留随机探索不全中`() {
         val pool = listOf(food(1, favorite = true), food(2), food(3), food(4))
         val engine = RecommendEngine(Random(7))
         val counts = mutableMapOf<Long, Int>()
@@ -214,12 +214,10 @@ class RecommendEngineTest {
             counts.merge(result.food.id, 1, Int::plus)
         }
         val favoriteHits = counts[1L] ?: 0
-        // 权重：收藏且从没吃过 = 1 + 3(收藏) + 2(久未吃) = 6；其余各 3。理论概率 6/15 = 40%
-        assertTrue("收藏命中 $favoriteHits / 2000，期望接近 40%", favoriteHits in 700..900)
-        assertTrue(
-            "收藏应显著多于单个普通条目",
-            favoriteHits > (counts[2L] ?: 0) * 1.5,
-        )
+        // Thompson Sampling：收藏 α 先验更高，采样分与轮盘赌让它比单道普通菜更常中，但不是 100% 独占。
+        assertTrue("收藏命中 $favoriteHits / 2000，应显著多于任一普通菜", favoriteHits > (counts[2L] ?: 0) * 1.2)
+        assertTrue("轮盘赌抽样必须保留探索，收藏不能独吞全部抽取", favoriteHits < 1500)
+        assertTrue("普通菜仍应有机会被探索抽中", (counts[2L] ?: 0) > 100)
     }
 
     @Test
@@ -287,44 +285,37 @@ class RecommendEngineTest {
     }
 
     @Test
-    fun `好评加分随时间衰减半衰期30天`() {
-        val fresh = food(1, lastEatenAt = now)
-        val old = food(2, lastEatenAt = now)
-        val ratings = mapOf(1L to RatingValue.GOOD, 2L to RatingValue.GOOD)
-        val ratedAt = mapOf(1L to now, 2L to now - 90 * day)
+    fun `筛选命中因子为1点5未命中为1`() {
+        val f = food(1, category = "米饭", tags = "清淡")
         val e = engine()
-        val wFresh = e.weightOf(fresh, ratings, ratedAt, FilterSelection(), now)
-        val wOld = e.weightOf(old, ratings, ratedAt, FilterSelection(), now)
-        // 新鲜好评 1+2=3；90 天好评 1+2*0.125=1.25，仍高于基础 1，但明显弱了。
-        assertEquals(3.0, wFresh, 0.001)
-        assertEquals(1.25, wOld, 0.001)
-        assertTrue(wFresh > wOld)
+        val hitFactor = e.scoreFactorOf(f, FilterSelection(light = true), emptySet(), emptyMap(), now)
+        val missFactor = e.scoreFactorOf(f, FilterSelection(), emptySet(), emptyMap(), now)
+        assertEquals(EngineConstants.TS_FILTER_SCORE_FACTOR, hitFactor, 0.001)
+        assertEquals(1.0, missFactor, 0.001)
     }
 
     @Test
-    fun `一般降权但不归零`() {
-        val f = food(1, lastEatenAt = now)
-        val w = engine().weightOf(f, mapOf(1L to RatingValue.SOSO), emptyMap(), FilterSelection(), now)
-        assertEquals(0.5, w, 0.001)
-    }
-
-    @Test
-    fun `本轮已出过的分类权重减半`() {
-        val f = food(1, category = "米饭", lastEatenAt = now)
+    fun `本轮已出过的分类因子为0点5`() {
+        val f = food(1, category = "米饭")
         val e = engine()
-        val wPlain = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now)
-        val wShown = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now, shownCategories = setOf("米饭"))
+        val wPlain = e.scoreFactorOf(f, FilterSelection(), emptySet(), emptyMap(), now)
+        val wShown = e.scoreFactorOf(f, FilterSelection(), setOf("米饭"), emptyMap(), now)
         assertEquals(wPlain * 0.5, wShown, 0.001)
     }
 
     @Test
-    fun `最近2天吃过的分类权重打七折超过2天不打`() {
-        val f = food(1, category = "米饭", lastEatenAt = now)
+    fun `最近2天吃过的分类因子为0点7超过2天为1且不叠乘`() {
+        val f = food(1, category = "米饭", tags = "清淡")
         val e = engine()
-        val wRecent = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now, categoryLastEaten = mapOf("米饭" to now - 1 * day))
-        val wOld = e.weightOf(f, emptyMap(), emptyMap(), FilterSelection(), now, categoryLastEaten = mapOf("米饭" to now - 3 * day))
+        val wRecent = e.scoreFactorOf(f, FilterSelection(), emptySet(), mapOf("米饭" to now - 1 * day), now)
+        val wOld = e.scoreFactorOf(f, FilterSelection(), emptySet(), mapOf("米饭" to now - 3 * day), now)
         assertEquals(0.7, wRecent, 0.001)
         assertEquals(1.0, wOld, 0.001)
+        // 本轮出过 + 近 2 天吃过只取更狠的 0.5，不再乘 0.7；筛选因子 1.5 与分类因子正常相乘
+        val wBoth = e.scoreFactorOf(
+            f, FilterSelection(light = true), setOf("米饭"), mapOf("米饭" to now - 1 * day), now,
+        )
+        assertEquals(EngineConstants.TS_FILTER_SCORE_FACTOR * 0.5, wBoth, 0.001)
     }
 
     @Test

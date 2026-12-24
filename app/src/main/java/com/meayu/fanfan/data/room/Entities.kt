@@ -67,7 +67,7 @@ data class EatRecord(
     val ratedAt: Long? = null,
 )
 
-/** 查询投影：每道菜最近一条评价及其评价时刻（软排除的锚点）。 */
+/** 查询投影：每道菜最近一条已评价（rating != 0）记录及其评价时刻 COALESCE(ratedAt, eatenAt)，作软排除与理由锚点。 */
 data class FoodRating(
     val foodId: Long,
     val rating: Int,

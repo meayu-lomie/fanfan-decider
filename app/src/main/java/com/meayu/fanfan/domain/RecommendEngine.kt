@@ -137,6 +137,7 @@ class RecommendEngine(private val random: Random = Random.Default) {
         // 分类最近吃过的时间（分类 -> 最近一次 eatenAt），由调用方从历史记录算好；
         // 不传时只做本轮去重多样性，跨餐分类轮换不生效。小组件和首页都传。
         categoryLastEaten: Map<String, Long> = emptyMap(),
+        posteriors: Map<Long, RatingPosterior> = emptyMap(),
     ): RecommendOutcome {
         val f = filters.normalized()
         // 辣度上限的三档语义（0.9.5 起对齐）：
@@ -198,10 +199,18 @@ class RecommendEngine(private val random: Random = Random.Default) {
         val exhaustedRound = unseen.isEmpty()
         val finalPool = if (exhaustedRound) repeatPool else unseen
 
-        // 5. 权重 + 轮盘赌。权重下限是 BASE_WEIGHT 1.0 且 finalPool 非空，所以 total 恒大于 0；
-        // 下面这支是纯防御分支：万一将来权重规则改坏了，宁可明确报空池，也不要在空权重上轮盘赌。
+        // 5. Thompson Sampling：每道菜从时间折扣 Beta 后验采一个满意度分，乘筛选/分类因子后做轮盘赌。
+        // 采样分与乘子均大于 0，且轮盘赌权重有 TS_SCORE_FLOOR 下限，finalPool 非空时 total 恒大于 0；
+        // 下面的判空是纯防御分支：宁可明确报空池，也不要在异常权重上轮盘赌。
         val shownCategories = pool.filter { it.id in shown }.map { it.category }.toSet()
-        val weights = finalPool.map { weightOf(it, latestRating, latestRatingAt, f, now, shownCategories, categoryLastEaten) }
+        val weights = finalPool.map { food ->
+            val posterior = posteriors[food.id]
+                ?: RatingPosterior(EngineConstants.TS_PRIOR_ALPHA, EngineConstants.TS_PRIOR_BETA)
+            val alpha = posterior.alpha + if (food.isFavorite) EngineConstants.TS_FAVORITE_ALPHA else 0.0
+            val sample = sampleBeta(alpha, posterior.beta, random)
+            val factor = scoreFactorOf(food, f, shownCategories, categoryLastEaten, now)
+            maxOf(sample * factor, EngineConstants.TS_SCORE_FLOOR)
+        }
         val total = weights.sum()
         if (total <= 0.0) return RecommendOutcome.EmptyPool(EmptyCause.NO_FOOD)
 
@@ -226,48 +235,29 @@ class RecommendEngine(private val random: Random = Random.Default) {
     }
 
     /**
-     * 0.9.6 的打分（主流推荐的三段式：召回在上面硬过滤里，打分在这里，重排在多样性乘子时）：
-     * - 好评加分随时间指数衰减，半衰期 30 天：刚说好吃是 +2，30 天后 +1，60 天后 +0.5，
-     *   90 天后 +0.25，不再像以前那样三年前的好吃和上周的好吃一样重。
-     *   评价时间缺失（0L）时按满分算：无法证明它旧，不误杀。
-     * - 一般是小幅降权 -0.5：以前一般等于没评，用户点了等于白点。
-     * - 多样性是乘子不是硬排除：本轮已经出过的分类 x0.5，最近 2 天内吃过的分类 x0.7，
-     *   两者不同时叠乘，取更狠的本轮那档。被多样性压下去的菜仍有机会中，只是概率低了，
-     *   池子小的时候不会因为分类把可选的菜全砍光。
-     * - 下限 0.5：一般降权和多样性乘子叠加也不会把权重压到 0，轮盘赌总有解。
-     * internal 而非 private：单测直接验权重，不用靠 100 次抽奖的统计断言。
+     * 乘在 Thompson Sampling 采样分上的情境与多样性因子（采样本身由 `sampleBeta` 随机产生）：
+     * - 筛选命中（清淡标签 / 能吃辣 / 便宜点）×TS_FILTER_SCORE_FACTOR（1.5）：用户当下点的筛选明显提权但不一票否决。
+     * - 分类多样性保留 0.9.6 乘子口径：本轮已出过的分类 ×0.5，否则近 2 天吃过的分类 ×0.7，两者不叠乘取更狠的一档。
+     * - 旧版 BASE_WEIGHT / W_FAVORITE / W_LAST_RATING_GOOD / W_SOSO / W_LONG_UNSEEN 等线性加减分已退场：
+     *   口碑改由 `computeRatingPosteriors` 累计后验（均值随样本数收敛、伪计数随 30 天半衰期折扣），
+     *   久未评价的菜靠后验方差变大自然获得探索，不再需要固定 +2 久未吃奖励（也避免 NEVER 冷却结束反弹）。
      */
-    internal fun weightOf(
+    internal fun scoreFactorOf(
         food: Food,
-        latestRating: Map<Long, Int>,
-        latestRatingAt: Map<Long, Long>,
         filters: FilterSelection,
+        shownCategories: Set<String>,
+        categoryLastEaten: Map<String, Long>,
         now: Long,
-        shownCategories: Set<String> = emptySet(),
-        categoryLastEaten: Map<String, Long> = emptyMap(),
     ): Double {
-        var w = EngineConstants.BASE_WEIGHT
-        if (food.isFavorite) w += EngineConstants.W_FAVORITE
-        if (latestRating[food.id] == RatingValue.GOOD) {
-            val ratedAt = latestRatingAt[food.id] ?: 0L
-            val days = if (ratedAt <= 0L) 0.0 else (now - ratedAt).toDouble() / EngineConstants.DAY_MILLIS
-            val decay = minOf(1.0, 0.5.pow(days / EngineConstants.GOOD_DECAY_HALF_LIFE_DAYS))
-            w += EngineConstants.W_LAST_RATING_GOOD * decay
-        }
-        if (latestRating[food.id] == RatingValue.SOSO) w += EngineConstants.W_SOSO
-        // 权重口径对齐（P1-3）：never-eaten 与久未吃共走一档探索加成，只加一次，不叠计。
-        // 理由仍走 NEVER_EATEN 优先展示，权重与理由同源。
-        if (food.lastEatenAt == null || isLongUnseen(food, now)) w += EngineConstants.W_LONG_UNSEEN
-        if (hitsFilterBonus(food, filters)) w += EngineConstants.W_FILTER_BONUS
-        w = maxOf(w, EngineConstants.MIN_WEIGHT)
+        val filterFactor = if (hitsFilterBonus(food, filters)) EngineConstants.TS_FILTER_SCORE_FACTOR else 1.0
         val recentAt = categoryLastEaten[food.category]
         val recent = recentAt != null && now - recentAt < EngineConstants.CATEGORY_RECENT_DAYS * EngineConstants.DAY_MILLIS
-        w *= when {
+        val categoryFactor = when {
             food.category in shownCategories -> EngineConstants.CATEGORY_SHOWN_FACTOR
             recent -> EngineConstants.CATEGORY_RECENT_FACTOR
             else -> 1.0
         }
-        return maxOf(w, EngineConstants.MIN_WEIGHT * EngineConstants.CATEGORY_SHOWN_FACTOR)
+        return filterFactor * categoryFactor
     }
 
     private fun reasonOf(
@@ -282,7 +272,8 @@ class RecommendEngine(private val random: Random = Random.Default) {
         latestRating[food.id] == RatingValue.GOOD -> ReasonId.LAST_GOOD
         // 从没吃过必须先判：lastEatenAt 为空同时也满足"久未吃"
         food.lastEatenAt == null -> ReasonId.NEVER_EATEN
-        isLongUnseen(food, now) -> ReasonId.LONG_UNSEEN
+        // A①：上次评价是「不想再吃」的菜，即使 30 天冷却已满，也不能说「已经 N 天没吃它了」暗示想念它
+        isLongUnseen(food, now) && latestRating[food.id] != RatingValue.NEVER -> ReasonId.LONG_UNSEEN
         hitsFilterBonus(food, filters) -> ReasonId.FILTER_HIT
         fallbackRepeat -> ReasonId.FALLBACK_REPEAT
         exhaustedRound -> ReasonId.EXHAUSTED_ROUND

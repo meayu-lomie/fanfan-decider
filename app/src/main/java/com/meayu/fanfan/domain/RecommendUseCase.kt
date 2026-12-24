@@ -21,6 +21,7 @@ class RecommendUseCase(private val engine: RecommendEngine = RecommendEngine()) 
         latestRatingAt: Map<Long, Long>,
     ): RecommendOutcome {
         val categoryLastEaten = computeCategoryLastEaten(records, pool.associateBy { it.id })
+        val posteriors = computeRatingPosteriors(records, now)
         return engine.recommend(
             pool = pool,
             latestRating = latestRating,
@@ -31,6 +32,7 @@ class RecommendUseCase(private val engine: RecommendEngine = RecommendEngine()) 
             shown = shown,
             now = now,
             categoryLastEaten = categoryLastEaten,
+            posteriors = posteriors,
         )
     }
 }

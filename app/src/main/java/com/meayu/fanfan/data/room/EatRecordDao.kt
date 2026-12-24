@@ -12,15 +12,25 @@ interface EatRecordDao {
     fun observeAll(): Flow<List<EatRecord>>
 
     /**
-     * 每道菜最近一条评价：“最近”按吃饭时间 eatenAt 算，时间并列再按自增 id 取最大。以前按 MAX(id) 取，和 recomputeAggregates 按 MAX(eatenAt) 的口径不一致。
-     * ratedAt 用 COALESCE 兜底：v1 早期数据没有评价时间时退回吃饭时间。
+     * 每道菜最近一条**已评价**记录（rating != 0），按评价时刻 COALESCE(ratedAt, eatenAt) 最新、同刻 id 最大。
+     * 以前按 MAX(eatenAt) 取最近一顿饭有两处反馈错配：
+     * 1) 点「就它了」新写一条 rating=0 的记录会立刻把上次「好吃/不想再吃」顶成未评；
+     * 2) 在历史页给较早的一顿补评（ratedAt 已更新为现在）时，因为该行 eatenAt 不是最大而根本不被选中。
+     * 改为只看 rating != 0 后两者同时修复，撤销评价（清回 0）后自然回落到上一次仍有效的评价。
      */
     @Query(
         """
         SELECT r.foodId, r.rating, COALESCE(r.ratedAt, r.eatenAt) AS ratedAt FROM eat_records r
-        JOIN (SELECT foodId, MAX(eatenAt) AS maxAt FROM eat_records GROUP BY foodId) m
-          ON r.foodId = m.foodId AND r.eatenAt = m.maxAt
-        WHERE r.id = (SELECT MAX(id) FROM eat_records WHERE foodId = r.foodId AND eatenAt = m.maxAt)
+        JOIN (
+          SELECT foodId, MAX(COALESCE(ratedAt, eatenAt)) AS maxRatedAt
+          FROM eat_records WHERE rating != 0 GROUP BY foodId
+        ) m ON r.foodId = m.foodId AND COALESCE(r.ratedAt, r.eatenAt) = m.maxRatedAt
+        WHERE r.rating != 0
+          AND r.id = (
+            SELECT MAX(r2.id) FROM eat_records r2
+            WHERE r2.foodId = r.foodId AND r2.rating != 0
+              AND COALESCE(r2.ratedAt, r2.eatenAt) = m.maxRatedAt
+          )
         """,
     )
     fun observeLatestRatings(): Flow<List<FoodRating>>
@@ -28,9 +38,16 @@ interface EatRecordDao {
     @Query(
         """
         SELECT r.foodId, r.rating, COALESCE(r.ratedAt, r.eatenAt) AS ratedAt FROM eat_records r
-        JOIN (SELECT foodId, MAX(eatenAt) AS maxAt FROM eat_records GROUP BY foodId) m
-          ON r.foodId = m.foodId AND r.eatenAt = m.maxAt
-        WHERE r.id = (SELECT MAX(id) FROM eat_records WHERE foodId = r.foodId AND eatenAt = m.maxAt)
+        JOIN (
+          SELECT foodId, MAX(COALESCE(ratedAt, eatenAt)) AS maxRatedAt
+          FROM eat_records WHERE rating != 0 GROUP BY foodId
+        ) m ON r.foodId = m.foodId AND COALESCE(r.ratedAt, r.eatenAt) = m.maxRatedAt
+        WHERE r.rating != 0
+          AND r.id = (
+            SELECT MAX(r2.id) FROM eat_records r2
+            WHERE r2.foodId = r.foodId AND r2.rating != 0
+              AND COALESCE(r2.ratedAt, r2.eatenAt) = m.maxRatedAt
+          )
         """,
     )
     suspend fun latestRatings(): List<FoodRating>

@@ -28,15 +28,19 @@ object MealBits {
  * 推荐引擎与全局阈值。权威值见 docs/04-常量与文案ID.md §2，改这里要同步文档。
  */
 object EngineConstants {
-    const val BASE_WEIGHT = 1.0
-    const val W_FAVORITE = 3.0
-    const val W_LAST_RATING_GOOD = 2.0
-    const val W_LONG_UNSEEN = 2.0
-    const val W_FILTER_BONUS = 1.0
-    // 0.9.6 主流式调参（见 RecommendEngine 注释与 docs/02 §5）：
-    const val W_SOSO = -0.5
-    const val MIN_WEIGHT = 0.5
-    const val GOOD_DECAY_HALF_LIFE_DAYS = 30
+    // Thompson Sampling（时间折扣 Beta-Bernoulli 后验）参数，权威值见 docs/04 §2。
+    const val TS_PRIOR_ALPHA = 1.0
+    const val TS_PRIOR_BETA = 1.0
+    const val TS_GOOD_ALPHA = 1.0
+    const val TS_SOSO_ALPHA = 0.3
+    const val TS_SOSO_BETA = 0.7
+    const val TS_NEVER_BETA = 2.0
+    const val TS_DECAY_HALF_LIFE_DAYS = 30
+    const val TS_FAVORITE_ALPHA = 2.0
+    const val TS_FILTER_SCORE_FACTOR = 1.5
+    const val TS_SCORE_FLOOR = 0.01
+
+    // 分类多样性乘子（乘在采样分上，不硬砍光）
     const val CATEGORY_RECENT_DAYS = 2
     const val CATEGORY_RECENT_FACTOR = 0.7
     const val CATEGORY_SHOWN_FACTOR = 0.5

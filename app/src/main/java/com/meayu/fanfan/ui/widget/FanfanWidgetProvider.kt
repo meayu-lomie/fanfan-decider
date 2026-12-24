@@ -23,6 +23,7 @@ import com.meayu.fanfan.domain.MealBits
 import com.meayu.fanfan.domain.RatingValue
 import com.meayu.fanfan.domain.RecommendEngine
 import com.meayu.fanfan.domain.computeCategoryLastEaten
+import com.meayu.fanfan.domain.computeRatingPosteriors
 import com.meayu.fanfan.domain.RecommendOutcome
 import com.meayu.fanfan.domain.RecommendPrefs
 import com.meayu.fanfan.domain.daysSince
@@ -150,6 +151,7 @@ class FanfanWidgetProvider : AppWidgetProvider() {
             shown = shown,
             now = now,
             categoryLastEaten = computeCategoryLastEaten(records, pool.associateBy { it.id }),
+            posteriors = computeRatingPosteriors(records, now),
         )
         when (outcome) {
             is RecommendOutcome.Hit -> {
