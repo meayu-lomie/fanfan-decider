@@ -259,7 +259,15 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
 
             Spacer(Modifier.height(12.dp))
-            Text(text = Copy.PARTNER_TABOO_TITLE, style = MaterialTheme.typography.bodyLarge)
+            Column {
+                Text(text = Copy.PARTNER_TABOO_TITLE, style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = Copy.PARTNER_TABOO_HINT,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -529,6 +537,12 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = Copy.BACKUP_NOTE,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
@@ -536,11 +550,6 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
             Text(
                 text = Copy.versionText(BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = Copy.BACKUP_NOTE,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

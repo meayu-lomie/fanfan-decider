@@ -60,6 +60,8 @@ data class HomeUiState(
     val confirmedRecordId: Long? = null,
     val sealAskFood: Food? = null,
     val undoSealFood: Food? = null,
+    /** 刚在确认页做过评价的记录 id：Snackbar 的 5 秒撤销靠它。 */
+    val undoRatingRecordId: Long? = null,
     val message: String? = null,
     val hasFoods: Boolean = false,
     /** 饭点提醒要显示的餐次，null 表示现在不在提醒窗口、或今天这顿已记、或今天这顿已关闭。 */
@@ -238,6 +240,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         phase = HomePhase.CONFIRMED,
                         confirmedFood = card.food,
                         confirmedRecordId = recordId,
+                        undoRatingRecordId = null,
                         teaseText = null,
                     )
                 }
@@ -260,7 +263,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     // 好吃/一般以前直接回首页，没有任何“已记录”反馈，用户会怀疑到底存没存上。
                     // resetToIdle 不清 message，所以先写提示再回首页，Snackbar 能正常弹出来。
                     val feedback = if (rating == RatingValue.GOOD) Copy.RATED_GOOD else Copy.RATED_SOSO
-                    _state.update { it.copy(message = feedback) }
+                    _state.update { it.copy(message = feedback, undoRatingRecordId = recordId) }
                     resetToIdle()
                 }
             }.onFailure {
@@ -273,13 +276,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun answerSeal(seal: Boolean) {
         val food = _state.value.sealAskFood
+        val recordId = _state.value.confirmedRecordId
         viewModelScope.launch {
             if (seal && food != null) {
                 runCatching { foodDao.setBlocked(food.id, true) }
                     .onSuccess {
                         // 评价后封印也给撤销入口：resetToIdle 不清 message 与 undo 字段。
                         _state.update {
-                            it.copy(undoSealFood = food, message = Copy.sealedText(food.name))
+                            it.copy(
+                                undoSealFood = food,
+                                undoRatingRecordId = null,
+                                message = Copy.sealedText(food.name),
+                            )
                         }
                         resetToIdle()
                     }
@@ -288,12 +296,33 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         _state.update { it.copy(message = Copy.SEAL_FAILED) }
                     }
             } else {
+                // 只评价不封印：同样给 5 秒撤销入口，误触“不想再吃”还能改回未评。
+                _state.update {
+                    it.copy(
+                        message = if (recordId != null) Copy.RATED_NEVER else null,
+                        undoRatingRecordId = recordId,
+                    )
+                }
                 resetToIdle()
             }
         }
     }
 
-    /** 撤销最近一次封印：只解封，不恢复已消失的卡片，用户可重新点“帮我决定”。 */
+    /** 撤销刚才在确认页给出的评价（好吃/一般/不想再吃），记录保留并回到未评。 */
+    fun undoRating() {
+        val recordId = _state.value.undoRatingRecordId ?: return
+        viewModelScope.launch {
+            runCatching { recordDao.clearRating(recordId) }
+                .onSuccess { _state.update { it.copy(undoRatingRecordId = null, message = null) } }
+                .onFailure { _state.update { it.copy(message = Copy.RATE_SAVE_FAILED) } }
+        }
+    }
+
+    fun clearUndoRating() {
+        _state.update { it.copy(undoRatingRecordId = null) }
+    }
+
+    /** 撤销最近一次封印：只解封，不恢复已消失的卡片，用户可重新点“抽一张”。 */
     fun undoSeal() {
         val food = _state.value.undoSealFood ?: return
         viewModelScope.launch {
@@ -444,7 +473,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 提醒横幅上的“帮我决定”：先切到提醒的那顿，再走正常决定流程。 */
+    /** 提醒横幅上的“就抽{餐次}”：先切到提醒的那顿，再走正常抽签流程。 */
     fun decideReminder() {
         val meal = _state.value.reminderMeal ?: return
         shown.clear()

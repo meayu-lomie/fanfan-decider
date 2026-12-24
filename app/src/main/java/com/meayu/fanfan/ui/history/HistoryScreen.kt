@@ -4,9 +4,6 @@ import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,15 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +41,6 @@ import androidx.compose.material.icons.filled.Done
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.domain.RatingValue
 import com.meayu.fanfan.ui.common.FoodCoverImage
+import com.meayu.fanfan.ui.common.FanfanCard
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.meayu.fanfan.ui.theme.AppShape
@@ -68,19 +63,26 @@ fun HistoryScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var deleteTarget by remember { mutableStateOf<Long?>(null) }
-    var heatExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val snackbar = com.meayu.fanfan.ui.LocalSnackbarHostState.current
 
-    // 删除记录后的撤销：Snackbar 固定 5 秒（其他错误提示仍走列表顶部错误卡）
-    LaunchedEffect(state.message, state.canUndoDelete) {
+    // 删除记录 / 改评价后的撤销：Snackbar 固定 5 秒（其他错误提示仍走列表顶部错误卡）
+    LaunchedEffect(state.message, state.canUndoDelete, state.canUndoRating) {
         val msg = state.message ?: return@LaunchedEffect
-        if (!state.canUndoDelete) return@LaunchedEffect
-        val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
-        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoDeleteRecord()
-        vm.consumeMessage()
+        when {
+            state.canUndoDelete -> {
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoDeleteRecord()
+                vm.consumeMessage()
+            }
+            state.canUndoRating -> {
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoRating() else vm.consumeMessage()
+            }
+        }
     }
 
-    if (state.groups.isEmpty()) {
+    // 整页空态只在真的没有任何吃饭记录时出现；点热力图筛到 0 顿的日期不能把热力图本身也藏起来（否则没法取消筛选）。
+    if (state.total == 0) {
         Column(
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -92,12 +94,7 @@ fun HistoryScreen(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(16.dp))
-            Icon(
-                imageVector = Icons.Filled.DateRange,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(40.dp),
-            )
+            com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
             Spacer(Modifier.height(12.dp))
             Text(
                 text = Copy.HISTORY_EMPTY,
@@ -129,7 +126,7 @@ fun HistoryScreen(
     ) {
         // 评分、删记录失败时要有提示通道：以前失败只吞掉，用户只能凭“行还在”推断失败。
         // state 是 by 委托的属性，不能对 state.message 做智能转换：先取到局部变量再判空。
-        val errorMessage = state.message?.takeIf { !state.canUndoDelete }
+        val errorMessage = state.message?.takeIf { !state.canUndoDelete && !state.canUndoRating }
         if (errorMessage != null) {
             item {
                 Card(
@@ -245,7 +242,8 @@ fun HistoryScreen(
                                 )
                             }
                         }
-                        if (stats.topFoods.isNotEmpty()) {
+                        // 结论句已经点了第一名；只有出现多个候选时才在卡里列排行，避免同一句话写两遍。
+                        if (stats.topFoods.size > 1) {
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = Copy.TOP_FOOD_TITLE,
@@ -280,120 +278,147 @@ fun HistoryScreen(
             }
         }
 
-        // 84 天热力：GitHub 式布局——横轴是周，纵轴是周一到周日，格子按可用宽度均分。
-        // 以前是固定 12dp × 7 列的网格，只占屏幕左边一小块，右边空着，看着"没铺开"。
+        // 84 天热力：GitHub 式——横轴是周（周一到周日一列），格子按可用宽度均分铺满整行。
+        // 不再默认截成 28 天配固定 24dp 方格（那样只占左边五列、右边空一大片，展开才铺满）。
         if (state.heatCells.isNotEmpty()) {
             item(key = "heatmap") {
                 val allCells = state.heatCells
-                // 默认只露最近 4 周（28 天），点「展开 84 天」再看全量；数据少时不再占近半屏
-                val cells = if (heatExpanded) allCells else allCells.takeLast(28)
-                val leadingBlanks = cells.first().date.dayOfWeek.value - 1
-                val weekCount = (leadingBlanks + cells.size + 6) / 7
-                Column(Modifier.fillMaxWidth()) {
-                    Text(
-                        text = if (heatExpanded) Copy.HEATMAP_TITLE else Copy.HEATMAP_TITLE_4W,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    for (row in 0 until 7) {
+                val leadingBlanks = allCells.first().date.dayOfWeek.value - 1
+                val weekCount = (leadingBlanks + allCells.size + 6) / 7
+                FanfanCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            repeat(weekCount) { col ->
-                                val index = col * 7 + row - leadingBlanks
-                                val cell = cells.getOrNull(index)
-                                if (cell == null) {
-                                    // 首列前面的空位用透明占位，保持方格对齐。
-                                    Spacer(Modifier.size(24.dp))
-                                } else {
-                                    val selected = state.heatDay == cell.date
-                                    val color = when (cell.level) {
-                                        3 -> MaterialTheme.colorScheme.primary
-                                        2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)
-                                        1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-                                        else -> MaterialTheme.colorScheme.surface
-                                    }
-                                    val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count) +
-                                        if (selected) Copy.HEAT_SELECTED_SUFFIX else ""
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(color)
-                                            .border(
-                                                width = if (selected) 2.dp else 1.dp,
-                                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
-                                                shape = RoundedCornerShape(6.dp),
+                            Text(
+                                text = Copy.HEATMAP_TITLE,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if (state.heatDay != null) {
+                                Text(
+                                    text = Copy.CLEAR_HEAT_FILTER,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(AppShape.Capsule)
+                                        .clickable { vm.toggleHeatDay(null) }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (row in 0 until 7) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    repeat(weekCount) { col ->
+                                        val index = col * 7 + row - leadingBlanks
+                                        val cell = allCells.getOrNull(index)
+                                        if (cell == null) {
+                                            // 首列周前空位与末列今天之后的日期：等宽透明占位，保证每行严格铺满、列对齐。
+                                            Spacer(Modifier.weight(1f).aspectRatio(1f))
+                                        } else {
+                                            val selected = state.heatDay == cell.date
+                                            val color = when (cell.level) {
+                                                3 -> MaterialTheme.colorScheme.primary
+                                                2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)
+                                                1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+                                                else -> MaterialTheme.colorScheme.surfaceVariant
+                                            }
+                                            val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count) +
+                                                if (selected) Copy.HEAT_SELECTED_SUFFIX else ""
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .aspectRatio(1f)
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(color)
+                                                    .border(
+                                                        width = if (selected) 2.dp else 1.dp,
+                                                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                                                        shape = RoundedCornerShape(4.dp),
+                                                    )
+                                                    .clickable { vm.toggleHeatDay(cell.date) }
+                                                    .semantics { contentDescription = desc },
                                             )
-                                            .clickable { vm.toggleHeatDay(cell.date) }
-                                            .semantics { contentDescription = desc },
-                                    )
+                                        }
+                                    }
                                 }
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    // 图例：少 ▢▢▢▢ 多（空格=白底描边，1/2/3 顿=玫瑰深浅）
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = Copy.HEAT_LEGEND_LOW,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        listOf(0, 1, 2, 3).forEach { level ->
-                            val legendColor = when (level) {
-                                3 -> MaterialTheme.colorScheme.primary
-                                2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)
-                                1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-                                else -> MaterialTheme.colorScheme.surface
+                        Spacer(Modifier.height(10.dp))
+                        // 图例：少 ▢▢▢▢ 多（空格=浅粉灰底描边，1/2/3 顿=玫瑰深浅）
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = Copy.HEAT_LEGEND_LOW,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            listOf(0, 1, 2, 3).forEach { level ->
+                                val legendColor = when (level) {
+                                    3 -> MaterialTheme.colorScheme.primary
+                                    2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)
+                                    1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                }
+                                Box(
+                                    Modifier
+                                        .padding(horizontal = 2.dp)
+                                        .size(12.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(legendColor)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
+                                )
                             }
-                            Box(
-                                Modifier
-                                    .padding(horizontal = 2.dp)
-                                    .size(12.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(legendColor)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = Copy.HEAT_LEGEND_HIGH,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = Copy.HEAT_LEGEND_HIGH,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (state.heatDay != null) {
-                            Spacer(Modifier.width(4.dp))
-                            TextButton(onClick = { vm.toggleHeatDay(null) }) { Text(Copy.CLEAR_HEAT_FILTER) }
-                        }
-                        if (allCells.size > 28) {
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { heatExpanded = !heatExpanded }) {
-                                Text(if (heatExpanded) Copy.HEAT_COLLAPSE else Copy.HEAT_EXPAND)
-                            }
-                        }
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
 
-        state.groups.forEach { group ->
-            item(key = group.dateLabel) {
+        if (state.groups.isEmpty()) {
+            item(key = "heat_day_empty") {
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = Copy.HISTORY_HEAT_DAY_EMPTY,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
+                    text = Copy.CLEAR_HEAT_FILTER,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(AppShape.Capsule)
+                        .clickable { vm.toggleHeatDay(null) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+        state.groups.forEach { group ->
+            item(key = "header_${group.dateLabel}") {
+                Spacer(Modifier.height(16.dp))
+                Text(
                     text = group.dateLabel,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                Spacer(Modifier.height(4.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(8.dp))
             }
-            items(group.rows, key = { it.recordId }) { row ->
+            itemsIndexed(group.rows, key = { _, row -> row.recordId }) { index, row ->
                 HistoryItem(
                     row = row,
                     onRate = { rating -> vm.rate(row.recordId, rating) },
@@ -401,6 +426,7 @@ fun HistoryScreen(
                     // 已删除的菜点进去是空白新增页，误导，所以只给还在菜单里的菜开入口。
                     onFoodClick = if (row.foodName == Copy.DELETED_FOOD_NAME) null else ({ onFoodClick(row.foodId) }),
                 )
+                if (index < group.rows.lastIndex) Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -422,79 +448,88 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> Unit, onFoodClick: (() -> Unit)?) {
-    // 整行 clickable 包住评价 chip 会误触跳编辑页：点按限到封面+菜名区。
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FoodCoverImage(
-            coverUri = row.coverUri,
-            name = row.foodName,
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(AppShape.SM))
-                .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
-            category = row.category,
-            sampleTargetDp = 48.dp,
-        )
-        Spacer(Modifier.width(10.dp))
+    // 统一用 FanfanCard 容器：与统计卡/热力卡/食物库行左右边缘完全对齐；
+    // 删除按钮固定在第一行最右，评价胶囊三等分整行——每行长度一致，不再随菜名或选中勾号长短漂移。
+    FanfanCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = row.mealLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.padding(horizontal = 6.dp))
-                Text(text = row.foodName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                FoodCoverImage(
+                    coverUri = row.coverUri,
+                    name = row.foodName,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(AppShape.SM))
+                        .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
+                    category = row.category,
+                    sampleTargetDp = 44.dp,
+                )
+                Spacer(Modifier.width(10.dp))
                 Row(
                     modifier = Modifier
-                        .weight(1f, fill = false)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .weight(1f)
+                        .then(if (onFoodClick != null) Modifier.clickable { onFoodClick() } else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val tones = com.meayu.fanfan.ui.theme.ratingTones(
-                        MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                    Text(
+                        text = row.mealLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
-                    RatingChip(Copy.RATING_GOOD, row.rating == RatingValue.GOOD, tones.good) { onRate(RatingValue.GOOD) }
-                    RatingChip(Copy.RATING_SOSO, row.rating == RatingValue.SOSO, tones.soso) { onRate(RatingValue.SOSO) }
-                    RatingChip(Copy.RATING_NEVER, row.rating == RatingValue.NEVER, tones.never) { onRate(RatingValue.NEVER) }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = row.foodName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
                 com.meayu.fanfan.ui.common.GlassIconButton(
                     onClick = onDelete,
-                    size = 36.dp,
+                    size = 34.dp,
                     tint = MaterialTheme.colorScheme.error,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Delete,
                         contentDescription = Copy.DELETE_RECORD_DESC,
                         tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tones = com.meayu.fanfan.ui.theme.ratingTones(
+                    MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                )
+                RatingChip(Copy.RATING_GOOD, row.rating == RatingValue.GOOD, tones.good, Modifier.weight(1f)) { onRate(RatingValue.GOOD) }
+                RatingChip(Copy.RATING_SOSO, row.rating == RatingValue.SOSO, tones.soso, Modifier.weight(1f)) { onRate(RatingValue.SOSO) }
+                RatingChip(Copy.RATING_NEVER, row.rating == RatingValue.NEVER, tones.never, Modifier.weight(1f)) { onRate(RatingValue.NEVER) }
             }
         }
     }
 }
 
-/** 评价三态 chip：选中态用语义色（青绿/琥珀/砖红）+ 勾，未选白底描边；高 48dp。 */
+/** 评价三态 chip：等宽平分父行宽度；选中态用语义色（青绿/琥珀/砖红）+ 勾，未选白底描边。 */
 @Composable
 private fun RatingChip(
     label: String,
     selected: Boolean,
     tone: com.meayu.fanfan.ui.theme.RatingTone,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val shape = AppShape.Capsule
@@ -502,13 +537,14 @@ private fun RatingChip(
     val borderColor = if (selected) tone.border else MaterialTheme.colorScheme.outline
     val fg = if (selected) tone.fg else MaterialTheme.colorScheme.onSurface
     Row(
-        modifier = Modifier
-            .height(48.dp)
+        modifier = modifier
+            .height(44.dp)
             .clip(shape)
             .background(bg)
             .border(if (selected) 1.5.dp else 1.dp, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selected) {
@@ -520,6 +556,12 @@ private fun RatingChip(
             )
             Spacer(Modifier.width(4.dp))
         }
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = fg,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }

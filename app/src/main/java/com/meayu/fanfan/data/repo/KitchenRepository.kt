@@ -43,6 +43,9 @@ class KitchenRepository(private val db: AppDatabase) {
 
     suspend fun markCooked(id: Long) = dao.markCooked(id, System.currentTimeMillis())
 
+    suspend fun restoreCookedState(id: Long, lastCookedAt: Long?, cookedCount: Int) =
+        dao.restoreCookedState(id, lastCookedAt, cookedCount)
+
     /** 返回 null 表示已存在（调用方提示“已经有了”），否则返回新 id。 */
     suspend fun addFromFood(food: Food): Long? {
         if (dao.getByName(food.name) != null) return null

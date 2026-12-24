@@ -23,6 +23,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -97,6 +98,17 @@ fun FanfanRoot() {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
                 restoreState = true
+            }
+        }
+    }
+
+    // 通知 / 小组件点开时强制回到首页：只切后台餐次不切页，用户停在历史或设置页时会看不到变化。
+    LaunchedEffect(Unit) {
+        val app = context.applicationContext as com.meayu.fanfan.FanApp
+        app.openHome.collect { requested ->
+            if (requested) {
+                switchTab("home")
+                app.openHome.value = false
             }
         }
     }

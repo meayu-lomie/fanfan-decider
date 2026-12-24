@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -42,11 +41,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.meayu.fanfan.R
 import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.domain.CATEGORIES
 import com.meayu.fanfan.domain.FoodKind
@@ -125,14 +126,15 @@ fun FoodsScreen(
             // 0.9.11 起分类改下拉：以前 8 个分类芯片横向排布，窄屏上要向右滑才能看完，
             // 还把列表顶占了一整行。现在一个下拉框就装下全部分类，菜数照样显示。
             var categoryMenuExpanded by remember { mutableStateOf(false) }
-            val categoryLabel = if (state.category == null) {
+            val selectedCategory = state.category
+            val categoryLabel = if (selectedCategory == null) {
                 Copy.allCategoriesText(state.total)
             } else {
-                "${state.category} ${state.categoryCounts[state.category] ?: 0}"
+                Copy.categoryText(selectedCategory, state.categoryCounts[selectedCategory] ?: 0)
             }
             Box(modifier = Modifier.fillMaxWidth()) {
                 com.meayu.fanfan.ui.common.GlassButton(
-                    text = Copy.categoryText(categoryLabel),
+                    text = categoryLabel,
                     onClick = { categoryMenuExpanded = true },
                     style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
                     height = 44.dp,
@@ -155,7 +157,7 @@ fun FoodsScreen(
                     )
                     CATEGORIES.forEach { category ->
                         DropdownMenuItem(
-                            text = { Text("$category ${state.categoryCounts[category] ?: 0}") },
+                            text = { Text(Copy.categoryText(category, state.categoryCounts[category] ?: 0)) },
                             onClick = { vm.setCategory(category); categoryMenuExpanded = false },
                         )
                     }
@@ -207,12 +209,16 @@ fun FoodsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp),
-                    )
+                    if (state.total == 0) {
+                        com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = emptyText,
@@ -342,7 +348,7 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
                 size = 38.dp,
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Add,
+                    painter = painterResource(R.drawable.ic_kitchen),
                     contentDescription = Copy.ADD_TO_KITCHEN,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),

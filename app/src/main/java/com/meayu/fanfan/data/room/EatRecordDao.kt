@@ -45,6 +45,14 @@ interface EatRecordDao {
     @Query("UPDATE eat_records SET rating = :rating, ratedAt = :ratedAt WHERE id = :id")
     suspend fun updateRating(id: Long, rating: Int, ratedAt: Long)
 
+    /** 撤销评价：回到未评，ratedAt 一并清空，不影响吃饭记录本身。 */
+    @Query("UPDATE eat_records SET rating = 0, ratedAt = NULL WHERE id = :id")
+    suspend fun clearRating(id: Long)
+
+    /** 历史页撤销改评：把 rating / ratedAt 恢复为改评前的值（rating 可为 0，ratedAt 可空）。 */
+    @Query("UPDATE eat_records SET rating = :rating, ratedAt = :ratedAt WHERE id = :id")
+    suspend fun restoreRating(id: Long, rating: Int, ratedAt: Long?)
+
     @Query("SELECT * FROM eat_records WHERE id = :id")
     suspend fun getById(id: Long): EatRecord?
 

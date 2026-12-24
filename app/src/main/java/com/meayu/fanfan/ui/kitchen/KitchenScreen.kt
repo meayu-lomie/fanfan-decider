@@ -46,6 +46,7 @@ import com.meayu.fanfan.ui.theme.AppShape
 import com.meayu.fanfan.ui.common.SelectedChip
 import com.meayu.fanfan.ui.common.GlassField
 import com.meayu.fanfan.ui.common.scrollEdgeFade
+import com.meayu.fanfan.ui.common.showUndoSnackbar
 
 /**
  * 小厨房首页（0.9.7 起，单机第一批）：
@@ -62,10 +63,15 @@ fun KitchenScreen(
     // 提示条统一走根部玻璃宿主
     val snackbarHostState = com.meayu.fanfan.ui.LocalSnackbarHostState.current
 
-    LaunchedEffect(state.message) {
+    LaunchedEffect(state.message, state.canUndoCook) {
         val msg = state.message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
-        vm.clearMessage()
+        if (state.canUndoCook) {
+            val result = snackbarHostState.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoCook() else vm.clearMessage()
+        } else {
+            snackbarHostState.showSnackbar(msg)
+            vm.clearMessage()
+        }
     }
 
     val kitchenLazyState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -278,8 +284,12 @@ fun KitchenScreen(
                         KitchenRow(dish = dish, onEdit = { onEdit(dish.id) })
                         Spacer(Modifier.height(8.dp))
                     }
-                    // 只有 1~2 道菜时下半屏会空着：补一张「今晚抽一道」推荐位，让签筒帮你定
-                    if (state.stats.totalDishes in 1..2) {
+                    // 2~3 道菜时补一张「今晚抽一道」推荐位；只有 1 道时抽签结果必然相同，
+                    // 不再摆一张会让人误以为有得选的卡片（顶部「今晚自己做」已能直接定它）。
+                    if (state.stats.totalDishes in 2..3 &&
+                        state.query.isBlank() &&
+                        state.chefFilter == KitchenChefFilter.ALL
+                    ) {
                         item(key = "kitchen-suggest") {
                             Spacer(Modifier.height(4.dp))
                             KitchenSuggestCard(onPick = vm::pickTonight)

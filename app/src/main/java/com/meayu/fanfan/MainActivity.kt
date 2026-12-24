@@ -13,11 +13,17 @@ import com.meayu.fanfan.ui.theme.ThemeMode
 import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        /** 小组件空白处点击时附带：打开 App 并回到首页。 */
+        const val EXTRA_OPEN_HOME = "openHome"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 只在首次创建时消费：旋转、主题切换、进程重建都会拿同一个 Intent 再跑一遍
         // onCreate，再消费一次会把首页从当前结果卡硬拉回通知里的那顿。
-        if (savedInstanceState == null) consumePushMeal(intent)
+        if (savedInstanceState == null) consumeEntryIntent(intent)
         enableEdgeToEdge()
         setContent {
             val settings by (application as FanApp).settings.flow.collectAsStateWithLifecycle(
@@ -35,14 +41,27 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // 后续通知点开走这里；同步 getIntent() 是系统契约要求，否则 getIntent 还停在上一次。
         setIntent(intent)
-        consumePushMeal(intent)
+        consumeEntryIntent(intent)
     }
 
-    /** 把意图里的餐次交给首页，并立刻抹掉 extra：同一 Intent 被重放也不会再跳一次。 */
-    private fun consumePushMeal(intent: Intent?) {
-        val meal = intent?.getIntExtra(ReminderScheduler.EXTRA_MEAL_BIT, 0) ?: 0
-        if (meal == 0) return
-        (application as FanApp).pushMeal.value = meal
-        intent?.removeExtra(ReminderScheduler.EXTRA_MEAL_BIT)
+    /**
+     * 处理通知（带餐次）与小组件（带 openHome）入口：
+     * 1. 餐次交给首页 ViewModel，沿用原来的 pushMeal；
+     * 2. 两者都要求界面切到首页——App 正停在历史/设置页时点通知或小组件，不能只改后台状态。
+     * 消费后立刻抹掉 extra：同一 Intent 被重放也不会再跳一次。
+     */
+    private fun consumeEntryIntent(intent: Intent?) {
+        if (intent == null) return
+        val app = application as FanApp
+        val meal = intent.getIntExtra(ReminderScheduler.EXTRA_MEAL_BIT, 0)
+        val openHome = intent.getBooleanExtra(EXTRA_OPEN_HOME, false) || meal != 0
+        if (meal != 0) {
+            app.pushMeal.value = meal
+            intent.removeExtra(ReminderScheduler.EXTRA_MEAL_BIT)
+        }
+        if (openHome) {
+            app.openHome.value = true
+            intent.removeExtra(EXTRA_OPEN_HOME)
+        }
     }
 }

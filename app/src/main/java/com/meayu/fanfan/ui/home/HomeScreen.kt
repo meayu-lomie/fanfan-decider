@@ -97,12 +97,18 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
 
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
-        if (state.undoSealFood != null) {
-            // 封印撤销：固定 5 秒可点「撤销」（原来默认 4 秒 Short）。
-            val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
-            if (result == SnackbarResult.ActionPerformed) vm.undoSeal() else vm.clearUndoSeal()
-        } else {
-            snackbar.showSnackbar(msg)
+        when {
+            state.undoSealFood != null -> {
+                // 封印撤销：固定 5 秒可点「撤销」（原来默认 4 秒 Short）。
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                if (result == SnackbarResult.ActionPerformed) vm.undoSeal() else vm.clearUndoSeal()
+            }
+            state.undoRatingRecordId != null -> {
+                // 评价同样给 5 秒反悔窗口：误触“不想再吃”会直接影响推荐权重。
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                if (result == SnackbarResult.ActionPerformed) vm.undoRating() else vm.clearUndoRating()
+            }
+            else -> snackbar.showSnackbar(msg)
         }
         vm.consumeMessage()
     }
@@ -217,7 +223,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 com.meayu.fanfan.ui.common.GlassButton(
-                                    text = Copy.REMINDER_DECIDE,
+                                    text = Copy.reminderDecideText(Copy.mealLabel(reminderMeal)),
                                     onClick = vm::decideReminder,
                                     height = 40.dp,
                                 )
@@ -278,13 +284,16 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                     height = 54.dp,
                 )
                 Spacer(Modifier.height(8.dp))
-                com.meayu.fanfan.ui.common.GlassButton(
-                    text = Copy.BROWSE_MENU,
-                    onClick = onBrowseFoods,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
-                    height = 44.dp,
-                )
+                // 次级入口收成居中小胶囊：不再和「抽一张」抢同一条满宽视觉带。
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    com.meayu.fanfan.ui.common.GlassButton(
+                        text = Copy.BROWSE_MENU,
+                        onClick = onBrowseFoods,
+                        modifier = Modifier.width(132.dp),
+                        style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+                        height = 40.dp,
+                    )
+                }
             }
 
             // 底部留白：最后一项（结果卡的外卖按钮、确认页的评价按钮）不要贴着底部导航栏。

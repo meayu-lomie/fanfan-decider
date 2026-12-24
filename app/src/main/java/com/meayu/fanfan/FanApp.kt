@@ -19,6 +19,9 @@ class FanApp : Application() {
     /** 推送点开时要展示的餐次：MainActivity 从通知意图里取出来放这里，首页 ViewModel 消费后清掉。 */
     val pushMeal = MutableStateFlow<Int?>(null)
 
+    /** 外部入口（通知 / 小组件）要求回到首页：FanfanRoot 消费后清掉。 */
+    val openHome = MutableStateFlow(false)
+
     /** 一次性事件通道：替代可变的 pushMeal，避免旋转时重放旧餐次。 */
     val pushMealEvents = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 1)
 

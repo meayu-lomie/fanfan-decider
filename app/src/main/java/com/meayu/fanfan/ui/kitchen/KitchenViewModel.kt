@@ -26,6 +26,8 @@ data class KitchenUiState(
     val items: List<KitchenDish> = emptyList(),
     val picked: KitchenDish? = null,
     val message: String? = null,
+    /** 「就做这个」刚写入后为 true：Snackbar 带 5 秒撤销。 */
+    val canUndoCook: Boolean = false,
     val stats: KitchenStats = KitchenStats(0, emptyMap(), 0, emptyMap(), null),
 )
 
@@ -38,8 +40,12 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
     private val chefFilter = MutableStateFlow(KitchenChefFilter.ALL)
     private val picked = MutableStateFlow<KitchenDish?>(null)
     private val message = MutableStateFlow<String?>(null)
+    private val canUndoCook = MutableStateFlow(false)
     private val shown = mutableSetOf<Long>()
     private val random = Random(System.currentTimeMillis())
+
+    private data class CookSnapshot(val id: Long, val lastCookedAt: Long?, val cookedCount: Int)
+    private var lastCooked: CookSnapshot? = null
 
     private val _state = MutableStateFlow(KitchenUiState())
     val state: StateFlow<KitchenUiState> = _state.asStateFlow()
@@ -56,14 +62,17 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
-            combine(repo.observeAll(), query, chefFilter, picked, message) { dishes, q, f, p, m ->
+            // 4 路业务流 + 1 路「消息+撤销标记」组合 = 5 路，仍走带类型的 combine 重载。
+            val notice = combine(message, canUndoCook) { m, undo -> m to undo }
+            combine(repo.observeAll(), query, chefFilter, picked, notice) { dishes, q, f, p, mu ->
                 allDishes = dishes
                 KitchenUiState(
                     query = q,
                     chefFilter = f,
                     items = filterKitchenDishes(dishes, q, f),
                     picked = p,
-                    message = m,
+                    message = mu.first,
+                    canUndoCook = mu.second,
                     stats = computeKitchenStats(dishes),
                 )
             }.collect { _state.value = it }
@@ -81,7 +90,10 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
         picked.value = null
     }
 
-    fun clearMessage() { message.value = null }
+    fun clearMessage() {
+        message.value = null
+        canUndoCook.value = false
+    }
 
     /** 今晚自己做：只在当前筛选后的清单里推，不碰食物库推荐。 */
     fun pickTonight() {
@@ -111,11 +123,33 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
     /** 就做这个：记一次做饭（上次时间 + 次数），下一轮轮换就有依据了。 */
     fun cookPicked() {
         val dish = picked.value ?: return
+        // 先留快照：写入成功后 5 秒内可撤销，恢复到这次点击前的次数与上次做饭时间。
+        val before = allDishes.firstOrNull { it.id == dish.id }
         viewModelScope.launch {
-            repo.markCooked(dish.id)
-            shown.clear()
-            picked.value = null
-            message.value = Copy.cookedTonightText(dish.name)
+            runCatching { repo.markCooked(dish.id) }
+                .onSuccess {
+                    lastCooked = before?.let { CookSnapshot(it.id, it.lastCookedAt, it.cookedCount) }
+                    shown.clear()
+                    picked.value = null
+                    canUndoCook.value = lastCooked != null
+                    message.value = Copy.cookedTonightText(dish.name)
+                }
+                .onFailure {
+                    canUndoCook.value = false
+                    message.value = Copy.SAVE_FAILED
+                }
+        }
+    }
+
+    /** 撤销刚才的「就做这个」：恢复 cookedCount / lastCookedAt，菜本身不动。 */
+    fun undoCook() {
+        val snapshot = lastCooked ?: return
+        lastCooked = null
+        canUndoCook.value = false
+        viewModelScope.launch {
+            runCatching { repo.restoreCookedState(snapshot.id, snapshot.lastCookedAt, snapshot.cookedCount) }
+                .onSuccess { message.value = null }
+                .onFailure { message.value = Copy.UNDO_FAILED }
         }
     }
 }

@@ -34,6 +34,10 @@ interface KitchenDishDao {
     @Query("UPDATE kitchen_dishes SET lastCookedAt = :at, cookedCount = cookedCount + 1 WHERE id = :id")
     suspend fun markCooked(id: Long, at: Long)
 
+    /** 撤销「就做这个」：恢复做饭次数与上次做饭时间（未做过时 lastCookedAt 为 null）。 */
+    @Query("UPDATE kitchen_dishes SET lastCookedAt = :lastCookedAt, cookedCount = :cookedCount WHERE id = :id")
+    suspend fun restoreCookedState(id: Long, lastCookedAt: Long?, cookedCount: Int)
+
     @Query("DELETE FROM kitchen_dishes")
     suspend fun clear()
 }

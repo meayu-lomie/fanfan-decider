@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
  * 桌面小组件：传统 AppWidgetProvider + RemoteViews，不用 Glance（不加新依赖）。
  * 尺寸见 res/xml/widget_info.xml（4 格宽、约 2 格高），updatePeriodMillis=0，
  * 不定时刷新，只在用户点按钮时重新算、重新画。
- * 按钮只有三个：帮我决定（新一轮）、换一个（本轮内换）、就这个（写历史）。
+ * 按钮只有三个：抽一张（新一轮）、再抽一张（本轮内换）、就它了（写历史）。
  * 点小组件其他地方打开 App 首页；评价不在小组件里做，确认后提示“去 App 里评价”。
  * 推荐逻辑复用现成的 RecommendEngine，不另写一套抽取规则；餐次按时间预选，
  * 筛选不用（小组件里没有筛选界面），偏好用设置里的辣度上限、预算上限、防重复天数、忌口。
@@ -238,6 +238,7 @@ class FanfanWidgetProvider : AppWidgetProvider() {
     private fun openAppPendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            putExtra(MainActivity.EXTRA_OPEN_HOME, true)
         }
         return PendingIntent.getActivity(
             context,

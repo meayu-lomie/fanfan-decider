@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.meayu.fanfan.FanApp
 import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.domain.HistoryStats
+import com.meayu.fanfan.domain.RatingValue
 import com.meayu.fanfan.domain.computeHistoryStats
 import com.meayu.fanfan.domain.heatLevelsFor
 import java.time.Instant
@@ -46,6 +47,8 @@ data class HistoryUiState(
     val message: String? = null,
     /** 刚删过一条记录：Snackbar 带「撤销」，5 秒后清掉。 */
     val canUndoDelete: Boolean = false,
+    /** 刚改过评价：Snackbar 带「撤销」，5 秒后清掉。 */
+    val canUndoRating: Boolean = false,
 )
 
 class HistoryViewModel(app: Application) : AndroidViewModel(app) {
@@ -138,15 +141,62 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private data class RatingSnapshot(val recordId: Long, val rating: Int, val ratedAt: Long?)
+    private var lastRated: RatingSnapshot? = null
+
+    /** 改评：成功给「已记下」提示并保留 5 秒撤销快照；失败不静默。 */
     fun rate(recordId: Long, rating: Int) {
         viewModelScope.launch {
-            runCatching { db.eatRecordDao().updateRating(recordId, rating, System.currentTimeMillis()) }
-                .onFailure { _state.value = _state.value.copy(message = Copy.RATE_SAVE_FAILED) }
+            runCatching {
+                db.withTransaction {
+                    val before = db.eatRecordDao().getById(recordId)
+                        ?: throw IllegalStateException("记录不存在")
+                    db.eatRecordDao().updateRating(recordId, rating, System.currentTimeMillis())
+                    before
+                }
+            }.onSuccess { before ->
+                lastRated = RatingSnapshot(recordId, before.rating, before.ratedAt)
+                _state.value = _state.value.copy(
+                    message = when (rating) {
+                        RatingValue.GOOD -> Copy.RATED_GOOD
+                        RatingValue.SOSO -> Copy.RATED_SOSO
+                        else -> Copy.RATED_NEVER
+                    },
+                    canUndoDelete = false,
+                    canUndoRating = true,
+                )
+            }.onFailure {
+                _state.value = _state.value.copy(
+                    message = Copy.RATE_SAVE_FAILED,
+                    canUndoDelete = false,
+                    canUndoRating = false,
+                )
+            }
+        }
+    }
+
+    /** 撤销刚才的历史改评：恢复原 rating 与 ratedAt；不改吃饭记录本身。 */
+    fun undoRating() {
+        val snapshot = lastRated ?: return
+        lastRated = null
+        _state.value = _state.value.copy(canUndoRating = false)
+        viewModelScope.launch {
+            runCatching {
+                db.eatRecordDao().restoreRating(snapshot.recordId, snapshot.rating, snapshot.ratedAt)
+            }.onSuccess {
+                _state.value = _state.value.copy(message = null, canUndoDelete = false, canUndoRating = false)
+            }.onFailure {
+                _state.value = _state.value.copy(
+                    message = Copy.RATE_SAVE_FAILED,
+                    canUndoDelete = false,
+                    canUndoRating = false,
+                )
+            }
         }
     }
 
     fun consumeMessage() {
-        _state.value = _state.value.copy(message = null, canUndoDelete = false)
+        _state.value = _state.value.copy(message = null, canUndoDelete = false, canUndoRating = false)
     }
 
     /**
@@ -175,8 +225,14 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
                     db.foodDao().recomputeAggregates()
                 }
                 lastDeleted = snapshot
-                _state.value = _state.value.copy(message = Copy.RECORD_DELETED, canUndoDelete = snapshot != null)
-            }.onFailure { _state.value = _state.value.copy(message = Copy.DELETE_FAILED) }
+                _state.value = _state.value.copy(
+                    message = Copy.RECORD_DELETED,
+                    canUndoDelete = snapshot != null,
+                    canUndoRating = false,
+                )
+            }.onFailure {
+                _state.value = _state.value.copy(message = Copy.DELETE_FAILED, canUndoDelete = false, canUndoRating = false)
+            }
         }
     }
 
@@ -184,7 +240,7 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
     fun undoDeleteRecord() {
         val snapshot = lastDeleted ?: return
         lastDeleted = null
-        _state.value = _state.value.copy(canUndoDelete = false)
+        _state.value = _state.value.copy(canUndoDelete = false, canUndoRating = false)
         viewModelScope.launch {
             runCatching {
                 db.withTransaction {
