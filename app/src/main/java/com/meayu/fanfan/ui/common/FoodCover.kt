@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,26 +64,26 @@ fun FoodCoverImage(
     category: String? = null,
     sampleTargetDp: Dp? = null,
 ) {
-    var bitmap by remember(coverUri, sampleTargetDp) { mutableStateOf<Bitmap?>(null) }
-    // 当前 Bitmap 的引用：离开组合或换图时回收旧图，避免列表快速滑动时 native 内存越攒越多。
-    // 不能只靠 GC：Bitmap 的 native 内存回收不及时，旧图换下来不 recycle 会先涨一波。
-    val currentBitmap = remember { object { var value: Bitmap? = null } }
-    // targetPx 必须先算出来再给 DisposableEffect 当 key：写在后面时编译器在它之前
-    // 找不到这个名字，报 Unresolved reference 'targetPx'。
+    // state 与 LaunchedEffect 用同一组 key（coverUri, targetPx），避免状态已重置而加载协程没重跑的错位。
     val density = LocalDensity.current
     val targetPx = sampleTargetDp?.let { with(density) { it.toPx().toInt() } }
-    DisposableEffect(coverUri, targetPx) {
-        onDispose {
-            currentBitmap.value?.let { if (!it.isRecycled) it.recycle() }
-            currentBitmap.value = null
-        }
-    }
+    var bitmap by remember(coverUri, targetPx) { mutableStateOf<Bitmap?>(null) }
 
+    // Bitmap 生命周期约定（修复「Canvas: trying to use a recycled bitmap」闪退）：
+    // Android 8.0（minSdk 26）起 Bitmap 像素内存位于 native 堆并由 ART GC 托管，没有 Java 引用后由 GC 自动回收。
+    // 封面位图同时被全局 FoodCoverCache 共享、并被 Compose GraphicsLayer/BitmapPainter 的绘制列表引用：
+    // 在 onDispose 或换图时手动 recycle() 会把仍在缓存/正在显示的位图直接失效，下一帧绘制必崩（也会让 LruCache 的
+    // byteCount 归 0 导致 sizeOf 记账不一致）。因此这里只把解码结果交给有界 LRU（8MB）与 GC 管理，绝不手动 recycle。
     LaunchedEffect(coverUri, targetPx) {
-        // P1-5 LRU：先查缓存命中直接用
         val cache = FoodCoverCache.get()
         val cacheKey = if (coverUri != null) FoodCoverCache.keyFor(File(coverUri), targetPx) else null
-        cacheKey?.let { key -> cache.get(key)?.let { cached -> bitmap = cached; return@LaunchedEffect } }
+        if (cacheKey != null) {
+            val cached = cache.getUsable(cacheKey)
+            if (cached != null) {
+                bitmap = cached
+                return@LaunchedEffect
+            }
+        }
         val decoded = withContext(Dispatchers.IO) {
             // 解码失败就当作无封面：占位是刻意设计的兜底，不是伪成功。
             runCatching {
@@ -110,14 +109,11 @@ fun FoodCoverImage(
             }.getOrNull()
         }
         if (cacheKey != null && decoded != null) cache.put(cacheKey, decoded)
-        val old = currentBitmap.value
-        // 命中缓存时不 recycle 共享位图（缓存仍持有）
-        if (old != null && old !== decoded && !old.isRecycled && cache.get(cacheKey ?: "") !== old) old.recycle()
-        currentBitmap.value = decoded
         bitmap = decoded
     }
 
-    val loaded = bitmap
+    // 绘制兜底：即使有外部原因把位图回收了，也只退回占位，绝不把 recycled Bitmap 交给 Image/BitmapPainter。
+    val loaded = bitmap?.takeIf { !it.isRecycled }
     if (loaded != null) {
         Image(
             bitmap = loaded.asImageBitmap(),

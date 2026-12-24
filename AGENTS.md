@@ -81,6 +81,8 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
    启动命令：`C:\Env\android-sdk\emulator\emulator.exe -avd fanfan-ui -no-audio -no-boot-anim -no-snapshot`，
    装包后等首帧（首次启动会先停几秒启动页）再 `adb exec-out screencap -p > x.png`；控件坐标用 `uiautomator dump` 拿。
    别去截 Windows 桌面/窗口当 App 截图（会截到盖在上面的浏览器）。
+8. **封面 `Bitmap` 绝不手动 `recycle()`**（2026-12-24 真机闪退根因）：封面位图由全局 `FoodCoverCache`（8MB `LruCache`）共享，且被 Compose `GraphicsLayer`/`BitmapPainter` 绘制列表引用。以前在 `onDispose`/换图时手动 `recycle()` 会让缓存残留已回收位图，下一帧抛 `Canvas: trying to use a recycled bitmap`（1.0.2 起就有，只在有 `coverUri` 的数据上出现，示例菜无封面测不出）。规则：封面位图只交给 LRU + GC 管理；取缓存走 `FoodCoverCache.getUsable()`（`sizeOf` 用 `width*height*4`，不能用会随回收归零的 `byteCount`）。回归测试见 `FoodCoverLifecycleTest`（宿主 Activity 在 `app/src/debug/`）。
+9. **插着真机时别跑 `connectedDebugAndroidTest`**：它会在所有连接设备上跑并默认卸载目标 App——真机会被清空全部数据！改跑 `assembleDebug assembleDebugAndroidTest` 后手动 `adb -s emulator-5554 install -r` + `adb -s emulator-5554 shell am instrument`（每条 `adb` 显式带 `-s` 指定设备）。
 
 ## 6. 交付纪律
 
