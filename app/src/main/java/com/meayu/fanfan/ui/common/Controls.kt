@@ -1,6 +1,7 @@
 package com.meayu.fanfan.ui.common
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -30,14 +31,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.meayu.fanfan.domain.Copy
+import com.meayu.fanfan.ui.theme.AppMotion
+import com.meayu.fanfan.ui.theme.AppShape
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
@@ -71,7 +79,9 @@ fun FanfanSlider(
     val scheme = MaterialTheme.colorScheme
     val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
     var widthPx by remember { mutableStateOf(1) }
+    var dragging by remember { mutableStateOf(false) }
     val thumbInsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+    val reduced = LocalReduceMotion.current
 
     fun snap(raw: Float): Float {
         val f = raw.coerceIn(0f, 1f)
@@ -85,7 +95,18 @@ fun FanfanSlider(
         return snap((x - thumbInsetPx) / usable)
     }
 
-    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val targetFraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    // 点按跳转时轨道与拇指平滑滑到新档，不瞬移；拖动时直接跟手（tween 120ms 足够短）。
+    val fraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = tween(durationMillis = if (reduced) 0 else 120, easing = AppMotion.Standard),
+        label = "sliderFraction",
+    )
+    val thumbScale by animateFloatAsState(
+        targetValue = if (dragging && !reduced) 1.18f else 1f,
+        animationSpec = tween(durationMillis = if (reduced) 0 else 120, easing = AppMotion.Standard),
+        label = "sliderThumb",
+    )
 
     Box(
         modifier = modifier
@@ -98,16 +119,20 @@ fun FanfanSlider(
             }
             .pointerInput(valueRange, steps, enabled) {
                 if (!enabled) return@pointerInput
-                detectHorizontalDragGestures { change, _ ->
+                detectHorizontalDragGestures(
+                    onDragStart = { dragging = true },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false },
+                ) { change, _ ->
                     change.consume()
                     onValueChange(xToValue(change.position.x))
                 }
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val thumbR = 11.dp.toPx()
-            val start = thumbR
-            val end = size.width - thumbR
+            val thumbR = 11.dp.toPx() * thumbScale
+            val start = 11.dp.toPx()
+            val end = size.width - 11.dp.toPx()
             val usable = (end - start).coerceAtLeast(1f)
             val cy = size.height / 2f
             val trackH = 8.dp.toPx()
@@ -225,15 +250,15 @@ private fun SignBar(
     val dark = scheme.background.luminance() < 0.5f
     val shape = RoundedCornerShape(percent = 50)
     val top = when {
-        raised && dark -> Color(0xFF5C3542)
+        raised && dark -> Color(0xFF6A3B4C)
         raised -> Color(0xFFFFFCFA)
-        dark -> Color(0xFF4B2C37)
+        dark -> Color(0xFF3B232E)
         else -> Color(0xFFFCE0E9)
     }
     val bottom = when {
-        raised && dark -> Color(0xFF422632)
+        raised && dark -> Color(0xFF4E2B3A)
         raised -> Color(0xFFF2BDCF)
-        dark -> Color(0xFF3B222D)
+        dark -> Color(0xFF2E1C25)
         else -> Color(0xFFEBAFC3)
     }
     val borderColor = when {
@@ -262,7 +287,7 @@ private fun SignBar(
         if (swirl && filled) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(14.dp))
-                SwirlMark(Modifier.size(swirlSize), tint = if (dark) scheme.primary else Color(0xFF8E3A55))
+                SwirlMark(Modifier.size(swirlSize), tint = if (dark) Color(0xFFFFDCE8) else Color(0xFF8E3A55))
                 Spacer(Modifier.height(6.dp))
                 Box(
                     Modifier
@@ -321,6 +346,53 @@ fun SignBarsHero(modifier: Modifier = Modifier, compact: Boolean = false) {
     }
 }
 
+/**
+ * 小厨房空态插画：餐盖 + 蒸汽 + 底盘，纯代码绘制，颜色取自 colorScheme 自适应明暗。
+ * 与首页的「三支签」区分开，让空态一眼能读出「厨房」而不是复用抽签符号。
+ */
+@Composable
+fun KitchenEmptyHero(modifier: Modifier = Modifier, compact: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
+    val fill = if (dark) Color(0xFF7A4457) else scheme.primaryContainer
+    val steam = if (dark) Color(0xFFE8A4BE) else scheme.secondary
+    val w = if (compact) 104.dp else 132.dp
+    val h = if (compact) 96.dp else 120.dp
+    Canvas(modifier.size(w, h)) {
+        val cx = size.width / 2f
+        val r = size.width * 0.34f
+        val domeBaseY = size.height * 0.72f
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        // 三道蒸汽
+        listOf(-0.34f, 0f, 0.34f).forEachIndexed { i, dx ->
+            val x = cx + r * dx
+            val topY = size.height * (0.10f + (i % 2) * 0.05f)
+            drawLine(
+                color = steam,
+                start = Offset(x, topY),
+                end = Offset(x + 3.dp.toPx(), domeBaseY - r - 10.dp.toPx()),
+                strokeWidth = 2.4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+        // 半圆餐盖
+        val domeTopLeft = Offset(cx - r, domeBaseY - r)
+        val domeSize = Size(r * 2f, r * 2f)
+        drawArc(fill, 180f, 180f, useCenter = true, topLeft = domeTopLeft, size = domeSize)
+        drawArc(scheme.primary, 180f, 180f, useCenter = false, topLeft = domeTopLeft, size = domeSize, style = stroke)
+        // 顶钮
+        val knob = Offset(cx, domeBaseY - r - 4.dp.toPx())
+        drawCircle(fill, 5.dp.toPx(), knob)
+        drawCircle(scheme.primary, 5.dp.toPx(), knob, style = stroke)
+        // 底盘
+        val plateW = size.width * 0.84f
+        val plateH = 8.dp.toPx()
+        val plateTopLeft = Offset(cx - plateW / 2f, domeBaseY)
+        drawRoundRect(fill, plateTopLeft, Size(plateW, plateH), CornerRadius(plateH / 2f))
+        drawRoundRect(scheme.primary, plateTopLeft, Size(plateW, plateH), CornerRadius(plateH / 2f), style = stroke)
+    }
+}
+
 /** 抽签等待动效：签条轻晃 + 原地漩涡转动（~600ms，可跳过；减少动态时静止）。 */
 @Composable
 fun SignShuffleHero(modifier: Modifier = Modifier) {
@@ -350,7 +422,7 @@ fun SignShuffleHero(modifier: Modifier = Modifier) {
                     .size(28.dp)
                     .offset(y = (-8).dp)
                     .graphicsLayer { rotationZ = if (reduce) 0f else spin },
-                tint = if (scheme.background.luminance() < 0.5f) scheme.primary else Color(0xFF8E3A55),
+                tint = if (scheme.background.luminance() < 0.5f) Color(0xFFFFDCE8) else Color(0xFF8E3A55),
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -360,15 +432,56 @@ fun SignShuffleHero(modifier: Modifier = Modifier) {
     }
 }
 
-/** 带撤销的提示条：固定 5 秒（Indefinite + 超时 dismiss），返回 ActionPerformed 表示用户点了撤销。 */
+/** 滑块数值徽标：跟在标题右侧，手指滑动时数值不遮挡。 */
+@Composable
+fun SliderValueBadge(text: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = AppShape.Capsule,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** 按压轻微缩放：所有胶囊控件共用，减少动态时直接落位。 */
+@Composable
+fun pressScale(interaction: androidx.compose.foundation.interaction.MutableInteractionSource, pressedScale: Float = 0.96f): Float {
+    val pressed by interaction.collectIsPressedAsState()
+    val reduceMotion = LocalReduceMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) pressedScale else 1f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else AppMotion.PRESS_MS, easing = AppMotion.Standard),
+        label = "pressScale",
+    )
+    return scale
+}
+
+/** 带撤销的提示条：固定 3.5 秒（原来 5 秒太黏），返回 ActionPerformed 表示用户点了撤销。 */
 suspend fun SnackbarHostState.showUndoSnackbar(
     message: String,
     actionLabel: String,
-    timeoutMs: Long = 5000L,
+    timeoutMs: Long = AppMotion.UNDO_MS,
+): SnackbarResult? = showFeedbackSnackbar(message, actionLabel, timeoutMs)
+
+/**
+ * 轻反馈胶囊：不带操作时 2.2 秒自动消失、带撤销时 3.5 秒。
+ * ShowSnackbar 默认 Short 是 4 秒、带 action 还会变成 Indefinite，对「已记下」这类轻反馈都太长。
+ */
+suspend fun SnackbarHostState.showFeedbackSnackbar(
+    message: String,
+    actionLabel: String? = null,
+    timeoutMs: Long = if (actionLabel == null) AppMotion.FEEDBACK_MS else AppMotion.UNDO_MS,
 ): SnackbarResult? {
     val result = withTimeoutOrNull(timeoutMs) {
         showSnackbar(message = message, actionLabel = actionLabel, duration = SnackbarDuration.Indefinite)
     }
-    if (result == null) currentSnackbarData?.dismiss()
-    return result
+    if (result == null && currentSnackbarData?.visuals?.message == message) {
+        currentSnackbarData?.dismiss()
+    }
+    return result ?: SnackbarResult.Dismissed
 }

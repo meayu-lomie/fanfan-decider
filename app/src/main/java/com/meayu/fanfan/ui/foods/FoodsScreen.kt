@@ -1,5 +1,7 @@
 package com.meayu.fanfan.ui.foods
 
+import com.meayu.fanfan.ui.common.showFeedbackSnackbar
+
 import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
@@ -73,7 +76,7 @@ fun FoodsScreen(
 
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showFeedbackSnackbar(msg)
         vm.clearMessage()
     }
 
@@ -271,7 +274,12 @@ fun FoodsScreen(
                                 translationY = (1f - p) * 8f
                             },
                         ) {
-                            FoodRow(food = food, onEdit = { onEdit(food.id) }, onAddToKitchen = { vm.addToKitchen(food) })
+                            FoodRow(
+                                food = food,
+                                inKitchen = food.name in state.kitchenNames,
+                                onEdit = { onEdit(food.id) },
+                                onAddToKitchen = { vm.addToKitchen(food) },
+                            )
                         }
                         Spacer(Modifier.height(8.dp))
                     }
@@ -284,7 +292,12 @@ fun FoodsScreen(
 }
 
 @Composable
-private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) {
+private fun FoodRow(
+    food: Food,
+    inKitchen: Boolean,
+    onEdit: () -> Unit,
+    onAddToKitchen: () -> Unit,
+) {
     FanfanCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -330,7 +343,8 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
                     MetaTag(text = food.category)
                     if (food.kind == FoodKind.BRAND) {
                         Spacer(Modifier.width(4.dp))
-                        MetaTag(text = Copy.BRAND_TAG)
+                        // 「店」是类型标记，不是分类：用次要容器色拉开，避免和分类胶囊同权。
+                        MetaTag(text = Copy.BRAND_TAG, secondary = true)
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -342,15 +356,15 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
                     )
                 }
             }
-            // 行尾只留一个小图标：每行重复「进小厨房」文字链太吵；文案在 contentDescription 里
+            // 行尾「加进小厨房」：未加入 = +，已加入 = ✓，不再和底栏「小厨房」撞图标。
             com.meayu.fanfan.ui.common.GlassIconButton(
                 onClick = onAddToKitchen,
                 size = 38.dp,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_kitchen),
-                    contentDescription = Copy.ADD_TO_KITCHEN,
-                    tint = MaterialTheme.colorScheme.primary,
+                    imageVector = if (inKitchen) Icons.Filled.Check else Icons.Filled.Add,
+                    contentDescription = if (inKitchen) Copy.alreadyInKitchenText(food.name) else Copy.ADD_TO_KITCHEN,
+                    tint = if (inKitchen) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -359,15 +373,18 @@ private fun FoodRow(food: Food, onEdit: () -> Unit, onAddToKitchen: () -> Unit) 
 }
 
 @Composable
-private fun MetaTag(text: String) {
+private fun MetaTag(text: String, secondary: Boolean = false) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (secondary) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         modifier = Modifier
             .clip(AppShape.Capsule)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(
+                if (secondary) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerLow,
+            )
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }

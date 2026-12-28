@@ -4,19 +4,16 @@ import android.provider.Settings
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import com.meayu.fanfan.ui.theme.AppMotion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -63,14 +60,24 @@ private data class TabItem(
 )
 
 private val tabs = listOf(
-    TabItem("home", Copy.TAB_HOME) { Icon(Icons.Filled.Home, contentDescription = Copy.TAB_HOME) },
-    TabItem("foods", Copy.TAB_FOODS) { Icon(Icons.Filled.List, contentDescription = Copy.TAB_FOODS) },
+    TabItem("home", Copy.TAB_HOME) { Icon(painterResource(R.drawable.ic_home), contentDescription = Copy.TAB_HOME) },
+    TabItem("foods", Copy.TAB_FOODS) { Icon(painterResource(R.drawable.ic_foods), contentDescription = Copy.TAB_FOODS) },
     TabItem("kitchen", Copy.TAB_KITCHEN) { Icon(painterResource(R.drawable.ic_kitchen), contentDescription = Copy.TAB_KITCHEN) },
-    TabItem("history", Copy.TAB_HISTORY) { Icon(Icons.Filled.DateRange, contentDescription = Copy.TAB_HISTORY) },
-    TabItem("settings", Copy.TAB_SETTINGS) { Icon(Icons.Filled.Settings, contentDescription = Copy.TAB_SETTINGS) },
+    TabItem("history", Copy.TAB_HISTORY) { Icon(painterResource(R.drawable.ic_history), contentDescription = Copy.TAB_HISTORY) },
+    TabItem("settings", Copy.TAB_SETTINGS) { Icon(painterResource(R.drawable.ic_settings), contentDescription = Copy.TAB_SETTINGS) },
 )
 
 val LocalSnackbarHostState = staticCompositionLocalOf<SnackbarHostState> { error("未提供") }
+
+/** 底栏同级页的 Fade Through：旧页先快速淡出，新页延迟一点带轻微缩放淡入，避免两层叠着闪。 */
+private fun fadeThroughEnter(ms: Int, delayMs: Int) =
+    fadeIn(tween(ms, delayMs, AppMotion.EmphasizedDecelerate)) +
+        scaleIn(
+            initialScale = AppMotion.TAB_IN_SCALE,
+            animationSpec = tween(ms, delayMs, AppMotion.EmphasizedDecelerate),
+        )
+
+private fun fadeThroughExit(ms: Int) = fadeOut(tween(ms, easing = AppMotion.Standard))
 
 @Composable
 fun FanfanRoot() {
@@ -82,9 +89,14 @@ fun FanfanRoot() {
     val animatorScale = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }
-    val enterMs = if (animatorScale == 0f) 0 else com.meayu.fanfan.ui.theme.AppMotion.QUICK_MS
-    val exitMs = if (animatorScale == 0f) 0 else com.meayu.fanfan.ui.theme.AppMotion.QUICK_MS
-    val pushMs = if (animatorScale == 0f) 0 else com.meayu.fanfan.ui.theme.AppMotion.PUSH_MS
+    val tabOut = if (animatorScale == 0f) 0 else AppMotion.TAB_OUT_MS
+    val tabIn = if (animatorScale == 0f) 0 else AppMotion.TAB_IN_MS
+    val tabInDelay = if (animatorScale == 0f) 0 else AppMotion.TAB_IN_DELAY_MS
+    val pushIn = if (animatorScale == 0f) 0 else AppMotion.PUSH_ENTER_MS
+    val pushOut = if (animatorScale == 0f) 0 else AppMotion.PUSH_EXIT_MS
+
+    val enterTab = fadeThroughEnter(tabIn, tabInDelay)
+    val exitTab = fadeThroughExit(tabOut)
 
     val showBottomBar = currentRoute?.startsWith("foodEdit") != true && currentRoute?.startsWith("kitchenEdit") != true
 
@@ -138,10 +150,10 @@ fun FanfanRoot() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner),
-            enterTransition = { fadeIn(tween(enterMs)) },
-            exitTransition = { fadeOut(tween(exitMs)) },
-            popEnterTransition = { fadeIn(tween(enterMs)) },
-            popExitTransition = { fadeOut(tween(exitMs)) },
+            enterTransition = { enterTab },
+            exitTransition = { exitTab },
+            popEnterTransition = { enterTab },
+            popExitTransition = { exitTab },
         ) {
             composable("home") {
                 HomeScreen(
@@ -163,10 +175,10 @@ fun FanfanRoot() {
                         defaultValue = -1L
                     },
                 ),
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
+                enterTransition = { slideInHorizontally(initialOffsetX = { it / 2 }, animationSpec = tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) + fadeIn(tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) },
+                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) + fadeOut(tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) },
+                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) + fadeIn(tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) },
+                popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 2 }, animationSpec = tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) + fadeOut(tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) },
             ) { entry ->
                 val foodId = entry.arguments?.getLong("foodId") ?: -1L
                 FoodEditScreen(
@@ -188,10 +200,10 @@ fun FanfanRoot() {
                         defaultValue = -1L
                     },
                 ),
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(pushMs)) + fadeIn(tween(enterMs)) },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(pushMs)) + fadeOut(tween(exitMs)) },
+                enterTransition = { slideInHorizontally(initialOffsetX = { it / 2 }, animationSpec = tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) + fadeIn(tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) },
+                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) + fadeOut(tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) },
+                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) + fadeIn(tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) },
+                popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 2 }, animationSpec = tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) + fadeOut(tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) },
             ) { entry ->
                 val dishId = entry.arguments?.getLong("dishId") ?: -1L
                 KitchenEditScreen(

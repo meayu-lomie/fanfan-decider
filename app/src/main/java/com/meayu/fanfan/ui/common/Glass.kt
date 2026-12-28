@@ -4,6 +4,7 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -94,6 +95,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.meayu.fanfan.domain.Copy
+import com.meayu.fanfan.ui.theme.AppMotion
 import com.meayu.fanfan.ui.theme.AppShape
 import com.meayu.fanfan.ui.theme.LocalPageBackdrop
 import com.meayu.fanfan.ui.theme.drawPageBackdrop
@@ -317,31 +319,18 @@ fun glassPopupRim(): Color {
     return Color.White.copy(alpha = if (dark) 0.18f else 0.35f)
 }
 
-/** 统一提示条：实色反色底（不透明），14dp 圆角，可带撤销按钮。 */
+/** 统一轻反馈胶囊：跟随主题的浅色实底 + 1dp 描边 + 轻投影，主色撤销；不再是黑底。 */
 @Composable
 fun GlassSnackbar(snackbarData: SnackbarData) {
-    val shape = RoundedCornerShape(AppShape.SM + 4.dp)
+    val scheme = MaterialTheme.colorScheme
     Snackbar(
         snackbarData = snackbarData,
-        modifier = Modifier.padding(horizontal = 8.dp),
-        shape = shape,
-        containerColor = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        actionColor = MaterialTheme.colorScheme.inversePrimary,
+        modifier = Modifier.padding(horizontal = 16.dp).shadow(6.dp, AppShape.Capsule),
+        shape = AppShape.Capsule,
+        containerColor = scheme.surface,
+        contentColor = scheme.onSurface,
+        actionColor = scheme.primary,
     )
-}
-
-/** 按压缩放：0.96，180ms 玻璃曲线；系统移除动画时直接落位。 */
-@Composable
-private fun pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.96f): Float {
-    val pressed by interaction.collectIsPressedAsState()
-    val reduceMotion = LocalReduceMotion.current
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduceMotion) pressedScale else 1f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180, easing = GlassEase),
-        label = "glassPress",
-    )
-    return scale
 }
 
 /** 主操作玻璃按钮（悬浮）：主色容器调玻璃底，按压轻微缩小。 */
@@ -558,7 +547,22 @@ fun RowScope.GlassDockItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val fg = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+    val scale = pressScale(interaction, pressedScale = 0.96f)
+    val pillColor by animateColorAsState(
+        targetValue = if (selected) scheme.primaryContainer else Color.Transparent,
+        animationSpec = tween(if (LocalReduceMotion.current) 0 else AppMotion.QUICK_MS, easing = AppMotion.Standard),
+        label = "dockPill",
+    )
+    val pillBorder by animateColorAsState(
+        targetValue = if (selected) scheme.primary else Color.Transparent,
+        animationSpec = tween(if (LocalReduceMotion.current) 0 else AppMotion.QUICK_MS, easing = AppMotion.Standard),
+        label = "dockBorder",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        animationSpec = tween(if (LocalReduceMotion.current) 0 else AppMotion.QUICK_MS, easing = AppMotion.Standard),
+        label = "dockInk",
+    )
     Column(
         modifier = Modifier
             .weight(1f)
@@ -575,8 +579,10 @@ fun RowScope.GlassDockItem(
     ) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (selected) scheme.primaryContainer else Color.Transparent)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(AppShape.Capsule)
+                .background(pillColor)
+                .border(1.dp, pillBorder, AppShape.Capsule)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

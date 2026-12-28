@@ -78,6 +78,7 @@ import androidx.compose.runtime.setValue
 import com.meayu.fanfan.ui.theme.AppShape
 import com.meayu.fanfan.ui.common.scrollEdgeFade
 import com.meayu.fanfan.ui.common.showUndoSnackbar
+import com.meayu.fanfan.ui.common.showFeedbackSnackbar
 
 @Composable
 fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBrowseFoods: () -> Unit = {}) {
@@ -99,16 +100,16 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
         val msg = state.message ?: return@LaunchedEffect
         when {
             state.undoSealFood != null -> {
-                // 封印撤销：固定 5 秒可点「撤销」（原来默认 4 秒 Short）。
-                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                // 封印撤销：3.5 秒可点「撤销」。
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO)
                 if (result == SnackbarResult.ActionPerformed) vm.undoSeal() else vm.clearUndoSeal()
             }
             state.undoRatingRecordId != null -> {
-                // 评价同样给 5 秒反悔窗口：误触“不想再吃”会直接影响推荐权重。
-                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                // 评价给 3.5 秒反悔窗口：误触“不想再吃”会直接影响推荐权重。
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO)
                 if (result == SnackbarResult.ActionPerformed) vm.undoRating() else vm.clearUndoRating()
             }
-            else -> snackbar.showSnackbar(msg)
+            else -> snackbar.showFeedbackSnackbar(msg)
         }
         vm.consumeMessage()
     }
@@ -153,15 +154,16 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             Spacer(Modifier.height(16.dp))
             // 餐次与筛选收进同一张控制卡：两排 chip 直接铺在渐变上时分组感很弱，
             // 小标题像散落的说明文字。包进卡片后与结果卡同一层级——先设参数，再出结果。
-            // 互斥仍在分组里说清楚：清淡和能吃辣同属口味，点一个另一个自动取消。
+            // 互斥仍在分组里说清楚：清淡和能吃辣同属口味，点一个另一个自动取消；
+            // 「随便」是重置项，用中性色 + 竖线分隔，不再是和三个口味并列的第四种口味。
             FanfanCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Eyebrow(Copy.HOME_MEAL_TITLE)
-                    Spacer(Modifier.height(6.dp))
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    com.meayu.fanfan.ui.common.SectionLabel(Copy.HOME_MEAL_TITLE)
+                    Spacer(Modifier.height(4.dp))
                     MealSelector(selected = state.mealBit, onSelect = vm::selectMeal)
-                    Spacer(Modifier.height(10.dp))
-                    Eyebrow(Copy.HOME_FILTER_TITLE)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    com.meayu.fanfan.ui.common.SectionLabel(Copy.HOME_FILTER_TITLE)
+                    Spacer(Modifier.height(4.dp))
                     FilterRow(filters = state.filters, onToggle = vm::toggleFilter)
                 }
             }
@@ -273,7 +275,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             }
 
             if (state.phase == HomePhase.IDLE && state.hasFoods) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(12.dp))
                 com.meayu.fanfan.ui.common.GlassButton(
                     text = Copy.DECIDE_FOR_ME,
                     onClick = {
@@ -343,15 +345,6 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
 }
 
 @Composable
-private fun Eyebrow(text: String) {
-    Text(
-        text = text,
-        style = com.meayu.fanfan.ui.theme.eyebrowStyle(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
 private fun InfoChip(text: String, leading: @Composable (() -> Unit)? = null) {
     androidx.compose.material3.Surface(
         shape = AppShape.Capsule,
@@ -373,11 +366,12 @@ private fun InfoChip(text: String, leading: @Composable (() -> Unit)? = null) {
 }
 
 @Composable
-private fun PressFilterChip(selected: Boolean, onClick: () -> Unit, label: String) {
+private fun PressFilterChip(selected: Boolean, onClick: () -> Unit, label: String, neutral: Boolean = false) {
     com.meayu.fanfan.ui.common.SelectedChip(
         selected = selected,
         onClick = onClick,
         label = label,
+        neutral = neutral,
     )
 }
 
@@ -412,27 +406,37 @@ private fun FilterRow(filters: com.meayu.fanfan.domain.FilterSelection, onToggle
         FilterChipType.LIGHT to Copy.FILTER_LIGHT,
         FilterChipType.SPICY to Copy.FILTER_SPICY,
         FilterChipType.CHEAP to Copy.FILTER_CHEAP,
-        FilterChipType.ANY to Copy.FILTER_ANY,
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         chips.forEach { (type, label) ->
             val selected = when (type) {
                 FilterChipType.LIGHT -> filters.light
                 FilterChipType.SPICY -> filters.spicy
                 FilterChipType.CHEAP -> filters.cheap
-                FilterChipType.ANY -> filters.any
+                FilterChipType.ANY -> false
             }
-            PressFilterChip(
-                selected = selected,
-                onClick = { onToggle(type) },
-                label = label,
-            )
+            PressFilterChip(selected = selected, onClick = { onToggle(type) }, label = label)
         }
+        Spacer(Modifier.width(4.dp))
+        Box(
+            Modifier
+                .width(1.dp)
+                .height(22.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
+        Spacer(Modifier.width(4.dp))
+        PressFilterChip(
+            selected = filters.any,
+            onClick = { onToggle(FilterChipType.ANY) },
+            label = Copy.FILTER_ANY,
+            neutral = true,
+        )
     }
 }
 
@@ -452,7 +456,7 @@ private fun IdleHint(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             com.meayu.fanfan.ui.common.SignBarsHero()
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = Copy.HOME_EMPTY_DECIDE,
                 style = MaterialTheme.typography.bodyMedium,

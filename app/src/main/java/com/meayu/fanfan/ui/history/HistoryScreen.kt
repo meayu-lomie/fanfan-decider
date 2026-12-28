@@ -65,17 +65,17 @@ fun HistoryScreen(
     var deleteTarget by remember { mutableStateOf<Long?>(null) }
     val snackbar = com.meayu.fanfan.ui.LocalSnackbarHostState.current
 
-    // 删除记录 / 改评价后的撤销：Snackbar 固定 5 秒（其他错误提示仍走列表顶部错误卡）
+    // 删除记录 / 改评价后的撤销：Snackbar 3.5 秒（其他错误提示仍走列表顶部错误卡）
     LaunchedEffect(state.message, state.canUndoDelete, state.canUndoRating) {
         val msg = state.message ?: return@LaunchedEffect
         when {
             state.canUndoDelete -> {
-                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO)
                 if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoDeleteRecord()
                 vm.consumeMessage()
             }
             state.canUndoRating -> {
-                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+                val result = snackbar.showUndoSnackbar(msg, Copy.UNDO)
                 if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoRating() else vm.consumeMessage()
             }
         }

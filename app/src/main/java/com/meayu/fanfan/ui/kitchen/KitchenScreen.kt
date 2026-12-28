@@ -1,5 +1,7 @@
 package com.meayu.fanfan.ui.kitchen
 
+import com.meayu.fanfan.ui.common.showFeedbackSnackbar
+
 import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -66,10 +68,10 @@ fun KitchenScreen(
     LaunchedEffect(state.message, state.canUndoCook) {
         val msg = state.message ?: return@LaunchedEffect
         if (state.canUndoCook) {
-            val result = snackbarHostState.showUndoSnackbar(msg, Copy.UNDO, timeoutMs = 5000L)
+            val result = snackbarHostState.showUndoSnackbar(msg, Copy.UNDO)
             if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoCook() else vm.clearMessage()
         } else {
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.showFeedbackSnackbar(msg)
             vm.clearMessage()
         }
     }
@@ -94,12 +96,18 @@ fun KitchenScreen(
                     subtitle = Copy.KITCHEN_SUBTITLE,
                     modifier = Modifier.weight(1f),
                 )
-                com.meayu.fanfan.ui.common.GlassButton(
-                    text = Copy.ADD,
-                    onClick = onAdd,
-                    height = 42.dp,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                )
+                // 空态已有「添加第一道」主按钮，此时再放一个「+ 添加」会分散注意力
+                val showHeaderAdd = state.stats.totalDishes > 0 ||
+                    state.query.isNotBlank() ||
+                    state.chefFilter != KitchenChefFilter.ALL
+                if (showHeaderAdd) {
+                    com.meayu.fanfan.ui.common.GlassButton(
+                        text = Copy.ADD,
+                        onClick = onAdd,
+                        height = 42.dp,
+                        icon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -236,13 +244,19 @@ fun KitchenScreen(
 
             Spacer(Modifier.height(8.dp))
             if (state.items.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // 居中范围扣掉悬浮底栏，空态重心才落在可见区域正中
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(bottom = com.meayu.fanfan.ui.common.LocalDockInset.current),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         if (state.query.isBlank() && state.chefFilter == KitchenChefFilter.ALL) {
-                            com.meayu.fanfan.ui.common.SignBarsHero(compact = true, modifier = Modifier.padding(bottom = 8.dp))
+                            com.meayu.fanfan.ui.common.KitchenEmptyHero(modifier = Modifier.padding(bottom = 8.dp))
                         } else {
                             Icon(
                                 imageVector = Icons.Filled.Search,

@@ -88,6 +88,8 @@ class FoodEditViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCategory(value: String) = update { it.copy(category = value) }
 
+    fun setMealTypes(bits: Int) = update { it.copy(mealTypes = bits) }
+
     fun toggleMeal(bit: Int) = update { draft ->
         val next = if ((draft.mealTypes and bit) != 0) {
             draft.mealTypes and bit.inv()

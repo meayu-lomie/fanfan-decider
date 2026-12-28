@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 实心齿轮：与底栏其余实心图标保持同一视觉重量（Material 的 Filled.Settings 实际是细线齿轮） -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M10.4,1.6h3.2v3.7h-3.2z M10.4,18.7h3.2v3.7h-3.2z M1.6,10.4h3.7v3.2H1.6z M18.7,10.4h3.7v3.2h-3.7z M17.4,4.8l1.8,1.8 -2.4,2.4 -1.8,-1.8z M19.2,17.4l-1.8,1.8 -2.4,-2.4 1.8,-1.8z M6.6,19.2l-1.8,-1.8 2.4,-2.4 1.8,1.8z M4.8,6.6l1.8,-1.8 2.4,2.4 -1.8,1.8z M12,3.5a8.5,8.5 0,1 1,-0.01 0z M12,8.8a3.2,3.2 0,1 0,0.01 0z" />
+</vector>

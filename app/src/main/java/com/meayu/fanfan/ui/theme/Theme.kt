@@ -1,6 +1,7 @@
 package com.meayu.fanfan.ui.theme
 
 import android.app.Activity
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -206,16 +207,31 @@ val FanfanShapes = Shapes(
 val AppFieldShape = RoundedCornerShape(14.dp)
 
 /**
- * 动效时长（照抄 dsh-go AppMotion）：按压 90 / 淡入 160 / 转场 300。
- * 弹簧沿用 Compose 的 DampingRatioNoBouncy（零回弹），与 Apple 0 回弹同档。
+ * 动效时长与曲线（M3 Motion tokens）：
+ * - 底栏同级页 = Fade Through：退出 100ms Standard，进入 250ms EmphasizedDecelerate 延迟 90ms + 0.96→1 缩放；
+ * - 编辑页压栈 = Shared Axis X：进入 320ms 减速 / 退出 180ms 加速，进出时长不对称，去掉生硬感；
+ * - 提示条 = 轻反馈 2.2s / 带撤销 3.5s（长于读+点的时间，又不至于挂着不走）。
+ * 系统动画比例为 0 时全部落位（见 FanfanRoot）。
  */
 object AppMotion {
     const val PRESS_MS = 90
     const val QUICK_MS = 180
     const val PUSH_MS = 240
+    const val TAB_OUT_MS = 100
+    const val TAB_IN_MS = 250
+    const val TAB_IN_DELAY_MS = 90
+    const val TAB_IN_SCALE = 0.96f
+    const val PUSH_ENTER_MS = 320
+    const val PUSH_EXIT_MS = 180
     const val STAGGER_MS = 30
     const val STAGGER_LIMIT = 8
     const val RISE_DP = 8f
+    const val FEEDBACK_MS = 2200L
+    const val UNDO_MS = 3500L
+
+    val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+    val Standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 }
 
 /** 分区眉题（dsh-go AppType.eyebrow）：12sp + 600 + 字距 0.8。字体跟随当前排版。 */

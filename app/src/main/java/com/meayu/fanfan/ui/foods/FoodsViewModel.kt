@@ -25,6 +25,7 @@ data class FoodsUiState(
     val items: List<Food> = emptyList(),
     val total: Int = 0,
     val categoryCounts: Map<String, Int> = emptyMap(),
+    val kitchenNames: Set<String> = emptySet(),
     val message: String? = null,
 )
 
@@ -42,9 +43,16 @@ class FoodsViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            combine(repo.observeAll(), query, category, tab) { foods, q, c, t ->
-                Quad(foods, q, c, t)
-            }.collect { (foods, q, c, t) ->
+            // 先合并两张表，再复用四路 Quad combine（combine 五路重载在类型推断上不稳定）
+            combine(
+                combine(repo.observeAll(), kitchenRepo.observeAll()) { foods, dishes ->
+                    Pair(foods, dishes.map { it.name }.toSet())
+                },
+                query,
+                category,
+                tab,
+            ) { pair, q, c, t -> Quad(pair, q, c, t) }.collect { (pair, q, c, t) ->
+                val (foods, kitchenNames) = pair
                 val filtered = filterFoods(foods, q, c, t)
 
                 _state.update {
@@ -52,6 +60,7 @@ class FoodsViewModel(app: Application) : AndroidViewModel(app) {
                         items = filtered,
                         total = foods.size,
                         categoryCounts = foods.groupingBy { it.category }.eachCount(),
+                        kitchenNames = kitchenNames,
                         query = q,
                         category = c,
                         tab = t,

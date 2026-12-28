@@ -1,5 +1,7 @@
 package com.meayu.fanfan.ui.settings
 
+import com.meayu.fanfan.ui.common.showFeedbackSnackbar
+
 import com.meayu.fanfan.BuildConfig
 import com.meayu.fanfan.domain.Copy
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +61,7 @@ import androidx.compose.runtime.setValue
 import com.meayu.fanfan.ui.theme.AppShape
 import com.meayu.fanfan.ui.common.SelectedChip
 import com.meayu.fanfan.ui.common.GlassField
+import com.meayu.fanfan.ui.common.SliderValueBadge
 import com.meayu.fanfan.ui.common.scrollEdgeFade
 
 @Composable
@@ -121,7 +124,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
     LaunchedEffect(message) {
         message?.let {
-            snackbar.showSnackbar(it)
+            snackbar.showFeedbackSnackbar(it)
             vm.consumeMessage()
         }
     }
@@ -592,26 +595,9 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 }
 
 @Composable
-private fun SliderValueBadge(text: String) {
-    // 滑杆数值以前只在标题里，手指一挡就看不见。现在数值跟在标题右边的小徽标里，
-    // 滑的时候标题和数值都在视线里，不用松手看。
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = AppShape.Capsule,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
 private fun SectionTitle(text: String) {
-    Spacer(Modifier.height(14.dp))
-    com.meayu.fanfan.ui.common.SectionLabel(text)
     Spacer(Modifier.height(8.dp))
+    com.meayu.fanfan.ui.common.SectionLabel(text)
+    Spacer(Modifier.height(6.dp))
 }
 

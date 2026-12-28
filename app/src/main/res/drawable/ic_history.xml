@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 实心日历：与底栏其余实心图标同一视觉重量 -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M6.5,2.5h2.2v3.2H6.5z M15.3,2.5h2.2v3.2h-2.2z M4,5.2h16a1.8,1.8 0,0 1,1.8 1.8v12.2a1.8,1.8 0,0 1,-1.8 1.8H4a1.8,1.8 0,0 1,-1.8 -1.8V7A1.8,1.8 0,0 1,4 5.2z M7.2,11.2h2.4v2.4H7.2z M10.8,11.2h2.4v2.4h-2.4z M14.4,11.2h2.4v2.4h-2.4z M7.2,15h2.4v2.4H7.2z M10.8,15h2.4v2.4h-2.4z" />
+</vector>

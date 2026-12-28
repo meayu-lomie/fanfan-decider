@@ -1,5 +1,7 @@
 package com.meayu.fanfan.ui.kitchen
 
+import com.meayu.fanfan.ui.common.showFeedbackSnackbar
+
 import com.meayu.fanfan.domain.Copy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,7 +64,7 @@ fun KitchenEditScreen(
     LaunchedEffect(done) { if (done) onBack() }
     LaunchedEffect(message) {
         val msg = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showFeedbackSnackbar(msg)
     }
 
     val backdrop = com.meayu.fanfan.ui.common.rememberGlassBackdrop()

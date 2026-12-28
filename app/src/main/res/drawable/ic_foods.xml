@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 食物库图标：三条实心圆头横杠，与其余实心底栏图标保持同一视觉重量 -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3.5,5.1h17a1.8,1.8 0,0 1,0 3.6h-17a1.8,1.8 0,0 1,0 -3.6z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3.5,10.2h13a1.8,1.8 0,0 1,0 3.6h-13a1.8,1.8 0,0 1,0 -3.6z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3.5,15.3h17a1.8,1.8 0,0 1,0 3.6h-17a1.8,1.8 0,0 1,0 -3.6z" />
+</vector>

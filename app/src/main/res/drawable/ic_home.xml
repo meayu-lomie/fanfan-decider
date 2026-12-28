@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 实心房子：底栏五个图标全部走同一套自绘实心矢量，视觉重量一致 -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12,2.8L2.6,10.6a1.4,1.4 0,0 0,0.9 2.5h1.3v6.7a1.4,1.4 0,0 0,1.4 1.4h11.6a1.4,1.4 0,0 0,1.4 -1.4v-6.7h1.3a1.4,1.4 0,0 0,0.9 -2.5L12,2.8z M9.8,13.2h4.4v6h-4.4z" />
+</vector>
