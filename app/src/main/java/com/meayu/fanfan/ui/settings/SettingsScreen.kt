@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,7 +47,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -211,7 +214,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
 
             Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.NICKNAME_TITLE)
             GlassField(
                 value = nickname ?: "",
@@ -225,7 +228,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             )
 
             Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.TASTE_TITLE)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -333,7 +336,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
 
             Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.RECOMMEND_TITLE)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -374,7 +377,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
 
             Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.PUSH_TITLE)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -457,7 +460,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
 
             Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.PHOTO_SYNC_TITLE)
             Text(
                 text = Copy.PHOTO_SYNC_DESC,
@@ -539,7 +542,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             }
 
             Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.DATA_TITLE)
 
             com.meayu.fanfan.ui.common.GlassButton(
@@ -579,7 +582,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             )
 
             Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.ABOUT_TITLE)
 
             Text(
@@ -634,8 +637,8 @@ private fun SectionTitle(text: String) {
 
 
 /**
- * 主题卡（奶油手账预览）：用该主题纸面底色 + 贴纸卡块 + 草莓粉胶囊按钮画迷你预览，
- * 主题名用展示字（文楷）、副标用系统字；选中 = 1.5dp 主色描边，未选 = 1dp outlineVariant。
+ * 主题卡（邮票文具手账预览）：一本迷你摊开的小活页手账（左书脊装订环 + 方格页 + 小票根贴纸），
+ * 选中 = 1.5dp 主色描边 + 右上角小印章圆点。
  */
 @Composable
 private fun ThemeCard(
@@ -646,58 +649,87 @@ private fun ThemeCard(
 ) {
     val palette = com.meayu.fanfan.ui.theme.fanfanPalette(meta.color)
     val outline = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(AppShape.MD)
+    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = modifier
             .clip(cardShape)
             .background(palette.background)
             .border(
-                androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, outline),
+                androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, outline),
                 cardShape,
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(12.dp),
+            .padding(11.dp),
     ) {
-        // 迷你手账贴纸卡：纸面卡底 + 内圈贴纸边 + 主色小签条
+        // 迷你摊开手账
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                .background(palette.cardTint)
-                .border(1.dp, palette.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.CenterStart,
+                .height(64.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                // 左页
                 Box(
-                    Modifier
-                        .width(16.dp)
-                        .height(30.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                        .background(palette.primaryContainer)
-                        .border(1.dp, palette.primary, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
-                )
-                Box(
-                    Modifier
+                    modifier = Modifier
                         .weight(1f)
-                        .height(20.dp)
-                        .clip(AppShape.Capsule)
-                        .background(palette.primary),
-                )
+                        .height(58.dp)
+                        .background(palette.cardTint, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))
+                        .border(1.dp, palette.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))
+                        .padding(7.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .width(20.dp)
+                            .height(24.dp)
+                            .background(palette.primaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                            .border(1.5.dp, palette.primary, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
+                    )
+                }
+                // 右页
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(58.dp)
+                        .background(palette.surface, androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .border(1.dp, palette.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .padding(7.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.fillMaxWidth(0.85f).height(6.dp).background(palette.primary))
+                        Box(Modifier.fillMaxWidth(0.55f).height(4.dp).background(palette.outline))
+                    }
+                }
+            }
+            // 书脊装订环（5 个圆环压在中间缝上）
+            Column(
+                modifier = Modifier.height(52.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                repeat(4) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .background(palette.background, CircleShape)
+                            .border(1.4.dp, palette.outline, CircleShape),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            text = meta.label,
-            style = MaterialTheme.typography.titleSmall,
-            color = palette.onBackground,
-        )
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = meta.label,
+                fontFamily = com.meayu.fanfan.ui.theme.FanfanFonts.Display,
+                fontSize = 19.sp,
+                color = palette.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+            }
+        }
         Text(
             text = meta.desc,
             style = MaterialTheme.typography.bodySmall,

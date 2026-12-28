@@ -95,7 +95,7 @@ fun HistoryScreen(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(16.dp))
-            com.meayu.fanfan.ui.common.SingleStickHero()
+            com.meayu.fanfan.ui.home.ImageSticker(com.meayu.fanfan.R.drawable.sticker_ramen, height = 110.dp)
             Spacer(Modifier.height(12.dp))
             Text(
                 text = Copy.HISTORY_EMPTY,
@@ -104,7 +104,7 @@ fun HistoryScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(16.dp))
-            com.meayu.fanfan.ui.common.GlassButton(text = Copy.DECIDE_FOR_ME, onClick = onGoHome, height = 44.dp)
+            com.meayu.fanfan.ui.common.StampActionButton(text = Copy.DECIDE_FOR_ME, onClick = onGoHome, height = 48.dp)
         }
         return
     }
@@ -278,7 +278,7 @@ fun HistoryScreen(
                 val allCells = state.heatCells
                 val leadingBlanks = allCells.first().date.dayOfWeek.value - 1
                 val weekCount = (leadingBlanks + allCells.size + 6) / 7
-                FanfanCard(modifier = Modifier.fillMaxWidth()) {
+                com.meayu.fanfan.ui.common.FanfanCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(6.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -325,16 +325,24 @@ fun HistoryScreen(
                                             }
                                             val desc = Copy.heatCellDesc(cell.date.monthValue, cell.date.dayOfMonth, cell.count) +
                                                 if (selected) Copy.HEAT_SELECTED_SUFFIX else ""
+                                            val cellShape = androidx.compose.foundation.shape.CircleShape
+                                            val stampColor = when (cell.level) {
+                                                3 -> MaterialTheme.colorScheme.primary
+                                                2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)
+                                                1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+                                                else -> MaterialTheme.colorScheme.surface
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .aspectRatio(1f)
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(color)
+                                                    .padding(1.dp)
+                                                    .clip(cellShape)
+                                                    .background(stampColor)
                                                     .border(
-                                                        width = if (selected) 2.dp else 1.dp,
-                                                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
-                                                        shape = RoundedCornerShape(4.dp),
+                                                        width = if (selected) 2.dp else if (cell.level == 0) 1.dp else 1.2.dp,
+                                                        color = if (selected) MaterialTheme.colorScheme.onSurface else if (cell.level == 0) MaterialTheme.colorScheme.outline.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                                        shape = cellShape,
                                                     )
                                                     .clickable { vm.toggleHeatDay(cell.date) }
                                                     .semantics { contentDescription = desc },
@@ -364,9 +372,9 @@ fun HistoryScreen(
                                     Modifier
                                         .padding(horizontal = 2.dp)
                                         .size(12.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(legendColor)
-                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(if (level == 0) MaterialTheme.colorScheme.surface else legendColor)
+                                        .border(1.dp, if (level == 0) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
                                 )
                             }
                             Spacer(Modifier.width(6.dp))
@@ -404,11 +412,7 @@ fun HistoryScreen(
         state.groups.forEach { group ->
             item(key = "header_${group.dateLabel}") {
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    text = group.dateLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                com.meayu.fanfan.ui.common.JournalSectionTag(text = group.dateLabel)
                 Spacer(Modifier.height(8.dp))
             }
             itemsIndexed(group.rows, key = { _, row -> row.recordId }) { index, row ->
@@ -443,7 +447,7 @@ fun HistoryScreen(
 private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> Unit, onFoodClick: (() -> Unit)?) {
     // 统一用 FanfanCard 容器：与统计卡/热力卡/食物库行左右边缘完全对齐；
     // 删除按钮固定在第一行最右，评价胶囊三等分整行——每行长度一致，不再随菜名或选中勾号长短漂移。
-    FanfanCard(modifier = Modifier.fillMaxWidth()) {
+    com.meayu.fanfan.ui.common.FanfanCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(6.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -479,7 +483,8 @@ private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> 
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = row.foodName,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = com.meayu.fanfan.ui.theme.FanfanFonts.Display,
+                        fontSize = 22.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -525,7 +530,7 @@ private fun RatingChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = AppShape.Capsule
+    val shape = RoundedCornerShape(4.dp)
     val bg = if (selected) tone.container else MaterialTheme.colorScheme.surface
     val borderColor = if (selected) tone.border else MaterialTheme.colorScheme.outline
     val fg = if (selected) tone.fg else MaterialTheme.colorScheme.onSurface
@@ -534,7 +539,7 @@ private fun RatingChip(
             .height(44.dp)
             .clip(shape)
             .background(bg)
-            .border(if (selected) 1.5.dp else 1.dp, borderColor, shape)
+            .border(if (selected) 2.dp else 1.dp, borderColor, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.Center,

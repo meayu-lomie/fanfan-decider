@@ -206,201 +206,14 @@ fun fanfanSwitchColors() = SwitchDefaults.colors(
 /** 页面标题：主标题（展示字）+ 可选副标题，各页顶部统一入口。 */
 @Composable
 fun PageHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        if (subtitle != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    JournalPageHeader(title = title, subtitle = subtitle, modifier = modifier)
 }
 
-/** 分区小标题（替代 12sp 带字距的 eyebrow，更紧凑清晰）。 */
+/** 分区小标签：牛皮纸色条小签。 */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
+    JournalSectionTag(text = text, modifier = modifier)
 }
-/**
- * 漩涡纹小徽记（味签品牌元素）：两圈旋涡 + 底部印点。图标 v2 与首页插画共用这一个形状。
- */
-@Composable
-fun SwirlMark(modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val cy = h * 0.44f
-        val stroke = Stroke(width = (w * 0.085f).coerceAtLeast(1.5f), cap = StrokeCap.Round)
-        drawArc(
-            color = tint, startAngle = -90f, sweepAngle = 270f, useCenter = false,
-            topLeft = Offset(cx - w * 0.34f, cy - w * 0.34f),
-            size = Size(w * 0.68f, w * 0.68f), style = stroke,
-        )
-        drawArc(
-            color = tint, startAngle = 180f, sweepAngle = 250f, useCenter = false,
-            topLeft = Offset(cx - w * 0.18f, cy - w * 0.18f),
-            size = Size(w * 0.36f, w * 0.36f), style = stroke,
-        )
-        drawCircle(color = tint, radius = w * 0.065f, center = Offset(cx, cy))
-        drawCircle(color = tint, radius = w * 0.07f, center = Offset(cx, h * 0.9f))
-    }
-}
-
-/** 按当前主题选主视觉插画（1.3.0 起两套奶油手账：亮=hero_cup_cream，暗=hero_cup_dark）。 */
-@DrawableRes
-private fun cupHeroRes(theme: ThemeColor): Int = when (theme) {
-    ThemeColor.CREAM_DARK -> R.drawable.hero_cup_dark
-    else -> R.drawable.hero_cup_cream
-}
-
-/** 按当前主题选空态插画（hero_stick_cream / hero_stick_dark）。 */
-@DrawableRes
-private fun stickHeroRes(theme: ThemeColor): Int = when (theme) {
-    ThemeColor.CREAM_DARK -> R.drawable.hero_stick_dark
-    else -> R.drawable.hero_stick_cream
-}
-
-/**
- * 手账小胶带（和纸胶带装饰）：一小条斜贴的半透明软粉格胶带，点到为止不堆满。
- * 首页标题旁使用。
- */
-@Composable
-fun WashiTape(modifier: Modifier = Modifier) {
-    val palette = LocalAppColors.current
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Canvas(modifier.size(width = 46.dp, height = 18.dp).graphicsLayer { rotationZ = -14f }) {
-        val tapeColor = palette.primary.copy(alpha = if (isDark) 0.36f else 0.28f)
-        drawRoundRect(
-            color = tapeColor,
-            size = size,
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-        )
-        val stripe = Color(0xFFFFF6E8).copy(alpha = if (isDark) 0.30f else 0.65f)
-        var x = 4.dp.toPx()
-        while (x < size.width) {
-            drawLine(
-                color = stripe,
-                start = Offset(x, 0f),
-                end = Offset(x - 4.dp.toPx(), size.height),
-                strokeWidth = 1.2.dp.toPx(),
-            )
-            x += 7.dp.toPx()
-        }
-    }
-}
-
-/**
- * 味签主视觉「签筒抽起」手账贴纸插画（1.3.0 生图 + 透明底贴纸白边）。
- * 用在首页未抽时的主视觉区；compact 时缩小（抽签动效不直接用它，用 BambooShakeHero）。
- */
-@Composable
-fun SignBarsHero(modifier: Modifier = Modifier, compact: Boolean = false) {
-    val theme = LocalResolvedTheme.current
-    val w = if (compact) 116.dp else 206.dp
-    val h = if (compact) 152.dp else 268.dp
-    Image(
-        painter = painterResource(id = cupHeroRes(theme)),
-        contentDescription = null,
-        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-        modifier = modifier.size(width = w, height = h),
-    )
-}
-
-/**
- * 小尺寸「单支竹签 + 爱心小星」手账贴纸插画。
- * 用在空态与小尺寸位置（食物库 / 历史 / 小厨房空态、首页空菜单卡、评价卡收尾）。
- */
-@Composable
-fun SingleStickHero(modifier: Modifier = Modifier, compact: Boolean = false) {
-    val theme = LocalResolvedTheme.current
-    val w = if (compact) 84.dp else 112.dp
-    val h = if (compact) 92.dp else 124.dp
-    Image(
-        painter = painterResource(id = stickHeroRes(theme)),
-        contentDescription = null,
-        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-        modifier = modifier.size(width = w, height = h),
-    )
-}
-
-/**
- * 小厨房空态插画：手账贴纸风餐盖 + 蒸汽 + 底盘。
- * 先铺一圈奶油白贴纸边再画可可墨线，与全局贴纸语言一致。
- */
-@Composable
-fun KitchenEmptyHero(modifier: Modifier = Modifier, compact: Boolean = false) {
-    val scheme = MaterialTheme.colorScheme
-    val palette = LocalAppColors.current
-    val dark = scheme.background.luminance() < 0.5f
-    val fill = if (dark) lerp(scheme.primary, scheme.background, 0.55f) else scheme.primaryContainer
-    val ink = if (dark) scheme.primary else Color(0xFF6E4A38)
-    val sticker = if (dark) palette.floatTint else palette.stickerBorder
-    val w = if (compact) 108.dp else 136.dp
-    val h = if (compact) 100.dp else 124.dp
-    Canvas(modifier.size(w, h)) {
-        val cx = size.width / 2f
-        val r = size.width * 0.32f
-        val domeBaseY = size.height * 0.74f
-        val borderStroke = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-        val stickerStroke = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round)
-        val domeTopLeft = Offset(cx - r, domeBaseY - r)
-        val domeSize = Size(r * 2f, r * 2f)
-        val knob = Offset(cx, domeBaseY - r - 3.dp.toPx())
-        val plateW = size.width * 0.80f
-        val plateH = 11.dp.toPx()
-        val plateTopLeft = Offset(cx - plateW / 2f, domeBaseY - 2.dp.toPx())
-        val steamXs = listOf(-0.30f, 0f, 0.30f)
-
-        // 1) 贴纸白边层：把各部分的轮廓先描一圈奶油白，连成一个贴纸块
-        drawArc(sticker, 180f, 180f, useCenter = true, topLeft = domeTopLeft, size = domeSize, style = stickerStroke)
-        drawArc(sticker, 180f, 180f, useCenter = true, topLeft = domeTopLeft, size = domeSize)
-        drawCircle(sticker, 11.dp.toPx(), knob)
-        drawRoundRect(sticker, plateTopLeft, Size(plateW, plateH), CornerRadius(plateH / 2f))
-        steamXs.forEachIndexed { i, dx ->
-            val x = cx + r * dx
-            val topY = size.height * (0.06f + (i % 2) * 0.04f)
-            drawLine(sticker, Offset(x, topY), Offset(x, domeBaseY - r - 12.dp.toPx()), strokeWidth = 8.dp.toPx(), cap = StrokeCap.Round)
-        }
-
-        // 2) 主体填充
-        drawArc(fill, 180f, 180f, useCenter = true, topLeft = domeTopLeft, size = domeSize)
-        drawCircle(scheme.surface, 5.5.dp.toPx(), knob)
-        drawRoundRect(palette.cardTint, plateTopLeft, Size(plateW, plateH), CornerRadius(plateH / 2f))
-
-        // 3) 可可墨线描边 + 蒸汽
-        drawArc(ink, 180f, 180f, useCenter = false, topLeft = domeTopLeft, size = domeSize, style = borderStroke)
-        drawLine(ink, Offset(cx - r, domeBaseY), Offset(cx + r, domeBaseY), strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(ink, 5.5.dp.toPx(), knob, style = Stroke(width = 2.2.dp.toPx()))
-        drawRoundRect(ink, plateTopLeft, Size(plateW, plateH), CornerRadius(plateH / 2f), style = borderStroke)
-        steamXs.forEachIndexed { i, dx ->
-            val x = cx + r * dx
-            val topY = size.height * (0.06f + (i % 2) * 0.04f)
-            drawLine(
-                color = if (i == 1) scheme.primary else ink,
-                start = Offset(x, topY),
-                end = Offset(x, domeBaseY - r - 12.dp.toPx()),
-                strokeWidth = 2.4.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-        }
-        // 小爱心点缀
-        drawCircle(scheme.primary, 4.dp.toPx(), Offset(cx + r + 18.dp.toPx(), domeBaseY - r * 0.85f))
-    }
-}
-
 /**
  * 抽签等待动效（1.3.0）：三支竹签手绘风扇形轻摇（中签抽出），
  * 摇签时长（首页 ViewModel 计时）、点击跳过与减少动态逻辑全部不变。
@@ -478,15 +291,17 @@ private fun BambooShakeHero(
 /** 滑块数值徽标：跟在标题右侧，手指滑动时数值不遮挡。 */
 @Composable
 fun SliderValueBadge(text: String) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = AppShape.Capsule,
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(journalKraft(journalDark()))
+            .border(1.dp, journalEdge(journalDark()), RoundedCornerShape(4.dp))
+            .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

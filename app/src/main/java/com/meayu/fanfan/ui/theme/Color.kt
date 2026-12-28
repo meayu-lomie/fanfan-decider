@@ -38,8 +38,8 @@ data class ThemeMeta(
 )
 
 val THEME_ORDER: List<ThemeMeta> = listOf(
-    ThemeMeta(ThemeColor.CREAM, "奶油手账", "暖奶油纸 · 软粉", dark = false),
-    ThemeMeta(ThemeColor.CREAM_DARK, "可可夜", "深可可纸 · 奶油字", dark = true),
+    ThemeMeta(ThemeColor.CREAM, "奶油手账", "方格奶油纸 · 草莓粉", dark = false),
+    ThemeMeta(ThemeColor.CREAM_DARK, "可可夜", "深牛皮纸 · 奶油字", dark = true),
 )
 
 data class AppColors(
@@ -98,7 +98,7 @@ internal fun over(fg: Color, alpha: Float, bg: Color): Color = Color(
 )
 
 // ─── 奶油手账（cream · 亮 · 奶油纸 + 草莓软粉 + 可可墨）─────────────────────────
-private val CREAM_BASE = Color(0xFFFAF1E2)
+private val CREAM_BASE = Color(0xFFFAF3E4)
 private val CREAM_CARD = Color(0xFFFFFBF4)
 private val CREAM_FLOAT = Color(0xFFFFF9F0)
 private val CREAM_INK = Color(0xFF4A3226)
@@ -117,7 +117,7 @@ private val CREAM = AppColors(
     tertiaryContainer = Color(0xFFF9DCE2),
     onTertiaryContainer = Color(0xFF8A2540),
     inverseSurface = Color(0xFF4A3226),
-    inverseOnSurface = Color(0xFFFAF1E2),
+    inverseOnSurface = CREAM_BASE,
     inversePrimary = Color(0xFFF3A6B3),
     surfaceDim = Color(0xFFEFE2CC),
     surfaceBright = Color(0xFFFFFBF4),
@@ -133,8 +133,8 @@ private val CREAM = AppColors(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFF7DFDC),
     onErrorContainer = Color(0xFF7D2430),
-    backdropTop = Color(0xFFFBF3E5),
-    backdropBottom = Color(0xFFF6EBD8),
+    backdropTop = Color(0xFFFAF3E4),
+    backdropBottom = Color(0xFFF7EDDC),
     cardTint = CREAM_CARD,
     floatTint = CREAM_FLOAT,
     stickerBorder = Color(0xFFFFFFFF),

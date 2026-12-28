@@ -131,6 +131,10 @@ object Copy {
 
     // 首页
     const val HOME_GREETING_EMPTY = "味签"
+    // 1.3.1「邮票文具手账」页眉/票根装饰编号：只含编号与日期，不引英文句子
+    fun homeJournalNo(month: Int, day: Int) = "No.%02d-%02d".format(month, day)
+    fun resultTicketNo(month: Int, day: Int) = "No.%02d-%02d".format(month, day)
+    fun resultDateMeal(month: Int, day: Int, mealText: String) = "${month}月${day}日 · ${mealText}签"
     fun homeGreeting(nickname: String) = "味签，$nickname"
     const val HOME_MEAL_TITLE = "餐次"
     const val HOME_FILTER_TITLE = "口味筛选"

@@ -129,7 +129,7 @@ fun FanfanRoot() {
     val backdrop = rememberGlassBackdrop()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // 玻璃条 + 上下内边距 + 系统导航栏 = 被悬浮底栏盖住的高度，各页列表据此留避让
-    val dockInset = if (showBottomBar) GlassTokens.DOCK_HEIGHT + GlassTokens.DOCK_VERTICAL_PADDING * 2 else 0.dp
+    val dockInset = if (showBottomBar) 74.dp + 10.dp else 0.dp
 
     CompositionLocalProvider(
         LocalSnackbarHostState provides snackbar,
@@ -232,19 +232,12 @@ fun FanfanRoot() {
             .padding(bottom = if (showBottomBar) dockInset + navBottom + 8.dp else 8.dp),
     ) { snackbarData -> GlassSnackbar(snackbarData) }
     if (showBottomBar) {
-        GlassDock(
-            backdrop = backdrop,
+        com.meayu.fanfan.ui.common.JournalBookmarkBar(
+            currentRoute = currentRoute,
+            onSelect = { switchTab(it) },
+            tabs = tabs.map { it.route to it.label },
             modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            tabs.forEach { tab ->
-                GlassDockItem(
-                    selected = currentRoute == tab.route,
-                    onClick = { switchTab(tab.route) },
-                    icon = { tab.icon() },
-                    label = tab.label,
-                )
-            }
-        }
+        )
     }
     }
     }

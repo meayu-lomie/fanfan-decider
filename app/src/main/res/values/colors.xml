@@ -5,7 +5,7 @@
     <color name="window_background">#FBF3E5</color>
     <color name="ic_launcher_background">#F6E2C4</color>
     <!-- 桌面小组件（亮色奶油纸面）：底色/文字/描边/主按钮草莓粉/次按钮奶咖纸 -->
-    <color name="widget_background">#FFF9F0</color>
+    <color name="widget_background">#FFFBF1</color>
     <color name="widget_text">#4A3226</color>
     <color name="widget_text_secondary">#755543</color>
     <color name="widget_stroke">#E4D3BC</color>

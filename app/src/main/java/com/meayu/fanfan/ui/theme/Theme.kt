@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -180,9 +181,9 @@ object AppShape {
     /** 小圆角：封面缩略图、小标签、菜单项（嵌套在卡片内时 = 卡片圆角 − 内边距）。 */
     val SM = 10.dp
     /** 卡片默认圆角。 */
-    val MD = 18.dp
+    val MD = 10.dp
     /** 大容器/结果卡。 */
-    val LG = 24.dp
+    val LG = 12.dp
     /** 对话框、底部弹层。 */
     val XL = 28.dp
 }
@@ -257,19 +258,21 @@ val LocalAppColors = staticCompositionLocalOf<AppColors> { fanfanPalette(ThemeCo
 /** 当前解析后的主题（AUTO 已按系统明暗解析成奶油 / 可可夜）：插画按它选图。 */
 val LocalResolvedTheme = staticCompositionLocalOf<ThemeColor> { ThemeColor.CREAM }
 
-/** 画整页底色：纸面微渐变 + 极淡手账点阵纸纹（固定网格，零动画开销）。 */
+/** 画整页底色：手账纸底 + 24dp 细方格纸纹（固定网格，无动画开销）。 */
 fun DrawScope.drawPageBackdrop(b: PageBackdrop, area: Size = size) {
     drawRect(brush = Brush.verticalGradient(listOf(b.top, b.bottom)), size = area)
     val step = 24.dp.toPx()
-    val dotR = 0.8.dp.toPx()
-    val dotColor = b.bottom.copy(alpha = 0.85f)
-    var y = step / 2f
+    val dark = b.top.luminance() < 0.5f
+    val gridColor = if (dark) Color(0xFF322119) else Color(0xFFEFDFC5)
+    val sw = 1.dp.toPx() * 0.8f
+    var x = step
+    while (x < area.width) {
+        drawLine(color = gridColor, start = Offset(x, 0f), end = Offset(x, area.height), strokeWidth = sw)
+        x += step
+    }
+    var y = step
     while (y < area.height) {
-        var x = step / 2f
-        while (x < area.width) {
-            drawCircle(color = dotColor, radius = dotR, center = Offset(x, y))
-            x += step
-        }
+        drawLine(color = gridColor, start = Offset(0f, y), end = Offset(area.width, y), strokeWidth = sw)
         y += step
     }
 }

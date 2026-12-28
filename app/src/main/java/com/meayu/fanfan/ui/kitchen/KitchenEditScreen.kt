@@ -161,9 +161,7 @@ fun KitchenEditScreen(
             backdrop = backdrop,
             modifier = Modifier.align(Alignment.TopStart),
         ) {
-            TextButton(onClick = { vm.save() }) {
-                Text(Copy.SAVE, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            }
+            com.meayu.fanfan.ui.common.StampActionButton(text = Copy.SAVE, onClick = { vm.save() }, height = 38.dp, modifier = Modifier.padding(end = 4.dp))
             if (dishId > 0L) {
                 com.meayu.fanfan.ui.common.GlassIconButton(onClick = { confirmDelete = true }) {
                     Icon(Icons.Filled.Delete, contentDescription = Copy.DELETE, tint = MaterialTheme.colorScheme.error)

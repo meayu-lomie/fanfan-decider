@@ -125,45 +125,25 @@ fun Modifier.glass(
     val dark = scheme.background.luminance() < 0.5f
     val palette = LocalAppColors.current
     val fill = paperFillColor(card = card, cardTint = palette.cardTint, floatTint = palette.floatTint, tintOverride = tintOverride)
-    val borderColor = palette.outline.copy(alpha = if (dark) 0.70f else 0.55f)
-    val stickerColor = stickerRimColor(dark = dark, darkRim = palette.stickerBorder)
-    val effectiveShadow = when {
-        shadowElevation > 0.dp -> shadowElevation
-        card -> GlassTokens.CARD_SHADOW
-        else -> 0.dp
-    }
-    val density = LocalDensity.current
-    val borderPx = with(density) { GlassTokens.BORDER_WIDTH.toPx() }
-    val stickerPx = with(density) { GlassTokens.STICKER_BORDER_WIDTH.toPx() }
-
+    val borderColor = if (dark) JournalColors.edgeDark else JournalColors.edgeLight
+    val borderPx = with(androidx.compose.ui.platform.LocalDensity.current) { 1.dp.toPx() }
     var m = this
-    if (effectiveShadow > 0.dp) {
+    if (shadowElevation > 0.dp || card) {
         m = m.shadow(
-            elevation = effectiveShadow,
+            elevation = if (shadowElevation > 0.dp) shadowElevation else 2.dp,
             shape = shape,
             clip = false,
             ambientColor = palette.shadowTint,
             spotColor = palette.shadowTint,
         )
     }
-    return m
+    m = m
         .clip(shape)
         .drawWithContent {
             drawRect(color = fill)
             drawContent()
             when (rim) {
-                GlassRim.FULL -> {
-                    // 外圈 1dp 柔棕细线画在原轮廓上；内圈贴纸白边在 inset 后的轮廓上按真实 Shape 描边
-                    drawBorderShape(shape.createOutline(size, layoutDirection, this), borderColor, borderPx)
-                    if (size.width > (borderPx + stickerPx) * 6 && size.height > (borderPx + stickerPx) * 6) {
-                        val innerInset = borderPx + stickerPx / 2f
-                        inset(
-                            left = innerInset, top = innerInset, right = innerInset, bottom = innerInset,
-                        ) {
-                            drawBorderShape(shape.createOutline(size, layoutDirection, this), stickerColor, stickerPx)
-                        }
-                    }
-                }
+                GlassRim.FULL -> drawBorderShape(shape.createOutline(size, layoutDirection, this), borderColor, borderPx)
                 GlassRim.BOTTOM -> {
                     drawRect(
                         color = borderColor,
@@ -173,6 +153,7 @@ fun Modifier.glass(
                 }
             }
         }
+    return m
 }
 
 /** 按 Shape 画一圈指定宽度与颜色的描边（支持胶囊与圆角矩形）。 */
@@ -218,8 +199,8 @@ fun GlassSnackbar(snackbarData: SnackbarData) {
         snackbarData = snackbarData,
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .glass(shape = AppShape.Capsule, tier = GlassTier.L1, shadowElevation = GlassTokens.FLOAT_SHADOW),
-        shape = AppShape.Capsule,
+            .glass(shape = RoundedCornerShape(6.dp), tier = GlassTier.L1, shadowElevation = 3.dp),
+        shape = RoundedCornerShape(6.dp),
         containerColor = Color.Transparent,
         contentColor = scheme.onSurface,
         actionColor = scheme.primary,
@@ -282,57 +263,10 @@ fun GlassButton(
     height: Dp = 50.dp,
     icon: (@Composable () -> Unit)? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val shadowTint = LocalAppColors.current.shadowTint
-    val shape = AppShape.Capsule
-    val interaction = remember { MutableInteractionSource() }
-    val scale = pressScale(interaction, pressedScale = 0.97f)
-    val container = when (style) {
-        GlassButtonStyle.Primary -> scheme.primary
-        GlassButtonStyle.Neutral -> Color.Transparent
-    }
-    val contentColor = when (style) {
-        GlassButtonStyle.Primary -> scheme.onPrimary
-        GlassButtonStyle.Neutral -> scheme.onSurface
-    }
-    val base = modifier
-        .height(height)
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-            alpha = if (enabled) 1f else 0.45f
-        }
-    Row(
-        modifier = (if (style == GlassButtonStyle.Neutral) {
-            base.glass(
-                backdrop = backdrop,
-                shape = shape,
-                tier = GlassTier.L1,
-                shadowElevation = GlassTokens.BUTTON_SHADOW,
-            )
-        } else {
-            base.shadow(GlassTokens.BUTTON_SHADOW, shape, clip = false, ambientColor = shadowTint, spotColor = shadowTint)
-                .clip(shape)
-                .background(container)
-        })
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            if (icon != null) {
-                icon()
-                Spacer(Modifier.size(6.dp))
-            }
-            Text(text, style = MaterialTheme.typography.labelLarge, color = contentColor)
-        }
+    if (style == GlassButtonStyle.Primary) {
+        StampActionButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled, height = height, icon = icon)
+    } else {
+        TicketActionButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled, height = height, icon = icon)
     }
 }
 
@@ -362,12 +296,12 @@ fun GlassField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val paperFill = LocalAppColors.current.floatTint
+    val paperFill = journalPaper(journalDark())
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        shape = if (singleLine) AppShape.Capsule else RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(5.dp),
         label = label,
         placeholder = placeholder,
         leadingIcon = leadingIcon,
@@ -378,7 +312,7 @@ fun GlassField(
         visualTransformation = visualTransformation,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = scheme.primary,
-            unfocusedBorderColor = scheme.outline,
+            unfocusedBorderColor = scheme.outline.copy(alpha = 0.6f),
             focusedContainerColor = paperFill,
             unfocusedContainerColor = paperFill,
             focusedTextColor = scheme.onSurface,
@@ -620,11 +554,11 @@ fun GlassDialog(
                                 scaleY = s
                             }
                             .glass(
-                                shape = RoundedCornerShape(AppShape.XL),
+                                shape = RoundedCornerShape(10.dp),
                                 tier = GlassTier.L2,
-                                shadowElevation = GlassTokens.DIALOG_SHADOW,
+                                shadowElevation = 8.dp,
                             )
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
+                            .padding(horizontal = 20.dp, vertical = 20.dp),
                     ) {
                         ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
                         Spacer(Modifier.height(12.dp))
@@ -686,9 +620,9 @@ fun GlassSheet(
                                 translationY = (1f - progress) * 40.dp.toPx()
                             }
                             .glass(
-                                shape = RoundedCornerShape(AppShape.XL),
+                                shape = RoundedCornerShape(10.dp),
                                 tier = GlassTier.L2,
-                                shadowElevation = GlassTokens.DIALOG_SHADOW,
+                                shadowElevation = 8.dp,
                             )
                             .padding(horizontal = 22.dp, vertical = 22.dp),
                     ) {
@@ -739,9 +673,9 @@ private fun SheetAction(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(AppShape.Capsule)
+            .clip(RoundedCornerShape(6.dp))
             .background(tint)
-            .border(1.dp, outline, AppShape.Capsule)
+            .border(1.dp, outline, RoundedCornerShape(6.dp))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
