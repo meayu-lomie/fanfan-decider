@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -169,7 +170,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(10.dp))
-            // 四张主题卡 2×2：每张用该主题自己的底色/主色/文字色画一个迷你预览，选哪套一眼能看出明暗
+            // 两张主题卡并排：奶油手账（亮）与可可夜（暗），用各自纸面/主色/贴纸边画迷你手账卡预览
             val followSystem = ThemeColor.fromId(settings.theme) == ThemeColor.AUTO
             THEME_ORDER.chunked(2).forEach { rowThemes ->
                 Row(
@@ -633,9 +634,8 @@ private fun SectionTitle(text: String) {
 
 
 /**
- * 主题卡（照岁岁念 ThemeSelect）：用该主题自己的底色画一块圆角预览，上面两条色条（主色 / 次色）
- * + 主题名 + 副标；选中 = 1.5dp 主色描边，未选 = 1dp outlineVariant。
- * 预览底直接取 palette 的 background，文字用该 palette 的 onBackground，选之前就能看见明暗。
+ * 主题卡（奶油手账预览）：用该主题纸面底色 + 贴纸卡块 + 草莓粉胶囊按钮画迷你预览，
+ * 主题名用展示字（文楷）、副标用系统字；选中 = 1.5dp 主色描边，未选 = 1dp outlineVariant。
  */
 @Composable
 private fun ThemeCard(
@@ -659,21 +659,38 @@ private fun ThemeCard(
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(26.dp)
-                    .clip(AppShape.Capsule)
-                    .background(palette.primary),
-            )
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(26.dp)
-                    .clip(AppShape.Capsule)
-                    .background(palette.blobB),
-            )
+        // 迷你手账贴纸卡：纸面卡底 + 内圈贴纸边 + 主色小签条
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .background(palette.cardTint)
+                .border(1.dp, palette.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .width(16.dp)
+                        .height(30.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                        .background(palette.primaryContainer)
+                        .border(1.dp, palette.primary, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(20.dp)
+                        .clip(AppShape.Capsule)
+                        .background(palette.primary),
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(

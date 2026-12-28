@@ -39,7 +39,8 @@ data class BackupSettings(
     val removedSeedKeys: List<String> = emptyList(),
     val themeColor: String = "pink",
     val themeMode: String = "system",
-    // 1.2.0 起的主题键（auto / zhaolu / tianqing / wanxia / xingye）；旧备份没有此字段 → auto
+    // 主题键：1.3.0 起写入 cream / cream_dark / auto；旧备份可能带 zhaolu/tianqing/wanxia/xingye，读取时按映射解析、原值保留不报错
+    // 旧备份没有此字段 → auto
     val theme: String = "auto",
     val rememberCrossDay: Boolean = false,
 )

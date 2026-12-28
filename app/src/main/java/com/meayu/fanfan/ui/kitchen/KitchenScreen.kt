@@ -113,9 +113,8 @@ fun KitchenScreen(
             Spacer(Modifier.height(12.dp))
             // 第二批统计卡：菜数、做过几次、拿手菜，只算小厨房自己的数，不跟首页历史统计混。
             if (state.stats.totalDishes > 0) {
-                Card(
+                com.meayu.fanfan.ui.common.FanfanCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     shape = RoundedCornerShape(AppShape.MD),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {

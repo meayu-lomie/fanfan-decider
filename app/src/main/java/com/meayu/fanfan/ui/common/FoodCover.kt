@@ -29,25 +29,26 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 占位配色（1.1.0）：只用樱粉同族——玫瑰/樱粉/奶油/梅子深浅，不再出现蓝绿黄彩虹色块；
- * 浅底配深字、深底配浅字，对比度 ≥ 4.5。按分类哈希固定取色，同分类永远同色。
+ * 占位配色（1.3.0 奶油手账）：暖纸同族——蜜桃奶油 / 草莓奶霜 / 杏子奶糕 / 可可拿铁 / 燕麦奶油，
+ * 全部低饱和暖纸色配深可可字（对比度均 ≥ 5.4），不再有冷梅紫；深底用暖可可纸配奶油字。
+ * 按分类哈希固定取色，同分类永远同色。
  */
 private val placeholderPaletteDark = listOf(
-    Color(0xFF3A1E2A) to Color(0xFFF7D6E0),
-    Color(0xFF33202C) to Color(0xFFF1C6D7),
-    Color(0xFF3A2521) to Color(0xFFF5D3C5),
-    Color(0xFF2B1F2E) to Color(0xFFE3C4EA),
-    Color(0xFF3D2130) to Color(0xFFF8D3E1),
-    Color(0xFF35231F) to Color(0xFFF0D3C8),
+    Color(0xFF4A2C31) to Color(0xFFFAD7DE),
+    Color(0xFF433023) to Color(0xFFF6DFC8),
+    Color(0xFF4A3226) to Color(0xFFF5D7BF),
+    Color(0xFF3E2E22) to Color(0xFFEBD8BE),
+    Color(0xFF472C24) to Color(0xFFF8D5CB),
+    Color(0xFF3B2D25) to Color(0xFFF1E1CD),
 )
 
 private val placeholderPalette = listOf(
-    Color(0xFFFBE0E8) to Color(0xFF8A2D4D),
-    Color(0xFFF6D6E2) to Color(0xFF7A2C49),
-    Color(0xFFFCEAE4) to Color(0xFF7C3B2C),
-    Color(0xFFF1D9EC) to Color(0xFF6A2A58),
-    Color(0xFFFDE8F1) to Color(0xFF93405B),
-    Color(0xFFF7E3DC) to Color(0xFF7E3A2E),
+    Color(0xFFFBE3DA) to Color(0xFF7A332A),
+    Color(0xFFFADCE4) to Color(0xFF852740),
+    Color(0xFFF8EBD0) to Color(0xFF6E4B1E),
+    Color(0xFFF1E3D3) to Color(0xFF5E402E),
+    Color(0xFFFCE8E4) to Color(0xFF853B30),
+    Color(0xFFF5ECD9) to Color(0xFF63492B),
 )
 
 /**

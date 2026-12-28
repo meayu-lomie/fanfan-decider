@@ -191,16 +191,9 @@ class FanfanWidgetProvider : AppWidgetProvider() {
 
     private fun buildViews(context: Context, appWidgetId: Int, state: WidgetState): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_fanfan)
-        // 小组件以前固定暖白：深色启动器下很突兀。现在跟随系统深浅，
-        // 深色时换深底深色描边、文字改浅色；按钮走系统样式，不动它。
-        val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        if (night) {
-            views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_background_dark)
-            views.setTextColor(R.id.widget_meal, 0xFFA8A29E.toInt())
-            views.setTextColor(R.id.widget_food, 0xFFFAFAF9.toInt())
-            views.setTextColor(R.id.widget_reason, 0xFFA8A29E.toInt())
-        }
+        // 1.3.0 小组件颜色只写在 layout/drawable 的 @color 资源里（values + values-night），
+        // 绝不在代码里 setTextColor/setInt 写死 int：RemoteViews 的 int 动作在系统切明暗时不会被重新计算，
+        // 而 layout 里的 @color 由桌面进程重新 inflate 时解析，才能保证背景与文字永远同属一套明暗。
         val title = when {
             state.confirmed -> Copy.CONFIRMED_TEXT
             state.foodName != null -> Copy.mealLabel(state.mealBit)

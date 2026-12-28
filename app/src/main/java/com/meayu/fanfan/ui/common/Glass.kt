@@ -1,8 +1,5 @@
 package com.meayu.fanfan.ui.common
 
-import android.graphics.RuntimeShader
-import android.os.Build
-import android.view.WindowManager
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -50,7 +47,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,101 +55,61 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ColorMatrixColorFilter
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.ui.theme.AppMotion
 import com.meayu.fanfan.ui.theme.AppShape
 import com.meayu.fanfan.ui.theme.LocalAppColors
 import com.meayu.fanfan.ui.theme.LocalPageBackdrop
-import com.meayu.fanfan.ui.theme.drawPageBackdrop
 
 /**
- * 液态玻璃材质（docs/04 §7.3 是数值的唯一事实源）。
+ * 奶油纸贴纸材质（1.3.0 起取代液态玻璃；数值见 docs/04 §7.3 与 GlassTokens.kt）。
  *
- * 规则来自 liquid_glass_ui：玻璃只上功能层（底部导航、顶栏、对话框、菜单、提示条、控件），
- * 内容层卡片（FanfanCard）保持实色，文字不压在会动/会糊的背景上。
- *
- * 真模糊（RenderEffect）只有 Android 12+ 有，低版本走回退档：不模糊、底色不透明度抬高。
- * 页面背景是一整条竖向渐变 + 三团色斑，玻璃必须有东西可透才有意义 —— 所以底部导航与顶栏
- * 的源内容（[glassBackdropSource]）都铺到它们底下，滚动的卡片会从玻璃下透出来。
- *
- * 三档：L1 磨砂（导航/顶栏/按钮/图标钮）· L2 深玻璃（对话框/弹层/Sheet）· L3 折射
- * （每页 ≤2 个主角，Android 13+ 走 AGSL 位移着色器，仅弯边缘带、中央平直）。
+ * 公开组件签名保持不动（Screen 调用方零改动或极少改动），内部渲染从
+ * 「模糊 + 缘光 + 对角光泽 + L3 折射」换成「实色纸面 + 柔棕细描边 + 贴纸白边 + 柔棕轻投影」。
+ * 不再做任何 RenderEffect 模糊、AGSL 折射、窗口级背景模糊或低版本回退分支。
  */
-/** 当前页面底部被玻璃导航条占掉的高度；编辑页不显示导航条时为 0。 */
 val LocalDockInset = compositionLocalOf { 0.dp }
 
-/** 系统「移除动画」（Animator duration scale = 0）：玻璃动效直接落位。 */
+/** 系统「移除动画」（Animator duration scale = 0）：动效直接落位。 */
 val LocalReduceMotion = compositionLocalOf { false }
 
-/** 系统「高对比度文字」/ 降低透明度：玻璃不再模糊，改用偏实回退档。 */
-val LocalReduceTransparency = compositionLocalOf { false }
-
-/** 玻璃动效曲线：cubic-bezier(0.32, 0.72, 0, 1)（skill 指定的默认玻璃曲线）。 */
-private val GlassEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+private val PaperEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 /**
- * 背景源状态：源内容（[glassBackdropSource]）把自己的绘制录进 GraphicsLayer，
- * 玻璃面（[glass]）按两者的根坐标差平移后裁剪绘制。
+ * 保留类型的兼容占位（纸面材质不再需要背景采样层）。调用方签名不变，内部为空实现。
  */
-class GlassBackdrop {
-    internal var sourceLayer: GraphicsLayer? = null
-    internal var sourcePosition: Offset = Offset.Zero
-    internal var effectPosition: Offset = Offset.Zero
-}
+class GlassBackdrop
 
 @Composable
 fun rememberGlassBackdrop(): GlassBackdrop = remember { GlassBackdrop() }
 
-/**
- * 标记「这块内容要被后面的玻璃面透出来」。铺满内容区，不裁剪。
- * 录进层里的除了内容还有整页底色（[LocalPageBackdrop]）：玻璃要透出的是色斑+卡片，
- * 只录内容的话空白处磨砂不到色斑，玻璃会退化成一块纯色板。
- */
 @Composable
 fun Modifier.glassBackdropSource(state: GlassBackdrop): Modifier = this
 
 /**
- * 玻璃面：模糊底 + 饱和增益 + 色调底 + 对角光泽 + 单向缘光，可选投影。
- * [backdrop] 为 null 时只画材质不模糊（对话框靠窗口级背景模糊，见 [GlassDialog]）；
- * [tintOverride] 用于带状态色的玻璃（选中、主操作）；[card] 为 true 时用卡片的 tint 与 alpha 档。
- * 1.2.0 起 tint 色取自主题（AppColors.floatTint / cardTint，即岁岁念 --bg-card-float / --bg-card）。
+ * 纸面贴纸 Modifier（签名与 1.2.0 一致）：
+ * - 底：不透明实色纸面（card → palette.cardTint，其余 → palette.floatTint；tintOverride 也只取色，alpha 固定为 1）；
+ * - 边：外圈 1dp 柔棕细线 + 内侧 2.5dp 贴纸白边（rim = BOTTOM 时只画底边 1dp 柔棕线，不画四边白框）；
+ * - 影：shadowElevation > 0 或 card == true 时，用主题柔棕 shadowTint 画轻投影。
  */
 @Composable
 fun Modifier.glass(
@@ -168,165 +124,93 @@ fun Modifier.glass(
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
     val palette = LocalAppColors.current
-    val reduceTransparency = LocalReduceTransparency.current
-    val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reduceTransparency
-    val blurRadius = when (tier) {
-        GlassTier.L1 -> GlassTokens.L1_BLUR
-        GlassTier.L2, GlassTier.L3 -> GlassTokens.L2_BLUR
+    val fill = paperFillColor(card = card, cardTint = palette.cardTint, floatTint = palette.floatTint, tintOverride = tintOverride)
+    val borderColor = palette.outline.copy(alpha = if (dark) 0.70f else 0.55f)
+    val stickerColor = stickerRimColor(dark = dark, darkRim = palette.stickerBorder)
+    val effectiveShadow = when {
+        shadowElevation > 0.dp -> shadowElevation
+        card -> GlassTokens.CARD_SHADOW
+        else -> 0.dp
     }
-    val saturation = when (tier) {
-        GlassTier.L1 -> GlassTokens.L1_SATURATION
-        GlassTier.L2, GlassTier.L3 -> GlassTokens.L2_SATURATION
-    }
-    // 没有模糊源（弹层/菜单/回退）时必须走不透明回退档，否则底层文字会直接透出来
-    val tintAlpha = if (card) cardTintAlpha(dark, backdrop != null && blurSupported)
-    else glassTintAlpha(tier, dark, backdrop != null && blurSupported)
-    val tint = (tintOverride ?: (if (card) palette.cardTint else palette.floatTint)).copy(alpha = tintAlpha)
-    val rimBrush = glassRimBrush(dark)
-    val sheenAlpha = if (dark) GlassTokens.SHEEN_DARK else GlassTokens.SHEEN_LIGHT
-    val hairline = rimTopHairline(dark)
+    val density = LocalDensity.current
+    val borderPx = with(density) { GlassTokens.BORDER_WIDTH.toPx() }
+    val stickerPx = with(density) { GlassTokens.STICKER_BORDER_WIDTH.toPx() }
 
     var m = this
-    if (shadowElevation > 0.dp) {
-        m = m.shadow(elevation = shadowElevation, shape = shape, clip = false)
+    if (effectiveShadow > 0.dp) {
+        m = m.shadow(
+            elevation = effectiveShadow,
+            shape = shape,
+            clip = false,
+            ambientColor = palette.shadowTint,
+            spotColor = palette.shadowTint,
+        )
     }
-    if (backdrop != null && blurSupported) {
-        m = m.glassBackdrop(backdrop, shape, blurRadius, saturation, tier)
-    }
-    m = m
+    return m
         .clip(shape)
         .drawWithContent {
-            drawRect(color = tint)
-            drawRect(
-                brush = Brush.linearGradient(
-                    0f to Color.White.copy(alpha = sheenAlpha),
-                    0.42f to Color.Transparent,
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height),
-                ),
-            )
-            if (rim == GlassRim.BOTTOM) {
-                val hairPx = 1.dp.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(listOf(hairline, Color.White.copy(alpha = hairline.alpha * 0.4f))),
-                    topLeft = Offset(0f, size.height - hairPx),
-                    size = Size(size.width, hairPx),
-                )
-            }
+            drawRect(color = fill)
             drawContent()
-        }
-    return when (rim) {
-        GlassRim.FULL -> m.border(BorderStroke(1.dp, rimBrush), shape)
-        GlassRim.BOTTOM -> m
-    }
-}
-
-@Composable
-private fun Modifier.glassBackdrop(
-    state: GlassBackdrop,
-    shape: Shape,
-    blurRadius: Dp,
-    saturation: Float,
-    tier: GlassTier,
-): Modifier {
-    val effectLayer = rememberGraphicsLayer()
-    // RenderEffect 的模糊半径上限 150px（部分设备更低），超了会抛异常
-    val blurPx = with(LocalDensity.current) { blurRadius.toPx() }.coerceIn(0.1f, 150f)
-    val rimPx = with(LocalDensity.current) { GlassTokens.REFRACTION_RIM.toPx() }
-    val colorFilter = remember(saturation) {
-        ColorMatrixColorFilter(ColorMatrix().apply { setToSaturation(saturation) })
-    }
-    return this
-        .onGloballyPositioned { state.effectPosition = it.positionInRoot() }
-        .drawWithContent {
-            val source = state.sourceLayer
-            if (source != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val dx = state.sourcePosition.x - state.effectPosition.x
-                val dy = state.sourcePosition.y - state.effectPosition.y
-                effectLayer.colorFilter = colorFilter
-                effectLayer.record {
-                    translate(left = dx, top = dy) { drawLayer(source) }
+            when (rim) {
+                GlassRim.FULL -> {
+                    // 外圈 1dp 柔棕细线画在原轮廓上；内圈贴纸白边在 inset 后的轮廓上按真实 Shape 描边
+                    drawBorderShape(shape.createOutline(size, layoutDirection, this), borderColor, borderPx)
+                    if (size.width > (borderPx + stickerPx) * 6 && size.height > (borderPx + stickerPx) * 6) {
+                        val innerInset = borderPx + stickerPx / 2f
+                        inset(
+                            left = innerInset, top = innerInset, right = innerInset, bottom = innerInset,
+                        ) {
+                            drawBorderShape(shape.createOutline(size, layoutDirection, this), stickerColor, stickerPx)
+                        }
+                    }
                 }
-                val w = size.width
-                val h = size.height
-                // L3 折射：只在 Android 13+（RuntimeShader）启用，短边不够 3.5 倍带宽时带宽按短边缩放
-                val refraction = if (tier == GlassTier.L3 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    buildRefractionEffect(w, h, rimPx, blurPx)
-                } else {
-                    null
+                GlassRim.BOTTOM -> {
+                    drawRect(
+                        color = borderColor,
+                        topLeft = Offset(0f, size.height - borderPx),
+                        size = Size(size.width, borderPx),
+                    )
                 }
-                effectLayer.renderEffect = refraction ?: BlurEffect(blurPx, blurPx, TileMode.Clamp)
-                val outline = shape.createOutline(size, layoutDirection, this)
-                val path = Path().apply { addOutline(outline) }
-                clipPath(path) { drawLayer(effectLayer) }
             }
-            drawContent()
         }
 }
 
-/**
- * L3 折射的 RenderEffect 链：内层模糊 → 外层 AGSL 位移着色器。
- * 着色器只弯边缘带（rim 宽、中央平直），按圆角矩形的 SDF 计算到边缘的距离；
- * 位移方向指向元素中心、越靠边越强、在 rim 内边界归零。
- * 不支持或构建失败返回 null，调用方退回 BlurEffect（不丢玻璃，只丢折射）。
- */
-private var lastRefractionKey: String = ""
-private var lastRefractionEffect: RenderEffect? = null
-
-private fun buildRefractionEffect(width: Float, height: Float, rimPx: Float, blurPx: Float): RenderEffect? {
-    if (width <= 0f || height <= 0f) return null
-    // 同一尺寸只建一次：AGSL 编译和 RenderEffect 链构建都不便宜，每帧重建会拖垮滚动
-    val key = "$width:$height:$rimPx:$blurPx"
-    if (key == lastRefractionKey) return lastRefractionEffect
-    return try {
-        val shader = RuntimeShader(REFRACTION_AGSL)
-        val shortSide = minOf(width, height)
-        val rim = refractionRimPx(rimPx, shortSide).coerceAtLeast(1f)
-        val radius = minOf(shortSide / 2f, rim * 1.6f)
-        shader.setFloatUniform("size", width, height)
-        shader.setFloatUniform("radius", radius)
-        shader.setFloatUniform("rim", rim)
-        val refract = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
-        val blur = android.graphics.RenderEffect.createBlurEffect(blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP)
-        val effect = android.graphics.RenderEffect.createChainEffect(refract, blur).asComposeRenderEffect()
-        lastRefractionKey = key
-        lastRefractionEffect = effect
-        effect
-    } catch (_: Throwable) {
-        // 个别设备 AGSL 编译失败：退回纯模糊，玻璃仍在，只是没有边缘弯折
-        null
+/** 按 Shape 画一圈指定宽度与颜色的描边（支持胶囊与圆角矩形）。 */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBorderShape(
+    outline: androidx.compose.ui.graphics.Outline,
+    color: Color,
+    widthPx: Float,
+) {
+    when (outline) {
+        is androidx.compose.ui.graphics.Outline.Rectangle -> drawRect(
+            color = color,
+            topLeft = outline.rect.topLeft,
+            size = outline.rect.size,
+            style = Stroke(width = widthPx),
+        )
+        is androidx.compose.ui.graphics.Outline.Rounded -> drawRoundRect(
+            color = color,
+            topLeft = Offset(outline.roundRect.left, outline.roundRect.top),
+            size = Size(outline.roundRect.width, outline.roundRect.height),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(outline.roundRect.topLeftCornerRadius.x, outline.roundRect.topLeftCornerRadius.y),
+            style = Stroke(width = widthPx),
+        )
+        is androidx.compose.ui.graphics.Outline.Generic -> drawPath(outline.path, color = color, style = Stroke(width = widthPx))
     }
 }
 
-private const val REFRACTION_AGSL = """
-uniform shader content;
-uniform float2 size;
-uniform float radius;
-uniform float rim;
-
-half4 main(float2 coord) {
-    float2 halfSize = size * 0.5;
-    float2 p = coord - halfSize;
-    float2 q = abs(p) - (halfSize - float2(radius));
-    float d = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
-    float t = clamp(1.0 - (-d) / rim, 0.0, 1.0);
-    float2 dir = p / max(length(p), 0.001);
-    float2 samplePos = coord - dir * (t * t * rim * 0.35);
-    return content.eval(samplePos);
-}
-"""
-
-/** 菜单/下拉这类浮在独立窗口里、拿不到背景源的浮层：按回退档给偏实的不透明底。 */
+/** 下拉菜单/弹出层底色：实色纸面浮层色。 */
 @Composable
-fun glassPopupTint(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
+fun glassPopupTint(): Color = LocalAppColors.current.floatTint
 
 @Composable
 fun glassPopupRim(): Color {
+    val palette = LocalAppColors.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return Color.White.copy(alpha = if (dark) 0.18f else 0.35f)
+    return palette.outline.copy(alpha = if (dark) 0.70f else 0.55f)
 }
 
-/** 统一轻反馈胶囊：跟随主题的浅色实底 + 1dp 描边 + 轻投影，主色撤销；不再是黑底。 */
+/** 轻反馈提示条：奶油纸实底胶囊 + 柔棕描边 + 柔棕轻投影，主色撤销。 */
 @Composable
 fun GlassSnackbar(snackbarData: SnackbarData) {
     val scheme = MaterialTheme.colorScheme
@@ -334,16 +218,15 @@ fun GlassSnackbar(snackbarData: SnackbarData) {
         snackbarData = snackbarData,
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .glass(shape = AppShape.Capsule, tier = GlassTier.L1, shadowElevation = 6.dp),
+            .glass(shape = AppShape.Capsule, tier = GlassTier.L1, shadowElevation = GlassTokens.FLOAT_SHADOW),
         shape = AppShape.Capsule,
-        // 底由 glass 画（半透明 tint + 缘光），M3 容器色透明避免叠两层
         containerColor = Color.Transparent,
         contentColor = scheme.onSurface,
         actionColor = scheme.primary,
     )
 }
 
-/** 主操作玻璃按钮（悬浮）：主色容器调玻璃底，按压轻微缩小。 */
+/** 主操作按钮：实心主色胶囊 + 柔棕轻投影。 */
 @Composable
 fun GlassFab(
     text: String,
@@ -355,6 +238,7 @@ fun GlassFab(
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction)
     val scheme = MaterialTheme.colorScheme
+    val shadowTint = LocalAppColors.current.shadowTint
     Row(
         modifier = modifier
             .height(50.dp)
@@ -362,7 +246,7 @@ fun GlassFab(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(4.dp, shape, clip = false)
+            .shadow(3.dp, shape, clip = false, ambientColor = shadowTint, spotColor = shadowTint)
             .clip(shape)
             .background(scheme.primary)
             .clickable(
@@ -380,14 +264,12 @@ fun GlassFab(
     }
 }
 
-/** 玻璃按钮色调：Primary 用主色容器（粉色玻璃 + 深色字）；Neutral 用中性玻璃底。 */
 enum class GlassButtonStyle { Primary, Neutral }
 
 /**
- * 玻璃胶囊按钮（替代 M3 Button / OutlinedButton 的玻璃版）。
- * - Primary：主色容器调玻璃底 + onPrimaryContainer 字（对比度 10.4），用于每屏唯一的主操作；
- * - Neutral：中性玻璃底 + onSurface 字，用于次要操作。
- * 支持 [backdrop] 做真模糊（按钮压在可滚内容上时传入）；不传则只画材质。
+ * 纸面贴纸按钮：
+ * - Primary：实心草莓粉（暗色为软粉提亮）+ onPrimary 字 + 2dp 柔棕轻投影；
+ * - Neutral：实色奶油纸底 + 柔棕细描边 + 贴纸白边 + onSurface 字。
  */
 @Composable
 fun GlassButton(
@@ -401,11 +283,10 @@ fun GlassButton(
     icon: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val shadowTint = LocalAppColors.current.shadowTint
     val shape = AppShape.Capsule
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction, pressedScale = 0.97f)
-    // 实色层级：Primary = 实心主色白字（唯一主 CTA）；Neutral = 白底 + 1dp 描边（次操作）。
-    // 不再用 primaryContainer 当按钮底——浅粉底 + 投影在浅色页面上像禁用态。
     val container = when (style) {
         GlassButtonStyle.Primary -> scheme.primary
         GlassButtonStyle.Neutral -> Color.Transparent
@@ -422,11 +303,18 @@ fun GlassButton(
             alpha = if (enabled) 1f else 0.45f
         }
     Row(
-        modifier = (if (style == GlassButtonStyle.Neutral) base.glass(
-            backdrop = backdrop,
-            shape = shape,
-            tier = GlassTier.L1,
-        ) else base.clip(shape).background(container))
+        modifier = (if (style == GlassButtonStyle.Neutral) {
+            base.glass(
+                backdrop = backdrop,
+                shape = shape,
+                tier = GlassTier.L1,
+                shadowElevation = GlassTokens.BUTTON_SHADOW,
+            )
+        } else {
+            base.shadow(GlassTokens.BUTTON_SHADOW, shape, clip = false, ambientColor = shadowTint, spotColor = shadowTint)
+                .clip(shape)
+                .background(container)
+        })
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -448,7 +336,7 @@ fun GlassButton(
     }
 }
 
-/** 滑块统一配色（主色轨道 + 16% 未激活轨 + 主色拇指），食物编辑与设置页共用。 */
+/** 滑块统一配色（保留签名，当前项目自绘 FanfanSlider 不调用）。 */
 @Composable
 fun glassSliderColors() = androidx.compose.material3.SliderDefaults.colors(
     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -458,11 +346,7 @@ fun glassSliderColors() = androidx.compose.material3.SliderDefaults.colors(
     inactiveTickColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
 )
 
-/**
- * 玻璃输入框：M3 OutlinedTextField 的玻璃版封装。
- * 形状固定胶囊（AppFieldShape），容器透明、聚焦描边主色、未聚焦描边 outlineVariant，
- * 文字用 onSurface（对比度在页底色斑上 ≥ 10）。
- */
+/** 纸面输入框：实色纸面底 + 柔棕未聚焦描边 / 主色聚焦描边。 */
 @Composable
 fun GlassField(
     value: String,
@@ -478,6 +362,7 @@ fun GlassField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val paperFill = LocalAppColors.current.floatTint
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -494,8 +379,8 @@ fun GlassField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = scheme.primary,
             unfocusedBorderColor = scheme.outline,
-            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            focusedContainerColor = paperFill,
+            unfocusedContainerColor = paperFill,
             focusedTextColor = scheme.onSurface,
             unfocusedTextColor = scheme.onSurface,
             focusedLabelColor = scheme.primary,
@@ -511,10 +396,7 @@ fun GlassField(
     )
 }
 
-/**
- * L1 悬浮底部导航玻璃条：每项是图标 + 文字，选中态是实心主色药丸（图标反白）。
- * 玻璃条浮在内容上方，调用方负责让内容滚到它底下（[LocalDockInset] 给列表留避让）。
- */
+/** 奶油实色悬浮底栏（纸面条，不再模糊或折射）。 */
 @Composable
 fun GlassDock(
     backdrop: GlassBackdrop,
@@ -522,7 +404,6 @@ fun GlassDock(
     content: @Composable RowScope.() -> Unit,
 ) {
     val shape = AppShape.Capsule
-    val scheme = MaterialTheme.colorScheme
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(
         modifier = modifier
@@ -537,8 +418,8 @@ fun GlassDock(
                 .glass(
                     backdrop = backdrop,
                     shape = shape,
-                    tier = GlassTier.L3,
-                    shadowElevation = 8.dp,
+                    tier = GlassTier.L1,
+                    shadowElevation = GlassTokens.DOCK_SHADOW,
                 )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -547,12 +428,7 @@ fun GlassDock(
     }
 }
 
-/**
- * 底部导航的一项（1.2.0 重做选中态，iOS 26 tab bar 语法）：
- * - 选中：图标套一个小主色胶囊（min 44dp 宽 × 28dp 高，icon 用 onPrimary），文字用 onSurface 并加重；
- * - 未选：无胶囊，图标与文字 onSurfaceVariant。
- * 之前是整块「图标 + 文字」都进主色胶囊，形状粗重、边界又和底栏容器同色，看起来像块砖。
- */
+/** 底部导航项：选中给图标套 primary 实色小胶囊（icon onPrimary）+ 文字 onSurface 加重。 */
 @Composable
 fun RowScope.GlassDockItem(
     selected: Boolean,
@@ -616,10 +492,7 @@ fun RowScope.GlassDockItem(
     }
 }
 
-/**
- * L1 通栏顶栏：玻璃底 + 透明 TopAppBar。调用方需要把内容铺到顶栏底下
- * （用 [glassBackdropSource] 录进同一个 [backdrop]），否则背后只有页面渐变。
- */
+/** 通栏纸面顶栏：实色纸面 + 底部 1dp 柔棕细线。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassTopBar(
@@ -650,10 +523,7 @@ fun GlassTopBar(
     }
 }
 
-/**
- * 导航栏/行内的圆形玻璃图标按钮（iOS 26：返回/保存/删除各自一块圆形玻璃）。
- * 默认 40dp；行内小图标可传 [size] = 36dp。按压缩到 0.92。
- */
+/** 圆形纸面贴纸图标按钮：默认 40dp，外层 48dp 触控靶心。 */
 @Composable
 fun GlassIconButton(
     onClick: () -> Unit,
@@ -664,7 +534,6 @@ fun GlassIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction, pressedScale = 0.92f)
-    // 外层留足 48dp 可点区域（无障碍最小触控靶心），内层圆形视觉尺寸仍由 size 控制。
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -691,15 +560,15 @@ fun GlassIconButton(
     }
 }
 
-/** 弹层遮罩：压暗 + 淡入（系统移除动画时直接落位）。 */
+/** 弹层遮罩：暖可可压暗 + 淡入（系统移除动画时直接落位），无窗口模糊。 */
 @Composable
 private fun GlassScrim(visible: Boolean, onDismiss: () -> Unit) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val reduceMotion = LocalReduceMotion.current
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else GlassTokens.MOTION_MS, easing = GlassEase),
-        label = "glassScrim",
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else GlassTokens.MOTION_MS, easing = PaperEase),
+        label = "paperScrim",
     )
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -710,11 +579,7 @@ private fun GlassScrim(visible: Boolean, onDismiss: () -> Unit) {
     )
 }
 
-/**
- * L2 深玻璃对话框（替代 AlertDialog，参数形状保持一致）。
- * 背景模糊走窗口级 [android.view.Window.setBackgroundBlurRadius]（Android 12+ 且系统开启跨窗口模糊），
- * 不支持时退回 [glass] 的不透明底档，文字仍然可读。遮罩压暗 + 卡片淡入/放大 240ms。
- */
+/** 纸面贴纸对话框（签名与 GlassDialog 一致，内部实色纸面，不做窗口模糊）。 */
 @Composable
 fun GlassDialog(
     onDismissRequest: () -> Unit,
@@ -728,14 +593,13 @@ fun GlassDialog(
     LaunchedEffect(Unit) { shown = true }
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else GlassTokens.MOTION_MS, easing = GlassEase),
-        label = "glassDialogIn",
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else GlassTokens.MOTION_MS, easing = PaperEase),
+        label = "paperDialogIn",
     )
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        DialogBackgroundBlur(GlassTokens.L2_BLUR)
         Box(Modifier.fillMaxSize()) {
             GlassScrim(visible = shown, onDismiss = onDismissRequest)
             Box(
@@ -758,7 +622,7 @@ fun GlassDialog(
                             .glass(
                                 shape = RoundedCornerShape(AppShape.XL),
                                 tier = GlassTier.L2,
-                                shadowElevation = 16.dp,
+                                shadowElevation = GlassTokens.DIALOG_SHADOW,
                             )
                             .padding(horizontal = 24.dp, vertical = 24.dp),
                     ) {
@@ -781,10 +645,7 @@ fun GlassDialog(
     }
 }
 
-/**
- * L2 底部动作表（iOS 26 的 sheet/action sheet 从底部升起）：遮罩 + 底部玻璃面板。
- * 用于从行/卡片发起的确认（如删除一条历史记录）；[destructive] 为 true 时主操作按钮用错误色。
- */
+/** 纸面底部弹层（签名不变，实色纸面 + 柔棕描边 + 暖可可遮罩）。 */
 @Composable
 fun GlassSheet(
     onDismissRequest: () -> Unit,
@@ -800,14 +661,13 @@ fun GlassSheet(
     LaunchedEffect(Unit) { shown = true }
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else GlassTokens.MOTION_MS, easing = GlassEase),
-        label = "glassSheetIn",
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else GlassTokens.MOTION_MS, easing = PaperEase),
+        label = "paperSheetIn",
     )
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        DialogBackgroundBlur(GlassTokens.L2_BLUR)
         Box(Modifier.fillMaxSize()) {
             GlassScrim(visible = shown, onDismiss = onDismissRequest)
             Box(
@@ -828,7 +688,7 @@ fun GlassSheet(
                             .glass(
                                 shape = RoundedCornerShape(AppShape.XL),
                                 tier = GlassTier.L2,
-                                shadowElevation = 16.dp,
+                                shadowElevation = GlassTokens.DIALOG_SHADOW,
                             )
                             .padding(horizontal = 22.dp, vertical = 22.dp),
                     ) {
@@ -894,10 +754,7 @@ private fun SheetAction(
     }
 }
 
-/**
- * 滚动边缘渐隐（iOS 26 用渐隐替代硬分割线）：在可滚容器顶部叠一条从页底色到透明的渐变。
- * 只在内容可滚时可见（调用方传 enabled = 列表已滚过一段），避免顶部空着也糊一层。
- */
+/** 滚动边缘渐隐：从纸面顶端色渐隐到透明，不用模糊。 */
 @Composable
 fun Modifier.scrollEdgeFade(enabled: Boolean, height: Dp = GlassTokens.SCROLL_EDGE_FADE): Modifier {
     val backdrop = LocalPageBackdrop.current
@@ -907,8 +764,8 @@ fun Modifier.scrollEdgeFade(enabled: Boolean, height: Dp = GlassTokens.SCROLL_ED
         drawContent()
         val h = height.toPx()
         drawRect(
-            brush = Brush.verticalGradient(
-                0f to top.copy(alpha = 0.92f),
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to top.copy(alpha = 0.96f),
                 1f to top.copy(alpha = 0f),
                 startY = 0f,
                 endY = h,
@@ -916,20 +773,5 @@ fun Modifier.scrollEdgeFade(enabled: Boolean, height: Dp = GlassTokens.SCROLL_ED
             topLeft = Offset.Zero,
             size = Size(size.width, h),
         )
-    }
-}
-
-@Composable
-private fun DialogBackgroundBlur(radius: Dp) {
-    val view = LocalView.current
-    val reduceTransparency = LocalReduceTransparency.current
-    val px = with(LocalDensity.current) { radius.roundToPx() }.coerceIn(1, 150)
-    SideEffect {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || reduceTransparency) return@SideEffect
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        val wm = view.context.getSystemService(WindowManager::class.java) ?: return@SideEffect
-        if (wm.isCrossWindowBlurEnabled) {
-            window.setBackgroundBlurRadius(px)
-        }
     }
 }

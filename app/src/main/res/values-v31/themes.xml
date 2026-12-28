@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ 的系统启动页：樱粉底 + 味签圆形签条徽章（与图标同族） -->
+    <!-- Android 12+ 系统启动页：奶油底 + 签筒贴纸圆徽章 -->
     <style name="Theme.Fanfan" parent="Theme.Fanfan.Base">
         <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>

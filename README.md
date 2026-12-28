@@ -28,11 +28,13 @@
 
 ## 图标与启动页
 
-应用图标由 `docs/art/icon-source.png`（AI 生成，2026-12-22 定版 B1「香气漩涡」：樱粉底 + 三支液态玻璃签条，中间一支被抽起，签面是香气漩涡纹 + 印点，扣「抽一张，定这一味」）切成各密度与自适应图标；
-自适应 foreground 是源图缩到中央 2/3 贴在模糊延展的同色渐变底上，圆角/圆形/方形裁切都不切签。启动页用 Android 12+ 的 `windowSplashScreen*`，樱粉底 #F4D1D4（`values-v31/themes.xml`），图标为圆形签条徽章。
-旧版源图留作 legacy：粉色饭碗 `docs/art/icon-source-bowl-legacy.png`、深梅子玻璃卡 `docs/art/icon-source-darkcard-legacy.png`。改图标只需替换源图后重跑切图脚本思路。
+1.3.0「奶油手账」起应用图标换为签筒贴纸版：源图 `docs/art/icon-source.png`（与 `docs/art/icon-source-cream.png` 同源，奶油外底 + 奶白纸圆角块 + 签筒手绘贴纸 + 粉香气与小红心）。
+`scripts/make_icons.py` 从源图抠出带白边的签筒贴纸主体（外圈纸底泛洪剔除 + 中心种子连通块保留，杂线不混入），切出五档密度的 `ic_launcher.png` / `ic_launcher_round.png` 与自适应 `ic_launcher_foreground.png`（前景长边约为画布 66%，居中，圆/圆角方/方遮罩均不裁切签筒，预览校验见脚本生成的 `build/icon-check/crop-check.png`）。
 
-**候选版增益（2026-12-22 Meayu 圈选，已正式装入）**：在 B1 源图切出的各档资源上统一做 +8% 居中放大、对比度 ×1.22、饱和度 ×1.28（5 档 ic_launcher / ic_launcher_round / ic_launcher_foreground 与 `drawable/ic_splash_logo.png` 同一套处理），让小尺寸下三支签条和漩涡纹更清晰；`docs/art/icon-source.png` 仍是 B1 原图，`ic_launcher_background` 维持 #F4D1D4。
+- 自适应图标背景 `ic_launcher_background` = 源图外圈实测色 `#F6E2C4`（`values/colors.xml` 与 `values-night/colors.xml` 均为此值，图标底不随夜间模式变深）。
+- 启动页：Android 12+ 走 `windowSplashScreenBackground = @color/ic_launcher_background`（浅/夜配置下色值一致）+ `windowSplashScreenAnimatedIcon = @drawable/ic_splash_logo`（432px 奶白圆徽章 + 柔棕细环 + 居中贴纸主体）。冷启动窗口底 `window_background` 亮色为 `#FBF3E5`、夜间为 `#261A14`（与 Compose 奶油/可可夜纸底一致）。
+- 桌面小组件颜色走 `colors.xml` 与 `values-night/colors.xml`：亮=奶油纸 `#FFF9F0` + 草莓粉主钮 `#BE4159`（白字），暗=可可纸 `#33241C` + 软粉主钮 `#F3A6B3`（深可可字）。
+- 历史源图保留为 legacy：B1 香气漩涡版 `docs/art/icon-source-b1-legacy.png`（旧正式源图已备份改名），更早饭碗版 `icon-source-bowl-legacy.png`、深梅子玻璃卡版 `icon-source-darkcard-legacy.png`。换图标只需替换 `docs/art/icon-source.png` 后运行 `python scripts/make_icons.py`。
 
 ## 环境
 

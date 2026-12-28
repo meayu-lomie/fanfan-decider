@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 系统深色下启动页与窗口底用深色，避免冷启动先闪一下浅色。
-         注意：Compose 界面跟随用户在设置里选的明暗，启动页只跟随系统，
-         用户锁定了与系统相反的明暗时，冷启动仍可能闪一下，这是已知取舍。 -->
-    <color name="window_background">#241D22</color>
-    <!-- 味签图标（2026-12-22 定版 B1 香气漩涡）：图标底/启动页底是樱粉，不随系统明暗变；
-         之前短暂用过深梅子图标时这里改成过 #19061A，已随 B1 定版同步回樱粉 #F4D1D4。 -->
-    <color name="ic_launcher_background">#F4D1D4</color>
+    <!-- 系统深色下窗口底与启动页底用可可夜纸色，避免冷启动闪浅底。
+         注意：Compose 界面跟随用户在设置里选的明暗，启动页只跟随系统。 -->
+    <color name="window_background">#261A14</color>
+    <!-- 图标底保持奶油色 #F6E2C4 不随系统明暗变（图标贴纸在奶油底上才显色）。 -->
+    <color name="ic_launcher_background">#F6E2C4</color>
+    <!-- 桌面小组件暗色（可可夜纸面）：深可可纸底 + 奶油字 + 软粉主按钮 -->
+    <color name="widget_background">#33241C</color>
+    <color name="widget_text">#F7EADC</color>
+    <color name="widget_text_secondary">#DCC3AE</color>
+    <color name="widget_stroke">#4D392D</color>
+    <color name="widget_button_bg">#F3A6B3</color>
+    <color name="widget_button_text">#2B1A14</color>
+    <color name="widget_button_secondary_bg">#433126</color>
+    <color name="widget_button_secondary_text">#F0E1D1</color>
 </resources>

@@ -194,16 +194,8 @@ fun HistoryScreen(
                 Spacer(Modifier.height(12.dp))
             }
             stats?.let { stats ->
-                Card(
+                com.meayu.fanfan.ui.common.FanfanCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline,
-                    ),
                     shape = RoundedCornerShape(AppShape.MD),
                 ) {
                     Column(Modifier.padding(16.dp)) {

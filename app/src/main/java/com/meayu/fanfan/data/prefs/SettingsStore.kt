@@ -29,7 +29,8 @@ data class Settings(
     val avoidRepeatDays: Int = 3,
     val seedVersion: Int = 0,
     val removedSeedKeys: Set<String> = emptySet(),
-    // 1.2.0 主题：四套「与她的一天」+ 跟随系统（auto），主题即明暗。
+    // 1.3.0 主题：奶油手账（cream）/ 可可夜（cream_dark）+ 跟随系统（auto），主题即明暗。
+    // 存量 zhaolu/tianqing 运行时映射为奶油、wanxia/xingye 映射为可可夜（fromId 读取时映射，不改写存储）；
     // themeColor / themeMode 旧字段保留只为读旧备份与兼容，运行时不再使用。
     val theme: String = "auto",
     val themeColor: String = "pink",

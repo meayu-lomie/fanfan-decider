@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.meayu.fanfan.ui.common.LocalReduceMotion
-import com.meayu.fanfan.ui.common.LocalReduceTransparency
 
 private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
     if (dark) {
@@ -170,10 +169,10 @@ fun fanfanTypography(displayFontFamily: FontFamily): Typography = with(baseTypog
 }
 
 /**
- * 圆角体系（1.0.3 按 iOS 26 Liquid Glass 的几何规则重排）：
- * - 控件（按钮、芯片、输入框、药丸）一律 capsule：圆角 = 高度一半，随高度自适应；
- * - 卡片/容器用固定大圆角，嵌套元素 concentric（内圆角 = 外圆角 − 内边距）；
- * - 五档只保留给卡片层级：sm 12 / md 16 / lg 22 / xl 28。
+ * 圆角体系（1.3.0 奶油手账）：
+ * - 胶囊控件（按钮、芯片、搜索框、底栏）保持 Capsule；
+ * - 卡片/容器圆角略圆润、像手账贴纸卡，嵌套元素 concentric（内圆角小一档）；
+ * - 五档：sm 12 / md 18 / lg 24 / xl 28。
  */
 object AppShape {
     /** 胶囊：按钮、芯片、搜索框、导航选中态。 */
@@ -181,11 +180,11 @@ object AppShape {
     /** 小圆角：封面缩略图、小标签、菜单项（嵌套在卡片内时 = 卡片圆角 − 内边距）。 */
     val SM = 10.dp
     /** 卡片默认圆角。 */
-    val MD = 16.dp
+    val MD = 18.dp
     /** 大容器/结果卡。 */
-    val LG = 20.dp
+    val LG = 24.dp
     /** 对话框、底部弹层。 */
-    val XL = 26.dp
+    val XL = 28.dp
 }
 
 /**
@@ -244,68 +243,40 @@ fun eyebrowStyle() = TextStyle(
     fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
 )
 
-/**
- * 页面底色（竖向渐变 + 三团光斑）。单独抽出来是为了让玻璃的模糊源也能画同一份底：
- * 底部导航/顶栏的玻璃要透出的是「色斑 + 卡片」，只录内容不录底色的话，空白处的玻璃
- * 磨砂不到色斑，就退化成一块纯色板。
- */
+/** 页面底色（奶油纸竖向微渐变，1.3.0 起不再画径向光斑）。 */
 data class PageBackdrop(
     val top: Color,
     val bottom: Color,
-    val blobA: Color,
-    val blobB: Color,
-    val blobC: Color,
-    val blobAAlpha: Float,
-    val blobCAlpha: Float,
 )
 
 val LocalPageBackdrop = staticCompositionLocalOf<PageBackdrop?> { null }
 
-/** 当前主题的完整 palette：玻璃材质要拿 cardTint / floatTint（colorScheme 里没有这两个角色）。 */
-val LocalAppColors = staticCompositionLocalOf<AppColors> { fanfanPalette(ThemeColor.ZHAOLU) }
+/** 当前主题的完整 palette：材质层取 cardTint / floatTint / stickerBorder / shadowTint。 */
+val LocalAppColors = staticCompositionLocalOf<AppColors> { fanfanPalette(ThemeColor.CREAM) }
 
-/** 当前解析后的主题（AUTO 已按系统明暗解析成朝露 / 晚霞）：插画按它选图。 */
-val LocalResolvedTheme = staticCompositionLocalOf<ThemeColor> { ThemeColor.ZHAOLU }
+/** 当前解析后的主题（AUTO 已按系统明暗解析成奶油 / 可可夜）：插画按它选图。 */
+val LocalResolvedTheme = staticCompositionLocalOf<ThemeColor> { ThemeColor.CREAM }
 
-/**
- * 画整页底色：竖向渐变 + 三团错开的径向色斑（左上 / 右上 / 底部偏左）。
- * [area] 默认取当前绘制区域；玻璃录背景源时要按整屏尺寸重画，才能和页面上的底对齐。
- */
+/** 画整页底色：纸面微渐变 + 极淡手账点阵纸纹（固定网格，零动画开销）。 */
 fun DrawScope.drawPageBackdrop(b: PageBackdrop, area: Size = size) {
     drawRect(brush = Brush.verticalGradient(listOf(b.top, b.bottom)), size = area)
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(b.blobA.copy(alpha = b.blobAAlpha), Color.Transparent),
-            center = Offset(area.width * 0.12f, area.height * 0.06f),
-            radius = area.width * 0.85f,
-        ),
-        size = area,
-    )
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(b.blobB.copy(alpha = b.blobAAlpha), Color.Transparent),
-            center = Offset(area.width * 0.98f, area.height * 0.18f),
-            radius = area.width * 0.8f,
-        ),
-        size = area,
-    )
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(b.blobC.copy(alpha = b.blobCAlpha), Color.Transparent),
-            center = Offset(area.width * 0.38f, area.height * 1.02f),
-            radius = area.width * 0.9f,
-        ),
-        size = area,
-    )
+    val step = 24.dp.toPx()
+    val dotR = 0.8.dp.toPx()
+    val dotColor = b.bottom.copy(alpha = 0.85f)
+    var y = step / 2f
+    while (y < area.height) {
+        var x = step / 2f
+        while (x < area.width) {
+            drawCircle(color = dotColor, radius = dotR, center = Offset(x, y))
+            x += step
+        }
+        y += step
+    }
 }
 
 /**
- * 主题即明暗（1.2.0 起）：四套「与她的一天」主题各自定明暗，不再有独立明暗开关。
- * AUTO = 跟随系统：浅色用朝露、深色用晚霞。
- *
- * 页面背景 = 竖向渐变 + 三团光斑（每套主题自己的色与强度）。光斑不是装饰：
- * 玻璃要透出有层次的底才成立，纯色渐变磨砂后看不出变化（docs/04 §7.3）。
- * 光斑是整页最底层，切 tab 时不动，只有前景在变。
+ * 主题即明暗：只保留奶油手账（亮）与可可夜（暗）两套，AUTO = 跟随系统（浅→奶油、深→可可夜）。
+ * 页面背景是奶油纸色竖向微渐变 + 极淡点阵纸纹（docs/04 §7）。
  */
 @Composable
 fun FanfanTheme(
@@ -320,11 +291,6 @@ fun FanfanTheme(
     val pageBackdrop = PageBackdrop(
         top = palette.backdropTop,
         bottom = palette.backdropBottom,
-        blobA = palette.blobA,
-        blobB = palette.blobB,
-        blobC = palette.blobC,
-        blobAAlpha = palette.blobAAlpha,
-        blobCAlpha = palette.blobCAlpha,
     )
     val context = LocalContext.current
     val reduceMotion = remember(context) {
@@ -334,19 +300,11 @@ fun FanfanTheme(
             1f,
         ) == 0f
     }
-    val reduceTransparency = remember(context) {
-        // 高对比度文字：读 Secure 设置（部分 ROM 的 AccessibilityManager 没有这个方法，不能直接调 API）
-        val highContrast = runCatching {
-            android.provider.Settings.Secure.getInt(context.contentResolver, "high_text_contrast_enabled", 0) == 1
-        }.getOrDefault(false)
-        highContrast || reduceMotion
-    }
     CompositionLocalProvider(
         LocalPageBackdrop provides pageBackdrop,
         LocalAppColors provides palette,
         LocalResolvedTheme provides resolved,
         LocalReduceMotion provides reduceMotion,
-        LocalReduceTransparency provides reduceTransparency,
     ) {
     MaterialTheme(
         colorScheme = colorScheme,

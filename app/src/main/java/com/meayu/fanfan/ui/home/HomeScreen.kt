@@ -137,10 +137,15 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             val weekday = remember(today) {
                 Copy.WEEKDAY_LABELS[(today.dayOfWeek.value - 1).coerceIn(0, 6)]
             }
-            Text(
-                text = if (state.nickname.isBlank()) Copy.HOME_GREETING_EMPTY else Copy.homeGreeting(state.nickname),
-                style = MaterialTheme.typography.displaySmall,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (state.nickname.isBlank()) Copy.HOME_GREETING_EMPTY else Copy.homeGreeting(state.nickname),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Spacer(Modifier.width(10.dp))
+                // 手账和纸胶带小点缀：贴在标题右侧空白处，独立成饰、不压字笔画
+                com.meayu.fanfan.ui.common.WashiTape()
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 text = Copy.homeSubtitleLine(
@@ -176,16 +181,8 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             val showReminderBanner = reminderMeal != null && state.phase == HomePhase.IDLE
             if (showBackupBanner || showReminderBanner) {
                 Spacer(Modifier.height(12.dp))
-                Card(
+                FanfanCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                    ),
                     shape = RoundedCornerShape(AppShape.MD),
                 ) {
                     Column(Modifier.padding(16.dp)) {
@@ -193,7 +190,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                             Text(
                                 text = if (state.backupOverdueDays > 0) Copy.backupOverdueText(state.backupOverdueDays) else Copy.BACKUP_NEVER_TEXT,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(
@@ -217,7 +214,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
                             Text(
                                 text = Copy.reminderText(Copy.mealLabel(reminderMeal)),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(
@@ -579,8 +576,11 @@ private fun FoodCard(
                 Spacer(Modifier.height(24.dp))
             }
             Column(Modifier.padding(horizontal = 16.dp)) {
-            // 签面抬头：漩涡徽 + 「这一味」；品牌/分类并进下面的标签行
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // 签面抬头：左侧「这一味」+ 右侧手账印章小贴纸「味签」
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 com.meayu.fanfan.ui.common.SwirlMark(
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.primary,
@@ -591,6 +591,22 @@ private fun FoodCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .border(1.2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                        .graphicsLayer { rotationZ = 6f }
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = Copy.HOME_GREETING_EMPTY,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = com.meayu.fanfan.ui.theme.FanfanFonts.Display,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
 
