@@ -7,6 +7,11 @@ import com.meayu.fanfan.domain.Copy
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +51,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.data.r2.R2Upload
-import com.meayu.fanfan.ui.theme.ThemeMode
+import com.meayu.fanfan.ui.theme.THEME_ORDER
+import com.meayu.fanfan.ui.theme.ThemeColor
+import com.meayu.fanfan.ui.theme.ThemeMeta
 import com.meayu.fanfan.domain.SpicyLevel
 import android.Manifest
 import android.content.Intent
@@ -158,25 +165,48 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             Spacer(Modifier.height(12.dp))
             SectionTitle(Copy.APPEARANCE_TITLE)
             Text(
-                text = Copy.DARK_MODE_LABEL,
+                text = Copy.THEME_LABEL,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ThemeMode.entries.forEach { mode ->
-                    val label = when (mode) {
-                        ThemeMode.SYSTEM -> Copy.THEME_SYSTEM
-                        ThemeMode.LIGHT -> Copy.THEME_LIGHT
-                        ThemeMode.DARK -> Copy.THEME_DARK
+            Spacer(Modifier.height(10.dp))
+            // 四张主题卡 2×2：每张用该主题自己的底色/主色/文字色画一个迷你预览，选哪套一眼能看出明暗
+            val followSystem = ThemeColor.fromId(settings.theme) == ThemeColor.AUTO
+            THEME_ORDER.chunked(2).forEach { rowThemes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowThemes.forEach { meta ->
+                        ThemeCard(
+                            meta = meta,
+                            selected = !followSystem && ThemeColor.fromId(settings.theme) == meta.color,
+                            onClick = { vm.setTheme(meta.color.id) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
-                    SelectedChip(
-                        selected = settings.themeMode == mode.id,
-                        onClick = { vm.setThemeMode(mode.id) },
-                        label = label,
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = Copy.THEME_FOLLOW_SYSTEM,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = Copy.THEME_FOLLOW_SYSTEM_DESC,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Switch(
+                    checked = followSystem,
+                    onCheckedChange = { on -> if (on) vm.setTheme(ThemeColor.AUTO.id) },
+                    colors = com.meayu.fanfan.ui.common.fanfanSwitchColors(),
+                )
             }
 
             Spacer(Modifier.height(20.dp))
@@ -601,3 +631,60 @@ private fun SectionTitle(text: String) {
     Spacer(Modifier.height(6.dp))
 }
 
+
+/**
+ * 主题卡（照岁岁念 ThemeSelect）：用该主题自己的底色画一块圆角预览，上面两条色条（主色 / 次色）
+ * + 主题名 + 副标；选中 = 1.5dp 主色描边，未选 = 1dp outlineVariant。
+ * 预览底直接取 palette 的 background，文字用该 palette 的 onBackground，选之前就能看见明暗。
+ */
+@Composable
+private fun ThemeCard(
+    meta: ThemeMeta,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = com.meayu.fanfan.ui.theme.fanfanPalette(meta.color)
+    val outline = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(AppShape.MD)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .clip(cardShape)
+            .background(palette.background)
+            .border(
+                androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, outline),
+                cardShape,
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(26.dp)
+                    .clip(AppShape.Capsule)
+                    .background(palette.primary),
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(26.dp)
+                    .clip(AppShape.Capsule)
+                    .background(palette.blobB),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = meta.label,
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.onBackground,
+        )
+        Text(
+            text = meta.desc,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceVariant,
+        )
+    }
+}

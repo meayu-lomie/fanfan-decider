@@ -6,86 +6,109 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 主题契约（1.0.2 起只剩浅粉一套）：
- * - 任何历史 id（mist/dusk/warm/blue/dynamic…）都落到 PINK，不报错；
- * - 浅粉主色白字 ≥ 4.5，浅色/深色背景上正文与提示字 ≥ 4.5；
- * - 背景色斑叠完后，正文与提示字仍过 AA（液态玻璃的底）；
- * - 配色内部角色（tertiary / inverse*）不泄漏 M3 基线紫。
+ * 主题契约（1.2.0 起四套「与她的一天」+ 跟随系统）：
+ * - 任何历史 id（pink/mist/dusk/warm/blue/dynamic…）都落到 AUTO，不报错；
+ * - AUTO 按系统明暗解析：浅→朝露、深→晚霞；固定主题不受系统影响；
+ * - 每套主题主色上的按钮字 ≥ 4.5，背景/卡片上正文与提示字 ≥ 4.5，光斑叠完后仍 ≥ 4.5；
+ * - 配色内部角色（tertiary / inverse*）不泄漏 M3 基线紫；
+ * - 朝露/天青是亮色、晚霞/星夜是暗色，isDark 与 background 亮度一致。
  */
 class ThemeColorTest {
 
+    private val concrete = listOf(ThemeColor.ZHAOLU, ThemeColor.TIANQING, ThemeColor.WANXIA, ThemeColor.XINGYE)
+
     @Test
-    fun every_legacy_id_falls_back_to_pink() {
+    fun every_legacy_id_falls_back_to_auto() {
         listOf("pink", "mist", "daiqing", "dusk", "turquoise", "amber", "graphite",
             "wallpaper", "warm", "blue", "green", "purple", "dynamic", null, "nonsense")
-            .forEach { assertEquals("id=$it", ThemeColor.PINK, ThemeColor.fromId(it)) }
+            .forEach { assertEquals("id=$it", ThemeColor.AUTO, ThemeColor.fromId(it)) }
     }
 
     @Test
-    fun pink_light_palette_is_rose_with_pink_neutrals() {
-        val p = fanfanPalette(ThemeColor.PINK, dark = false)
-        assertEquals(Color(0xFFB25070), p.primary)
-        assertEquals(Color(0xFFFFF6FA), p.background)
-        assertEquals(Color(0xFFFFF3F8), p.backdropTop)
-        assertEquals(Color(0xFFFBE3EC), p.primaryContainer)
-        // 1.0.2：secondary 从冷蓝灰换成暖灰玫，和暖粉页不打架
-        assertEquals(Color(0xFF7A5A66), p.secondary)
-        assertEquals(Color(0xFFF3E3EA), p.secondaryContainer)
+    fun known_ids_round_trip() {
+        ThemeColor.entries.forEach { assertEquals(it, ThemeColor.fromId(it.id)) }
     }
 
     @Test
-    fun white_text_on_pink_primary_passes_aa() {
-        val primary = fanfanPalette(ThemeColor.PINK, dark = false).primary
-        assertTrue(
-            "白字对比度只有 ${"%.2f".format(contrastRatio(primary, Color.White))}",
-            contrastRatio(primary, Color.White) >= 4.5,
-        )
+    fun auto_resolves_to_zhaolu_in_light_and_wanxia_in_dark() {
+        assertEquals(ThemeColor.ZHAOLU, ThemeColor.AUTO.resolve(systemDark = false))
+        assertEquals(ThemeColor.WANXIA, ThemeColor.AUTO.resolve(systemDark = true))
+        concrete.forEach { assertEquals(it, it.resolve(systemDark = false)); assertEquals(it, it.resolve(systemDark = true)) }
     }
 
     @Test
-    fun dark_pink_uses_warm_slate() {
-        val p = fanfanPalette(ThemeColor.PINK, dark = true)
-        assertEquals(Color(0xFF171216), p.background)
-        assertEquals(Color(0xFFE8A4BE), p.primary)
+    fun dark_flags_match_background_luminance() {
+        concrete.forEach { t ->
+            val p = fanfanPalette(t)
+            assertEquals("$t", t.isDark(), luminance(p.background) < 0.5)
+        }
+        assertEquals(false, ThemeColor.ZHAOLU.isDark())
+        assertEquals(false, ThemeColor.TIANQING.isDark())
+        assertEquals(true, ThemeColor.WANXIA.isDark())
+        assertEquals(true, ThemeColor.XINGYE.isDark())
     }
 
     @Test
-    fun no_purple_material_baseline_leaks() {
-        listOf(true, false).forEach { dark ->
-            val p = fanfanPalette(ThemeColor.PINK, dark)
-            assertEquals(p.primary, p.tertiary)
-            assertEquals(p.primaryContainer, p.tertiaryContainer)
-            assertEquals(p.onBackground, p.inverseSurface)
-            assertEquals(p.background, p.inverseOnSurface)
+    fun ported_accent_colors_match_suisui_nian() {
+        // 一比一搬运的锚点：--accent
+        assertEquals(Color(0xFFC9909A), fanfanPalette(ThemeColor.ZHAOLU).primary)
+        assertEquals(Color(0xFF436B93), fanfanPalette(ThemeColor.TIANQING).primary)
+        assertEquals(Color(0xFFC4A0A0), fanfanPalette(ThemeColor.WANXIA).primary)
+        assertEquals(Color(0xFF8EAAD4), fanfanPalette(ThemeColor.XINGYE).primary)
+    }
+
+    @Test
+    fun button_text_on_primary_passes_aa_in_all_themes() {
+        concrete.forEach { t ->
+            val p = fanfanPalette(t)
+            val r = contrastRatio(p.onPrimary, p.primary)
+            assertTrue("$t 主色按钮字对比度 ${"%.2f".format(r)}", r >= 4.5)
         }
     }
 
     @Test
-    fun text_on_cards_passes_aa_in_both_modes() {
-        listOf(true, false).forEach { dark ->
-            val p = fanfanPalette(ThemeColor.PINK, dark)
-            assertTrue("正文/surfaceContainer dark=$dark", contrastRatio(p.onSurface, p.container) >= 4.5)
-            assertTrue("提示字/surfaceContainer dark=$dark", contrastRatio(p.onSurfaceVariant, p.container) >= 4.5)
+    fun no_purple_material_baseline_leaks_in_all_themes() {
+        concrete.forEach { t ->
+            val p = fanfanPalette(t)
+            assertEquals("$t tertiary", p.primary, p.tertiary)
+            assertEquals("$t tertiaryContainer", p.primaryContainer, p.tertiaryContainer)
+            assertEquals("$t inverseSurface", p.onBackground, p.inverseSurface)
+            assertEquals("$t inverseOnSurface", p.background, p.inverseOnSurface)
         }
     }
 
     @Test
-    fun text_on_backdrop_blobs_passes_aa_in_both_modes() {
-        // 背景色斑是整页最亮/最彩的地方，正文与提示字压在上面必须仍然过 AA
-        // 浅色三团 alpha 0.55 / 0.55 / 0.40，深色 0.55 / 0.55 / 0.45（见 Theme.kt）
-        listOf(true, false).forEach { dark ->
-            val p = fanfanPalette(ThemeColor.PINK, dark)
+    fun text_on_cards_passes_aa_in_all_themes() {
+        concrete.forEach { t ->
+            val p = fanfanPalette(t)
+            assertTrue("$t 正文/surface", contrastRatio(p.onSurface, p.surface) >= 4.5)
+            assertTrue("$t 提示字/surface", contrastRatio(p.onSurfaceVariant, p.surface) >= 4.5)
+            assertTrue("$t 正文/container", contrastRatio(p.onSurface, p.container) >= 4.5)
+        }
+    }
+
+    @Test
+    fun text_on_backdrop_blobs_passes_aa_in_all_themes() {
+        // 光斑是整页最亮/最彩的地方，正文与提示字压在上面必须仍然过 AA
+        concrete.forEach { t ->
+            val p = fanfanPalette(t)
             val blobs = listOf(
-                p.blobA to (if (dark) 0.30f else 0.34f),
-                p.blobB to (if (dark) 0.30f else 0.34f),
-                p.blobC to (if (dark) 0.24f else 0.26f),
+                p.blobA to p.blobAAlpha,
+                p.blobB to p.blobAAlpha,
+                p.blobC to p.blobCAlpha,
             )
             blobs.forEachIndexed { i, (blob, alpha) ->
                 val bg = blend(blob, p.backdropTop, alpha)
-                assertTrue("正文/色斑$i dark=$dark", contrastRatio(p.onBackground, bg) >= 4.5)
-                assertTrue("提示字/色斑$i dark=$dark", contrastRatio(p.onSurfaceVariant, bg) >= 4.5)
+                assertTrue("$t 正文/光斑$i", contrastRatio(p.onBackground, bg) >= 4.5)
+                assertTrue("$t 提示字/光斑$i", contrastRatio(p.onSurfaceVariant, bg) >= 4.5)
             }
         }
+    }
+
+    @Test
+    fun theme_cards_follow_light_light_dark_dark_order() {
+        assertEquals(listOf(false, false, true, true), THEME_ORDER.map { it.dark })
+        assertEquals(4, THEME_ORDER.map { it.color }.toSet().size)
     }
 
     private fun blend(fg: Color, bg: Color, alpha: Float): Color = Color(

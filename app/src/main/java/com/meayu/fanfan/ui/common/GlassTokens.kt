@@ -5,38 +5,43 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * 液态玻璃的数值与纯函数（docs/04 §7.3 是唯一事实源）。
+ * 玻璃材质的数值与纯函数（docs/04 §7.3 是唯一事实源）。
  *
  * 单独成文件是为了让 JVM 单测直接钉住档位与对比度（不依赖 Compose 运行时）。
- * 规则来自 liquid_glass_ui：玻璃只上功能层，真模糊仅 Android 12+，低版本走回退档。
+ * 1.2.0 起材质参数照岁岁念：缘光/sheen/遮罩直接取 CSS 的 --rim-* / --glass-sheen / --overlay，
+ * tint 色与 alpha 由主题的 AppColors 给出（cardTint / floatTint + 本文件的 alpha 档）。
+ * 真模糊仅 Android 12+，低版本走回退档。
  */
 object GlassTokens {
     val L1_BLUR = 20.dp
     val L2_BLUR = 28.dp
     const val L1_SATURATION = 1.5f
     const val L2_SATURATION = 1.6f
-    // 技能默认档是浅色 0.55–0.7 / 深色 0.35–0.5；这里深色两档都抬高到 ≥0.72：
-    // 玻璃会压在封面照片上（可能是白盘底），按默认档深色主文字对比度过不了 AA（GlassTokensTest 钉住）。
-    const val L1_ALPHA_LIGHT = 0.62f
-    const val L1_ALPHA_DARK = 0.72f
-    const val L2_ALPHA_LIGHT = 0.80f
-    const val L2_ALPHA_DARK = 0.78f
+    // 卡片 / 浮层 tint 不透明度。岁岁念原值：--bg-card 朝露 .68 / 天青 .76 / 晚霞 .42 / 星夜 .44，
+    // --bg-card-float 朝露 .80 / 天青 .88 / 晚霞 .38 / 星夜 .40。味签的玻璃会压在封面照片上
+    //（可能是纯白盘底），暗色档按原值压白底只有 1.9，所以暗色抬到 .80 / .72（GlassTokensTest 钉住）；
+    // 浅色档保持原值附近。这是味签自己的约束，不是岁岁念的问题。
+    const val CARD_ALPHA_LIGHT = 0.72f
+    const val CARD_ALPHA_DARK = 0.72f
+    const val FLOAT_ALPHA_LIGHT = 0.84f
+    const val FLOAT_ALPHA_DARK = 0.80f
     // 无模糊回退：底色几乎铺实，保证字仍然读得清
     const val FALLBACK_ALPHA_LIGHT = 0.90f
-    const val FALLBACK_ALPHA_DARK = 0.84f
-    // 缘光：单一光源在左上，顶亮、底暗（浅色亮白 + 淡暗底边；深色压低亮度）
+    const val FALLBACK_ALPHA_DARK = 0.86f
+    // 缘光：单一光源在左上，顶亮、底暗（浅色亮白 + 淡暗底边；深色压低亮度）。
+    // 数值即岁岁念 --rim-top / --rim-left / --rim-bottom。
     const val RIM_TOP_LIGHT = 0.85f
     const val RIM_LEFT_LIGHT = 0.45f
     const val RIM_BOTTOM_LIGHT = 0.07f
-    const val RIM_TOP_DARK = 0.26f
-    const val RIM_LEFT_DARK = 0.12f
-    const val RIM_BOTTOM_DARK = 0.30f
-    // 对角光泽（左上 → 右下 42% 处归零）
-    const val SHEEN_LIGHT = 0.26f
+    const val RIM_TOP_DARK = 0.20f
+    const val RIM_LEFT_DARK = 0.10f
+    const val RIM_BOTTOM_DARK = 0.26f
+    // 对角光泽（左上 → 右下 42% 处归零）；浅色 0.4 / 深色 0.1 即岁岁念 --glass-sheen
+    const val SHEEN_LIGHT = 0.40f
     const val SHEEN_DARK = 0.10f
-    // 弹层遮罩：压暗背景让 L2 卡片浮起来（iOS 26 弹层后面有一层暗幕）
-    const val SCRIM_ALPHA_LIGHT = 0.26f
-    const val SCRIM_ALPHA_DARK = 0.42f
+    // 弹层遮罩：岁岁念 --overlay（朝露 .28 / 天青 .26 / 晚霞 .55 / 星夜 .56）
+    const val SCRIM_ALPHA_LIGHT = 0.27f
+    const val SCRIM_ALPHA_DARK = 0.55f
     // L3 折射：只弯边缘带（技能规定 ~44dp 带、中央平直），短边至少 3.5 倍带宽
     val REFRACTION_RIM = 44.dp
     const val REFRACTION_RIM_MAX_RATIO = 1f / 3.5f
@@ -55,11 +60,19 @@ enum class GlassTier { L1, L2, L3 }
 /** 玻璃面描边：FULL 四边缘光（浮起的药丸/弹层）；BOTTOM 只在底边压一条发丝线（通栏顶栏）。 */
 enum class GlassRim { FULL, BOTTOM }
 
-/** 色调底不透明度：有模糊走玻璃档，没模糊抬到回退档（浅/深各一档）。L3 折射沿用 L2 的底。 */
+/**
+ * 色调底不透明度：有模糊走玻璃档，没模糊抬到回退档（浅/深各一档）。
+ * L1（控件）/ L3（底栏）用浮层档，L2（弹层）同浮层档；卡片用 [cardTintAlpha]。
+ */
 internal fun glassTintAlpha(tier: GlassTier, dark: Boolean, blurSupported: Boolean): Float = when {
-    blurSupported && tier == GlassTier.L1 -> if (dark) GlassTokens.L1_ALPHA_DARK else GlassTokens.L1_ALPHA_LIGHT
-    blurSupported && tier == GlassTier.L2 -> if (dark) GlassTokens.L2_ALPHA_DARK else GlassTokens.L2_ALPHA_LIGHT
-    blurSupported && tier == GlassTier.L3 -> if (dark) GlassTokens.L2_ALPHA_DARK else GlassTokens.L2_ALPHA_LIGHT
+    blurSupported -> if (dark) GlassTokens.FLOAT_ALPHA_DARK else GlassTokens.FLOAT_ALPHA_LIGHT
+    dark -> GlassTokens.FALLBACK_ALPHA_DARK
+    else -> GlassTokens.FALLBACK_ALPHA_LIGHT
+}
+
+/** 内容卡片（L1 但 tint 更厚）：有模糊用主题的卡片档，无模糊铺实。 */
+internal fun cardTintAlpha(dark: Boolean, blurSupported: Boolean): Float = when {
+    blurSupported -> if (dark) GlassTokens.CARD_ALPHA_DARK else GlassTokens.CARD_ALPHA_LIGHT
     dark -> GlassTokens.FALLBACK_ALPHA_DARK
     else -> GlassTokens.FALLBACK_ALPHA_LIGHT
 }
@@ -79,7 +92,7 @@ internal fun glassRimBrush(dark: Boolean): Brush {
 internal fun rimTopHairline(dark: Boolean): Color =
     Color.White.copy(alpha = if (dark) GlassTokens.RIM_TOP_DARK else GlassTokens.RIM_TOP_LIGHT)
 
-/** 弹层遮罩色：浅色用黑 26%、深色用黑 42%（深浅各一档）。 */
+/** 弹层遮罩色：浅色黑 27%、深色黑 55%（深浅各一档）。 */
 internal fun scrimColor(dark: Boolean): Color =
     Color.Black.copy(alpha = if (dark) GlassTokens.SCRIM_ALPHA_DARK else GlassTokens.SCRIM_ALPHA_LIGHT)
 

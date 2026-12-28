@@ -139,7 +139,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             }
             Text(
                 text = if (state.nickname.isBlank()) Copy.HOME_GREETING_EMPTY else Copy.homeGreeting(state.nickname),
-                style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.5).sp),
+                style = MaterialTheme.typography.displaySmall,
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -474,7 +474,7 @@ private fun IdleHint(
                 .padding(vertical = 28.dp, horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
+            com.meayu.fanfan.ui.common.SingleStickHero()
             Spacer(Modifier.height(12.dp))
             Text(
                 text = Copy.HOME_EMPTY_ADD,
@@ -596,10 +596,7 @@ private fun FoodCard(
 
             Text(
                 text = food.name,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.5).sp,
-                ),
+                style = MaterialTheme.typography.displaySmall,
                 fontSize = if (food.name.length > 8) 24.sp else 28.sp,
                 modifier = Modifier.reveal(pop, 1, motionEnabled),
             )
@@ -839,7 +836,7 @@ private fun ConfirmedPanel(
         TextButton(onClick = onLater) { Text(Copy.LATER) }
         Spacer(Modifier.height(8.dp))
         // 下半屏留白要有构图：放一支抽中的签条（紧凑版）收尾
-        com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
+        com.meayu.fanfan.ui.common.SingleStickHero()
     }
     }
 }

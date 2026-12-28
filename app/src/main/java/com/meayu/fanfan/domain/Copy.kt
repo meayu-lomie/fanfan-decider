@@ -289,7 +289,9 @@ object Copy {
 
     // 设置
     const val APPEARANCE_TITLE = "外观"
-    const val DARK_MODE_LABEL = "明暗"
+    const val THEME_LABEL = "主题"
+    const val THEME_FOLLOW_SYSTEM = "跟随系统明暗"
+    const val THEME_FOLLOW_SYSTEM_DESC = "浅色用朝露，深色用晚霞"
     const val NICKNAME_TITLE = "我的称呼"
     const val NICKNAME_LABEL = "称呼"
     const val TASTE_TITLE = "口味偏好"
@@ -379,10 +381,8 @@ object Copy {
     fun historyConclusionText(days: Int, total: Int, topName: String?) =
         if (topName == null) "最近 $days 天吃了 $total 顿" else "最近 $days 天吃了 $total 顿 · 最常吃：$topName"
 
-    // 明暗三选一（1.0.2 起只剩浅粉一套配色，配色名已删）
+    // 主题四套「与她的一天」+ 跟随系统（1.2.0 起，主题即明暗）
     const val THEME_SYSTEM = "跟随系统"
-    const val THEME_LIGHT = "浅色"
-    const val THEME_DARK = "深色"
 
     // 小组件与封面
     const val WIDGET_DECIDE = "抽一张，定这一味"

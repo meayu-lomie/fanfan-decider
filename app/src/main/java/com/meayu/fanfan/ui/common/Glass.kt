@@ -67,6 +67,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ColorMatrixColorFilter
 import androidx.compose.ui.graphics.Path
@@ -97,6 +99,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.meayu.fanfan.domain.Copy
 import com.meayu.fanfan.ui.theme.AppMotion
 import com.meayu.fanfan.ui.theme.AppShape
+import com.meayu.fanfan.ui.theme.LocalAppColors
 import com.meayu.fanfan.ui.theme.LocalPageBackdrop
 import com.meayu.fanfan.ui.theme.drawPageBackdrop
 
@@ -149,7 +152,8 @@ fun Modifier.glassBackdropSource(state: GlassBackdrop): Modifier = this
 /**
  * 玻璃面：模糊底 + 饱和增益 + 色调底 + 对角光泽 + 单向缘光，可选投影。
  * [backdrop] 为 null 时只画材质不模糊（对话框靠窗口级背景模糊，见 [GlassDialog]）；
- * [tintOverride] 用于带状态色的玻璃（选中、主操作）。
+ * [tintOverride] 用于带状态色的玻璃（选中、主操作）；[card] 为 true 时用卡片的 tint 与 alpha 档。
+ * 1.2.0 起 tint 色取自主题（AppColors.floatTint / cardTint，即岁岁念 --bg-card-float / --bg-card）。
  */
 @Composable
 fun Modifier.glass(
@@ -159,9 +163,11 @@ fun Modifier.glass(
     shadowElevation: Dp = 0.dp,
     rim: GlassRim = GlassRim.FULL,
     tintOverride: Color? = null,
+    card: Boolean = false,
 ): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
+    val palette = LocalAppColors.current
     val reduceTransparency = LocalReduceTransparency.current
     val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reduceTransparency
     val blurRadius = when (tier) {
@@ -173,8 +179,9 @@ fun Modifier.glass(
         GlassTier.L2, GlassTier.L3 -> GlassTokens.L2_SATURATION
     }
     // 没有模糊源（弹层/菜单/回退）时必须走不透明回退档，否则底层文字会直接透出来
-    val tintAlpha = if (backdrop != null && blurSupported) glassTintAlpha(tier, dark, true) else glassTintAlpha(tier, dark, false)
-    val tint = (tintOverride ?: scheme.surfaceContainer).copy(alpha = tintAlpha)
+    val tintAlpha = if (card) cardTintAlpha(dark, backdrop != null && blurSupported)
+    else glassTintAlpha(tier, dark, backdrop != null && blurSupported)
+    val tint = (tintOverride ?: (if (card) palette.cardTint else palette.floatTint)).copy(alpha = tintAlpha)
     val rimBrush = glassRimBrush(dark)
     val sheenAlpha = if (dark) GlassTokens.SHEEN_DARK else GlassTokens.SHEEN_LIGHT
     val hairline = rimTopHairline(dark)
@@ -325,9 +332,12 @@ fun GlassSnackbar(snackbarData: SnackbarData) {
     val scheme = MaterialTheme.colorScheme
     Snackbar(
         snackbarData = snackbarData,
-        modifier = Modifier.padding(horizontal = 16.dp).shadow(6.dp, AppShape.Capsule),
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .glass(shape = AppShape.Capsule, tier = GlassTier.L1, shadowElevation = 6.dp),
         shape = AppShape.Capsule,
-        containerColor = scheme.surface,
+        // 底由 glass 画（半透明 tint + 缘光），M3 容器色透明避免叠两层
+        containerColor = Color.Transparent,
         contentColor = scheme.onSurface,
         actionColor = scheme.primary,
     )
@@ -398,27 +408,25 @@ fun GlassButton(
     // 不再用 primaryContainer 当按钮底——浅粉底 + 投影在浅色页面上像禁用态。
     val container = when (style) {
         GlassButtonStyle.Primary -> scheme.primary
-        GlassButtonStyle.Neutral -> scheme.surface
+        GlassButtonStyle.Neutral -> Color.Transparent
     }
     val contentColor = when (style) {
         GlassButtonStyle.Primary -> scheme.onPrimary
         GlassButtonStyle.Neutral -> scheme.onSurface
     }
-    val borderColor = when (style) {
-        GlassButtonStyle.Primary -> Color.Transparent
-        GlassButtonStyle.Neutral -> scheme.outlineVariant
-    }
+    val base = modifier
+        .height(height)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            alpha = if (enabled) 1f else 0.45f
+        }
     Row(
-        modifier = modifier
-            .height(height)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.45f
-            }
-            .clip(shape)
-            .background(container)
-            .border(1.dp, borderColor, shape)
+        modifier = (if (style == GlassButtonStyle.Neutral) base.glass(
+            backdrop = backdrop,
+            shape = shape,
+            tier = GlassTier.L1,
+        ) else base.clip(shape).background(container))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -486,8 +494,8 @@ fun GlassField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = scheme.primary,
             unfocusedBorderColor = scheme.outline,
-            focusedContainerColor = scheme.surface,
-            unfocusedContainerColor = scheme.surface,
+            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
             focusedTextColor = scheme.onSurface,
             unfocusedTextColor = scheme.onSurface,
             focusedLabelColor = scheme.primary,
@@ -526,10 +534,12 @@ fun GlassDock(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(GlassTokens.DOCK_HEIGHT)
-                .shadow(8.dp, shape, clip = false)
-                .clip(shape)
-                .background(scheme.surface)
-                .border(1.dp, scheme.outlineVariant, shape)
+                .glass(
+                    backdrop = backdrop,
+                    shape = shape,
+                    tier = GlassTier.L3,
+                    shadowElevation = 8.dp,
+                )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
@@ -537,7 +547,12 @@ fun GlassDock(
     }
 }
 
-/** 底部导航的一项：整项（图标 + 文字）进胶囊高亮，选中/未选差异不再只有图标。 */
+/**
+ * 底部导航的一项（1.2.0 重做选中态，iOS 26 tab bar 语法）：
+ * - 选中：图标套一个小主色胶囊（min 44dp 宽 × 28dp 高，icon 用 onPrimary），文字用 onSurface 并加重；
+ * - 未选：无胶囊，图标与文字 onSurfaceVariant。
+ * 之前是整块「图标 + 文字」都进主色胶囊，形状粗重、边界又和底栏容器同色，看起来像块砖。
+ */
 @Composable
 fun RowScope.GlassDockItem(
     selected: Boolean,
@@ -549,17 +564,17 @@ fun RowScope.GlassDockItem(
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction, pressedScale = 0.96f)
     val pillColor by animateColorAsState(
-        targetValue = if (selected) scheme.primaryContainer else Color.Transparent,
+        targetValue = if (selected) scheme.primary else Color.Transparent,
         animationSpec = tween(if (LocalReduceMotion.current) 0 else AppMotion.QUICK_MS, easing = AppMotion.Standard),
         label = "dockPill",
     )
-    val pillBorder by animateColorAsState(
-        targetValue = if (selected) scheme.primary else Color.Transparent,
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
         animationSpec = tween(if (LocalReduceMotion.current) 0 else AppMotion.QUICK_MS, easing = AppMotion.Standard),
-        label = "dockBorder",
+        label = "dockIcon",
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
         animationSpec = tween(if (LocalReduceMotion.current) 0 else AppMotion.QUICK_MS, easing = AppMotion.Standard),
         label = "dockInk",
     )
@@ -577,21 +592,27 @@ fun RowScope.GlassDockItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .graphicsLayer { scaleX = scale; scaleY = scale }
+                .height(28.dp)
+                .widthIn(min = 44.dp)
                 .clip(AppShape.Capsule)
-                .background(pillColor)
-                .border(1.dp, pillBorder, AppShape.Capsule)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .background(pillColor),
+            contentAlignment = Alignment.Center,
         ) {
-            CompositionLocalProvider(LocalContentColor provides fg) {
+            CompositionLocalProvider(LocalContentColor provides iconTint) {
                 Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) { icon() }
             }
-            Spacer(Modifier.height(2.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
         }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = fg,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
     }
 }
 
@@ -608,18 +629,10 @@ fun GlassTopBar(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val hairline = MaterialTheme.colorScheme.outlineVariant
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .drawBehind {
-                drawRect(
-                    color = hairline,
-                    topLeft = Offset(0f, size.height - 1.dp.toPx()),
-                    size = Size(size.width, 1.dp.toPx()),
-                )
-            },
+            .glass(backdrop = backdrop, tier = GlassTier.L1, rim = GlassRim.BOTTOM),
     ) {
         TopAppBar(
             title = { Text(title, style = MaterialTheme.typography.titleLarge) },
@@ -670,9 +683,7 @@ fun GlassIconButton(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(AppShape.Capsule)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppShape.Capsule),
+                .glass(backdrop = LocalGlassBackdrop.current, shape = AppShape.Capsule, tier = GlassTier.L1),
             contentAlignment = Alignment.Center,
         ) {
             CompositionLocalProvider(LocalContentColor provides (tint ?: MaterialTheme.colorScheme.onSurface)) { content() }
@@ -744,10 +755,11 @@ fun GlassDialog(
                                 scaleX = s
                                 scaleY = s
                             }
-                            .shadow(16.dp, RoundedCornerShape(AppShape.XL), clip = false)
-                            .clip(RoundedCornerShape(AppShape.XL))
-                            .background(dlgScheme.surface)
-                            .border(1.dp, dlgScheme.outlineVariant, RoundedCornerShape(AppShape.XL))
+                            .glass(
+                                shape = RoundedCornerShape(AppShape.XL),
+                                tier = GlassTier.L2,
+                                shadowElevation = 16.dp,
+                            )
                             .padding(horizontal = 24.dp, vertical = 24.dp),
                     ) {
                         ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
@@ -813,10 +825,11 @@ fun GlassSheet(
                                 alpha = progress
                                 translationY = (1f - progress) * 40.dp.toPx()
                             }
-                            .shadow(16.dp, RoundedCornerShape(AppShape.XL), clip = false)
-                            .clip(RoundedCornerShape(AppShape.XL))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(AppShape.XL))
+                            .glass(
+                                shape = RoundedCornerShape(AppShape.XL),
+                                tier = GlassTier.L2,
+                                shadowElevation = 16.dp,
+                            )
                             .padding(horizontal = 22.dp, vertical = 22.dp),
                     ) {
                         ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }

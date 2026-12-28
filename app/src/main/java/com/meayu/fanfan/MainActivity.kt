@@ -9,7 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meayu.fanfan.ui.FanfanRoot
 import com.meayu.fanfan.ui.reminder.ReminderScheduler
 import com.meayu.fanfan.ui.theme.FanfanTheme
-import com.meayu.fanfan.ui.theme.ThemeMode
+import com.meayu.fanfan.ui.theme.ThemeColor
 import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
                 initialValue = com.meayu.fanfan.data.prefs.Settings(),
             )
             FanfanTheme(
-                themeMode = ThemeMode.fromId(settings.themeMode),
+                theme = ThemeColor.fromId(settings.theme),
             ) {
                 FanfanRoot()
             }

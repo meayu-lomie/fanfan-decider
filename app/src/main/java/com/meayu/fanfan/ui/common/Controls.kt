@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
@@ -56,6 +57,22 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.meayu.fanfan.ui.theme.ThemeColor
+import com.meayu.fanfan.ui.theme.LocalResolvedTheme
+import com.meayu.fanfan.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -172,10 +189,11 @@ fun FanfanSlider(
     }
 }
 
-/** 开关统一配色：开 = 主色轨 + 白点；关 = 浅底轨 + 可见描边（不再像禁用）。 */
+/** 开关统一配色：开 = 主色轨 + 白点；关 = 浅底轨 + 可见描边（不再像禁用）。
+ *  滑块固定白色：朝露/晚霞的 onPrimary 是深字（岁岁念 --btn-text 口径），拿它当滑块会在主色轨上看不见。 */
 @Composable
 fun fanfanSwitchColors() = SwitchDefaults.colors(
-    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedThumbColor = Color.White,
     checkedTrackColor = MaterialTheme.colorScheme.primary,
     checkedBorderColor = MaterialTheme.colorScheme.primary,
     uncheckedThumbColor = MaterialTheme.colorScheme.surface,
@@ -189,7 +207,7 @@ fun PageHeader(title: String, subtitle: String? = null, modifier: Modifier = Mod
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = (-0.3).sp),
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
         if (subtitle != null) {
@@ -213,7 +231,9 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
-/** 漩涡纹小徽记（味签品牌元素）：两圈旋涡 + 底部印点。 */
+/**
+ * 漩涡纹小徽记（味签品牌元素）：两圈旋涡 + 底部印点。图标 v2 与首页插画共用这一个形状。
+ */
 @Composable
 fun SwirlMark(modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary) {
     Canvas(modifier) {
@@ -237,113 +257,55 @@ fun SwirlMark(modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorSc
     }
 }
 
-/** 单支签条（玻璃质感：渐变底 + 描边 + 顶部高光）。1.1.1：加深描边与填充，深浅成对。 */
-@Composable
-private fun SignBar(
-    modifier: Modifier = Modifier,
-    raised: Boolean = false,
-    filled: Boolean = true,
-    swirl: Boolean = false,
-    swirlSize: Dp = 34.dp,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(percent = 50)
-    val top = when {
-        raised && dark -> Color(0xFF6A3B4C)
-        raised -> Color(0xFFFFFCFA)
-        dark -> Color(0xFF3B232E)
-        else -> Color(0xFFFCE0E9)
-    }
-    val bottom = when {
-        raised && dark -> Color(0xFF4E2B3A)
-        raised -> Color(0xFFF2BDCF)
-        dark -> Color(0xFF2E1C25)
-        else -> Color(0xFFEBAFC3)
-    }
-    val borderColor = when {
-        raised -> scheme.primary
-        dark -> Color(0xFF9A6473)
-        else -> Color(0xFFC37F96)
-    }
-    Box(
-        modifier = modifier
-            .then(if (raised) Modifier.shadow(6.dp, shape, clip = false) else Modifier)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(top, bottom)))
-            .border(if (raised) 2.dp else 1.5.dp, borderColor, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        // 顶部一道玻璃高光
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 6.dp)
-                .fillMaxWidth(0.45f)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Color.White.copy(alpha = if (dark) 0.24f else 0.8f)),
-        )
-        if (swirl && filled) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(14.dp))
-                SwirlMark(Modifier.size(swirlSize), tint = if (dark) Color(0xFFFFDCE8) else Color(0xFF8E3A55))
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(if (dark) scheme.primary else Color(0xFF8E3A55)),
-                )
-            }
-        }
-    }
+/** 按当前主题选主视觉插画（四套主题各一张，res/drawable-nodpi/hero_cup_*）。 */
+@DrawableRes
+private fun cupHeroRes(theme: ThemeColor): Int = when (theme) {
+    ThemeColor.TIANQING -> R.drawable.hero_cup_tianqing
+    ThemeColor.WANXIA -> R.drawable.hero_cup_wanxia
+    ThemeColor.XINGYE -> R.drawable.hero_cup_xingye
+    else -> R.drawable.hero_cup_zhaolu
+}
+
+/** 按当前主题选空态插画（四套主题各一张，res/drawable-nodpi/hero_stick_*）。 */
+@DrawableRes
+private fun stickHeroRes(theme: ThemeColor): Int = when (theme) {
+    ThemeColor.TIANQING -> R.drawable.hero_stick_tianqing
+    ThemeColor.WANXIA -> R.drawable.hero_stick_wanxia
+    ThemeColor.XINGYE -> R.drawable.hero_stick_xingye
+    else -> R.drawable.hero_stick_zhaolu
 }
 
 /**
- * 味签主视觉：三支玻璃签条（中间一支抽起，带漩涡纹 + 印点）。
- * 用在首页未抽时的空白区、以及空状态插画；纯代码绘制，不走图片资源。
+ * 味签主视觉 C1「签筒抽起」：梯形签筒 + 五支签，中间一支抽起发光。
+ * 2026-12-28 定稿：改用生图位图（drawable-nodpi/hero_cup_*），按当前主题选图
+ *（AUTO 已在 FanfanTheme 里解析成具体主题，所以这里拿到的都是四套之一）。
+ * 用在首页未抽时的空白区；compact 时缩小到约 60%。
  */
 @Composable
 fun SignBarsHero(modifier: Modifier = Modifier, compact: Boolean = false) {
-    val barW = if (compact) 46.dp else 62.dp
-    val barH = if (compact) 112.dp else 156.dp
-    Box(
-        modifier = modifier.size(width = barW * 2.5f, height = barH * 1.22f),
-        contentAlignment = Alignment.Center,
-    ) {
-        SignBar(
-            modifier = Modifier
-                .size(width = barW * 0.82f, height = barH * 0.78f)
-                .align(Alignment.BottomCenter)
-                .offset(x = -barW * 0.82f, y = (-2).dp)
-                .graphicsLayer {
-                    rotationZ = -13f
-                    alpha = 0.92f
-                },
-            filled = false,
-        )
-        SignBar(
-            modifier = Modifier
-                .size(width = barW * 0.82f, height = barH * 0.78f)
-                .align(Alignment.BottomCenter)
-                .offset(x = barW * 0.82f, y = (-2).dp)
-                .graphicsLayer {
-                    rotationZ = 13f
-                    alpha = 0.92f
-                },
-            filled = false,
-        )
-        SignBar(
-            modifier = Modifier
-                .size(width = barW, height = barH)
-                .align(Alignment.Center)
-                .offset(y = (-barH * 0.08f)),
-            raised = true,
-            swirl = true,
-            swirlSize = if (compact) 26.dp else 36.dp,
-        )
-    }
+    val theme = LocalResolvedTheme.current
+    val size = if (compact) 112.dp else 196.dp
+    Image(
+        painter = painterResource(id = cupHeroRes(theme)),
+        contentDescription = null,
+        modifier = modifier.size(size),
+    )
+}
+
+/**
+ * 味签小尺寸主视觉 C2「单支斜签绕光带」：一支斜签 + 一圈香气光带。
+ * 2026-12-28 定稿：生图位图（drawable-nodpi/hero_stick_*），按当前主题选图。
+ * 用在空态与小尺寸位置（食物库 / 历史 / 小厨房空态、首页空菜单卡、评价卡收尾）。
+ */
+@Composable
+fun SingleStickHero(modifier: Modifier = Modifier, compact: Boolean = false) {
+    val theme = LocalResolvedTheme.current
+    val size = if (compact) 84.dp else 118.dp
+    Image(
+        painter = painterResource(id = stickHeroRes(theme)),
+        contentDescription = null,
+        modifier = modifier.size(size),
+    )
 }
 
 /**
@@ -354,8 +316,8 @@ fun SignBarsHero(modifier: Modifier = Modifier, compact: Boolean = false) {
 fun KitchenEmptyHero(modifier: Modifier = Modifier, compact: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
-    val fill = if (dark) Color(0xFF7A4457) else scheme.primaryContainer
-    val steam = if (dark) Color(0xFFE8A4BE) else scheme.secondary
+    val fill = if (dark) lerp(scheme.primary, scheme.background, 0.55f) else scheme.primaryContainer
+    val steam = scheme.secondary
     val w = if (compact) 104.dp else 132.dp
     val h = if (compact) 96.dp else 120.dp
     Canvas(modifier.size(w, h)) {
@@ -416,13 +378,6 @@ fun SignShuffleHero(modifier: Modifier = Modifier) {
             SignBarsHero(
                 compact = true,
                 modifier = Modifier.graphicsLayer { rotationZ = if (reduce) 0f else wobble },
-            )
-            SwirlMark(
-                modifier = Modifier
-                    .size(28.dp)
-                    .offset(y = (-8).dp)
-                    .graphicsLayer { rotationZ = if (reduce) 0f else spin },
-                tint = if (scheme.background.luminance() < 0.5f) Color(0xFFFFDCE8) else Color(0xFF8E3A55),
             )
         }
         Spacer(Modifier.height(10.dp))

@@ -3,36 +3,46 @@ package com.meayu.fanfan.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * 主题配色（1.0.2 收敛）：只保留浅粉一套 + 明暗两档，色值权威表见 docs/04 §7。
+ * 主题配色「与她的一天」（1.2.0 起复用岁岁念的四套）：朝露 / 天青（亮）· 晚霞 / 星夜（暗）。
+ * 色值一比一取自岁岁念 `src/index.css` 的 `[data-theme]` 块，权威表见 docs/04 §7。
  *
- * 以前有 8 套（雾蓝/黛青/暮紫/松石/琥珀/石墨/浅粉/跟随壁纸），但只有 PINK 有专属中性面，
- * 其余共用雾蓝纸，色差只在按钮/药丸上，切换主题页面几乎不变；上了液态玻璃之后每套主题
- * 还要各配一套背景/缘光/对比度测试，成本翻倍收益很低。所以砍到一套。
+ * 主题即明暗：选哪套就定哪套明暗，没有独立的「明暗」开关。`AUTO` 不是一套颜色，
+ * 是「跟随系统」这个选项：系统浅色用朝露、深色用晚霞。
  *
- * 兼容：存量设置与备份里可能还是 mist/daiqing/dusk/turquoise/amber/graphite/wallpaper
- * 或更老的 warm/blue/green/purple/dynamic —— fromId 一律回落到 PINK，不报错、不迁移写回。
+ * 历史兼容：存量设置与备份里可能是 pink / mist / daiqing / dusk / turquoise / amber / graphite /
+ * wallpaper / warm / blue / green / purple / dynamic —— 这些都是浅色主题时代的 id，
+ * `fromId` 一律映射到 AUTO（跟随系统），不报错、不迁移写回。
  *
- * 中性色：低彩度樱粉（浅色暖粉纸 / 深色暖石板），不走 M3 fromSeed（避免高彩度现代色阶）；
- * 大面积不用纯白/纯黑，纯白只出现在主按钮字、玻璃高光上。
+ * 不走 M3 fromSeed（避免高彩度现代色阶）；中性色以各主题 CSS 的 text-primary 为锚点手调。
+ * 大面积不用纯白/纯黑。
  */
 enum class ThemeColor(val id: String) {
-    PINK("pink");
+    AUTO("auto"),
+    ZHAOLU("zhaolu"),
+    TIANQING("tianqing"),
+    WANXIA("wanxia"),
+    XINGYE("xingye");
 
     companion object {
-        /** 任何未知 / 历史 id 都落到 PINK：现在只有这一套。 */
-        fun fromId(id: String?): ThemeColor = PINK
+        /** 任何未知 / 历史 id 都落到 AUTO：跟随系统是最不出错的默认。 */
+        fun fromId(id: String?): ThemeColor = entries.firstOrNull { it.id == id } ?: AUTO
     }
 }
 
-enum class ThemeMode(val id: String) {
-    SYSTEM("system"),
-    LIGHT("light"),
-    DARK("dark");
+/** 主题的展示元数据（设置页主题卡用）。顺序即设置页排列：上排 2 亮，下排 2 暗。 */
+data class ThemeMeta(
+    val color: ThemeColor,
+    val label: String,
+    val desc: String,
+    val dark: Boolean,
+)
 
-    companion object {
-        fun fromId(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: SYSTEM
-    }
-}
+val THEME_ORDER: List<ThemeMeta> = listOf(
+    ThemeMeta(ThemeColor.ZHAOLU, "朝露", "玫瑰粉", dark = false),
+    ThemeMeta(ThemeColor.TIANQING, "天青", "青花蓝", dark = false),
+    ThemeMeta(ThemeColor.WANXIA, "晚霞", "暮紫粉", dark = true),
+    ThemeMeta(ThemeColor.XINGYE, "星夜", "夜雾蓝", dark = true),
+)
 
 data class AppColors(
     val primary: Color,
@@ -66,14 +76,19 @@ data class AppColors(
     val onError: Color,
     val errorContainer: Color,
     val onErrorContainer: Color,
-    // 页面背景渐变两端（浅色晨雾 / 深色石板）
+    // 页面底：基底色 + 竖向渐变两端
     val backdropTop: Color,
     val backdropBottom: Color,
-    // 液态玻璃背景色斑（1.0.2）：页面底上叠三团可辨的色斑，玻璃才有东西可透（docs/04 §7.3）
+    // 氛围光斑（三团径向渐变，位置固定在 drawPageBackdrop）：玻璃要有东西可透才成立
     val blobA: Color,
     val blobB: Color,
     val blobC: Color,
-    // 四档容器阶梯：Lowest/Low/Container/High/Highest
+    val blobAAlpha: Float,
+    val blobCAlpha: Float,
+    // 玻璃材质：卡片 / 控件 / 弹层 的半透明 tint（实际渲染用）；alpha 见 GlassSpec
+    val cardTint: Color,
+    val floatTint: Color,
+    // 四档容器阶梯：Lowest/Low/Container/High/Highest（实色，供非玻璃组件与对比度测试）
     val containerLowest: Color,
     val containerLow: Color,
     val container: Color,
@@ -81,104 +96,248 @@ data class AppColors(
     val containerHighest: Color,
 )
 
-// 樱粉主色两档（0.9.13 调过：原 #B07A9E 是藕紫，白字对比度 3.43 不达 AA；#B25070 白字 4.91）
-private val ACCENT_PINK_LIGHT_SEED = Color(0xFFB25070)
-private val ACCENT_PINK_LIGHT_CONTAINER = Color(0xFFFCE3EC)
-private val ACCENT_PINK_LIGHT_ON_CONTAINER = Color(0xFF5D2035)
-private val ACCENT_PINK_DARK_SEED = Color(0xFFE8A4BE)
-private val ACCENT_PINK_DARK_ON_SEED = Color(0xFF33131F)
-private val ACCENT_PINK_DARK_CONTAINER = Color(0xFF4E2735)
-private val ACCENT_PINK_DARK_ON_CONTAINER = Color(0xFFF8D7E2)
+/** 把半透明 fg 叠在 bg 上得到实色（CSS rgba → M3 实色角色的换算）。 */
+internal fun over(fg: Color, alpha: Float, bg: Color): Color = Color(
+    red = fg.red * alpha + bg.red * (1f - alpha),
+    green = fg.green * alpha + bg.green * (1f - alpha),
+    blue = fg.blue * alpha + bg.blue * (1f - alpha),
+    alpha = 1f,
+)
 
-// 浅色：暖白纸面 + 同色调容器阶梯 + 暖灰描边。雾蓝中性面会让粉主色整页发紫，所以单独一套。
-private val PINK_LIGHT = AppColors(
-    primary = Color(0xFFB25070),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFBE3EC),
-    onPrimaryContainer = Color(0xFF7A2C49),
-    secondary = Color(0xFF7A5A66),
+// ─── 朝露（sakura · 亮 · 暖 · 奶咖玫瑰）────────────────────────────────────────
+private val ZHAOLU_BASE = Color(0xFFF6EFEA)
+private val ZHAOLU_CARD = Color(0xFFFFFBF8)   // --bg-card rgb(255,251,248)
+private val ZHAOLU_CARD_A = 0.68f
+private val ZHAOLU_FLOAT = Color(0xFFFFFCF9)  // --bg-card-float rgb(255,252,249)
+private val ZHAOLU_FLOAT_A = 0.80f
+private val ZHAOLU_INK = Color(0xFF3D292D)    // --text-primary
+
+private val ZHAOLU = AppColors(
+    primary = Color(0xFFC9909A),              // --accent
+    onPrimary = Color(0xFF3A1D26),            // --btn-text
+    primaryContainer = over(Color(0xFFC9909A), 0.18f, ZHAOLU_BASE),  // --accent-bg
+    onPrimaryContainer = Color(0xFF9E4F5C),   // --accent-text
+    secondary = Color(0xFF7A6266),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF3E3EA),
-    onSecondaryContainer = Color(0xFF3A2430),
-    tertiary = Color(0xFFB25070),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFBE3EC),
-    onTertiaryContainer = Color(0xFF7A2C49),
-    inverseSurface = Color(0xFF241820),
-    inverseOnSurface = Color(0xFFFFF6FA),
-    inversePrimary = Color(0xFFB25070),
-    surfaceDim = Color(0xFFF3E2EB),
-    surfaceBright = Color(0xFFFFFCFD),
-    background = Color(0xFFFFF6FA),
-    onBackground = Color(0xFF241820),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF241820),
-    surfaceVariant = Color(0xFFF8ECF2),
-    onSurfaceVariant = Color(0xFF6E5C66),
-    outline = Color(0xFFBFA3AE),
-    outlineVariant = Color(0xFFE8D5DE),
-    error = Color(0xFFA54743),
+    secondaryContainer = over(Color(0xFF3D292D), 0.06f, ZHAOLU_BASE),
+    onSecondaryContainer = Color(0xFF3D292D),
+    tertiary = Color(0xFFC9909A),
+    onTertiary = Color(0xFF3A1D26),
+    tertiaryContainer = over(Color(0xFFC9909A), 0.18f, ZHAOLU_BASE),
+    onTertiaryContainer = Color(0xFF9E4F5C),
+    inverseSurface = Color(0xFF3D292D),
+    inverseOnSurface = Color(0xFFF6EFEA),
+    inversePrimary = Color(0xFFC9909A),
+    surfaceDim = over(Color(0xFF3D292D), 0.08f, ZHAOLU_BASE),
+    surfaceBright = Color(0xFFFFFCF9),
+    background = ZHAOLU_BASE,
+    onBackground = ZHAOLU_INK,
+    surface = over(ZHAOLU_CARD, ZHAOLU_CARD_A, ZHAOLU_BASE),
+    onSurface = ZHAOLU_INK,
+    surfaceVariant = over(Color(0xFF3D292D), 0.05f, ZHAOLU_BASE),
+    onSurfaceVariant = over(Color(0xFF3D292D), 0.72f, ZHAOLU_BASE),
+    outline = over(Color(0xFF82505C), 0.34f, ZHAOLU_BASE),
+    outlineVariant = over(Color(0xFF82505C), 0.12f, ZHAOLU_BASE),
+    error = Color(0xFFB23644),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFF9E0DE),
-    onErrorContainer = Color(0xFF6E2A27),
-    backdropTop = Color(0xFFFFF3F8),
-    backdropBottom = Color(0xFFFFFAFC),
-    blobA = Color(0xFFF3B9CC),
-    blobB = Color(0xFFFFD9C4),
-    blobC = Color(0xFFEDB7CA),
+    errorContainer = over(Color(0xFFB23644), 0.10f, ZHAOLU_BASE),
+    onErrorContainer = Color(0xFF7D2430),
+    backdropTop = Color(0xFFF6EFEA),
+    backdropBottom = Color(0xFFFAF6F2),
+    blobA = Color(0xFFC9909A),                // --glow-1 / app-bg 第一团
+    blobB = Color(0xFF8E9AAF),                // --glow-2
+    blobC = Color(0xFFC9909A),
+    blobAAlpha = 0.16f,
+    blobCAlpha = 0.12f,
+    cardTint = ZHAOLU_CARD,
+    floatTint = ZHAOLU_FLOAT,
     containerLowest = Color(0xFFFFFFFF),
-    containerLow = Color(0xFFFFF9FC),
-    container = Color(0xFFFFFFFF),
-    containerHigh = Color(0xFFFBF0F5),
-    containerHighest = Color(0xFFF5E7EE),
+    containerLow = Color(0xFFFDFAF7),
+    container = over(ZHAOLU_CARD, ZHAOLU_CARD_A, ZHAOLU_BASE),
+    containerHigh = Color(0xFFF9F1EC),
+    containerHighest = Color(0xFFF3E9E3),
 )
 
-// 深色：暖石板，明度 0.23–0.25，不跟着走纯黑。
-private val PINK_DARK = AppColors(
-    primary = Color(0xFFE8A4BE),
-    onPrimary = Color(0xFF2A121B),
-    primaryContainer = Color(0xFF452B36),
-    onPrimaryContainer = Color(0xFFF8D7E2),
-    secondary = Color(0xFFC9A9B5),
-    onSecondary = Color(0xFF2A141D),
-    secondaryContainer = Color(0xFF33262C),
-    onSecondaryContainer = Color(0xFFF0DDE4),
-    tertiary = Color(0xFFE8A4BE),
-    onTertiary = Color(0xFF2A121B),
-    tertiaryContainer = Color(0xFF452B36),
-    onTertiaryContainer = Color(0xFFF8D7E2),
-    inverseSurface = Color(0xFFF4EAEE),
-    inverseOnSurface = Color(0xFF171216),
-    inversePrimary = Color(0xFFE8A4BE),
-    surfaceDim = Color(0xFF120E11),
-    surfaceBright = Color(0xFF3D323A),
-    background = Color(0xFF171216),
-    onBackground = Color(0xFFF4EAEE),
-    surface = Color(0xFF292126),
-    onSurface = Color(0xFFF4EAEE),
-    surfaceVariant = Color(0xFF2B2329),
-    onSurfaceVariant = Color(0xFFC6B4BC),
-    outline = Color(0xFF6A5A62),
-    outlineVariant = Color(0xFF544750),
-    error = Color(0xFFF0A29D),
-    onError = Color(0xFF33110F),
-    errorContainer = Color(0xFF5A2B28),
-    onErrorContainer = Color(0xFFFFDAD6),
-    backdropTop = Color(0xFF1B1519),
-    backdropBottom = Color(0xFF130F12),
-    blobA = Color(0xFF6B3A4A),
-    blobB = Color(0xFF7A4A3A),
-    blobC = Color(0xFF3A2430),
-    containerLowest = Color(0xFF1A1519),
-    containerLow = Color(0xFF231C21),
-    container = Color(0xFF292126),
-    containerHigh = Color(0xFF332A30),
-    containerHighest = Color(0xFF3D323A),
+// ─── 天青（moon · 亮 · 冷 · 雨过天青）─────────────────────────────────────────
+private val TIANQING_BASE = Color(0xFFF0F4F5)
+private val TIANQING_CARD = Color(0xFFFFFFFF)   // --bg-card rgb(255,255,255)
+private val TIANQING_CARD_A = 0.76f
+private val TIANQING_FLOAT = Color(0xFFFFFFFF)  // --bg-card-float rgb(255,255,255)
+private val TIANQING_FLOAT_A = 0.88f
+private val TIANQING_INK = Color(0xFF1E2C38)    // --text-primary
+
+private val TIANQING = AppColors(
+    primary = Color(0xFF436B93),              // --accent
+    onPrimary = Color(0xFFFFFFFF),            // --btn-text
+    primaryContainer = over(Color(0xFF436B93), 0.14f, TIANQING_BASE),
+    onPrimaryContainer = Color(0xFF2F5278),   // --accent-text
+    secondary = Color(0xFF5A7286),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = over(Color(0xFF1E2C38), 0.06f, TIANQING_BASE),
+    onSecondaryContainer = Color(0xFF1E2C38),
+    tertiary = Color(0xFF436B93),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = over(Color(0xFF436B93), 0.14f, TIANQING_BASE),
+    onTertiaryContainer = Color(0xFF2F5278),
+    inverseSurface = Color(0xFF1E2C38),
+    inverseOnSurface = Color(0xFFF0F4F5),
+    inversePrimary = Color(0xFF7D9EBB),
+    surfaceDim = over(Color(0xFF1E2C38), 0.08f, TIANQING_BASE),
+    surfaceBright = Color(0xFFFFFFFF),
+    background = TIANQING_BASE,
+    onBackground = TIANQING_INK,
+    surface = over(TIANQING_CARD, TIANQING_CARD_A, TIANQING_BASE),
+    onSurface = TIANQING_INK,
+    surfaceVariant = over(Color(0xFF1E2C38), 0.05f, TIANQING_BASE),
+    onSurfaceVariant = over(Color(0xFF1E2C38), 0.70f, TIANQING_BASE),
+    outline = over(Color(0xFF3E607A), 0.34f, TIANQING_BASE),
+    outlineVariant = over(Color(0xFF3E607A), 0.13f, TIANQING_BASE),
+    error = Color(0xFFB03A34),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = over(Color(0xFFB03A34), 0.09f, TIANQING_BASE),
+    onErrorContainer = Color(0xFF7A2723),
+    backdropTop = Color(0xFFF0F4F5),
+    backdropBottom = Color(0xFFF5F8F9),
+    blobA = Color(0xFFA4C8E0),                // --glow-1
+    blobB = Color(0xFFD2E2EE),                // --glow-2
+    blobC = Color(0xFF9CC0D6),
+    blobAAlpha = 0.22f,
+    blobCAlpha = 0.16f,
+    cardTint = TIANQING_CARD,
+    floatTint = TIANQING_FLOAT,
+    containerLowest = Color(0xFFFFFFFF),
+    containerLow = Color(0xFFFCFDFD),
+    container = over(TIANQING_CARD, TIANQING_CARD_A, TIANQING_BASE),
+    containerHigh = Color(0xFFEAEFF2),
+    containerHighest = Color(0xFFE2E9ED),
 )
 
-/** 现在只有浅粉一套；color 参数保留给调用方（已全部落到 PINK）。 */
-fun fanfanPalette(color: ThemeColor, dark: Boolean): AppColors =
-    if (dark) PINK_DARK else PINK_LIGHT
+// ─── 晚霞（romantic · 暗 · 暖 · 暮紫玫瑰）────────────────────────────────────
+private val WANXIA_BASE = Color(0xFF17121D)
+private val WANXIA_CARD = Color(0xFF2C2438)   // --bg-card rgb(44,36,56)
+private val WANXIA_CARD_A = 0.42f
+private val WANXIA_FLOAT = Color(0xFF342B42)  // --bg-card-float rgb(52,43,66)
+private val WANXIA_FLOAT_A = 0.38f
+private val WANXIA_INK = Color(0xFFEFE8EC)    // --text-primary
+
+private val WANXIA = AppColors(
+    primary = Color(0xFFC4A0A0),              // --accent
+    onPrimary = Color(0xFF17121D),            // --btn-text
+    primaryContainer = over(Color(0xFFC4A0A0), 0.13f, WANXIA_BASE),
+    onPrimaryContainer = Color(0xFFD6B4B4),   // --accent-text
+    secondary = Color(0xFFB8A3AE),
+    onSecondary = Color(0xFF221A28),
+    secondaryContainer = over(Color(0xFFEFE8EC), 0.07f, WANXIA_BASE),
+    onSecondaryContainer = Color(0xFFE9DFE5),
+    tertiary = Color(0xFFC4A0A0),
+    onTertiary = Color(0xFF17121D),
+    tertiaryContainer = over(Color(0xFFC4A0A0), 0.13f, WANXIA_BASE),
+    onTertiaryContainer = Color(0xFFD6B4B4),
+    inverseSurface = Color(0xFFEFE8EC),
+    inverseOnSurface = Color(0xFF17121D),
+    inversePrimary = Color(0xFFC4A0A0),
+    surfaceDim = Color(0xFF0E0A12),
+    surfaceBright = Color(0xFF3D3248),
+    background = WANXIA_BASE,
+    onBackground = WANXIA_INK,
+    surface = over(WANXIA_CARD, WANXIA_CARD_A, WANXIA_BASE),
+    onSurface = WANXIA_INK,
+    surfaceVariant = over(Color(0xFFFFFFFF), 0.05f, WANXIA_BASE),
+    onSurfaceVariant = over(Color(0xFFEEE6EB), 0.72f, WANXIA_BASE),
+    outline = over(Color(0xFFBEA8B4), 0.22f, WANXIA_BASE),
+    outlineVariant = over(Color(0xFFBEA8B4), 0.12f, WANXIA_BASE),
+    error = Color(0xFFE07070),
+    onError = Color(0xFF2A0E0E),
+    errorContainer = over(Color(0xFFE07070), 0.12f, WANXIA_BASE),
+    onErrorContainer = Color(0xFFF5BDBD),
+    backdropTop = Color(0xFF17121D),
+    backdropBottom = Color(0xFF1A1420),
+    blobA = Color(0xFFC4A0A0),                // --glow-1
+    blobB = Color(0xFF8E9AAF),                // --glow-2
+    blobC = Color(0xFFC4A0A0),
+    blobAAlpha = 0.24f,
+    blobCAlpha = 0.18f,
+    cardTint = WANXIA_CARD,
+    floatTint = WANXIA_FLOAT,
+    containerLowest = Color(0xFF100C16),
+    containerLow = Color(0xFF1C1622),
+    container = over(WANXIA_CARD, WANXIA_CARD_A, WANXIA_BASE),
+    containerHigh = Color(0xFF2E2539),
+    containerHighest = Color(0xFF362C41),
+)
+
+// ─── 星夜（xuan · 暗 · 冷 · 藏蓝雾蓝）────────────────────────────────────────
+private val XINGYE_BASE = Color(0xFF111723)
+private val XINGYE_CARD = Color(0xFF222C3E)   // --bg-card rgb(34,44,62)
+private val XINGYE_CARD_A = 0.44f
+private val XINGYE_FLOAT = Color(0xFF2A364A)  // --bg-card-float rgb(42,54,74)
+private val XINGYE_FLOAT_A = 0.40f
+private val XINGYE_INK = Color(0xFFEBF0F7)    // --text-primary
+
+private val XINGYE = AppColors(
+    primary = Color(0xFF8EAAD4),              // --accent
+    onPrimary = Color(0xFF111723),            // --btn-text
+    primaryContainer = over(Color(0xFF8EAAD4), 0.14f, XINGYE_BASE),
+    onPrimaryContainer = Color(0xFFA7C0E8),   // --accent-text
+    secondary = Color(0xFF9FB0C6),
+    onSecondary = Color(0xFF161C28),
+    secondaryContainer = over(Color(0xFFEBF0F7), 0.07f, XINGYE_BASE),
+    onSecondaryContainer = Color(0xFFDCE4EE),
+    tertiary = Color(0xFF8EAAD4),
+    onTertiary = Color(0xFF111723),
+    tertiaryContainer = over(Color(0xFF8EAAD4), 0.14f, XINGYE_BASE),
+    onTertiaryContainer = Color(0xFFA7C0E8),
+    inverseSurface = Color(0xFFEBF0F7),
+    inverseOnSurface = Color(0xFF111723),
+    inversePrimary = Color(0xFF8EAAD4),
+    surfaceDim = Color(0xFF0A0E16),
+    surfaceBright = Color(0xFF35415A),
+    background = XINGYE_BASE,
+    onBackground = XINGYE_INK,
+    surface = over(XINGYE_CARD, XINGYE_CARD_A, XINGYE_BASE),
+    onSurface = XINGYE_INK,
+    surfaceVariant = over(Color(0xFFD2E4FF), 0.05f, XINGYE_BASE),
+    onSurfaceVariant = over(Color(0xFFEBF0F7), 0.70f, XINGYE_BASE),
+    outline = over(Color(0xFF9CB8DC), 0.30f, XINGYE_BASE),
+    outlineVariant = over(Color(0xFF9CB8DC), 0.12f, XINGYE_BASE),
+    error = Color(0xFFE07070),
+    onError = Color(0xFF2A0E0E),
+    errorContainer = over(Color(0xFFE07070), 0.12f, XINGYE_BASE),
+    onErrorContainer = Color(0xFFF5BDBD),
+    backdropTop = Color(0xFF111723),
+    backdropBottom = Color(0xFF141A27),
+    blobA = Color(0xFF8EAAD4),                // --glow-1
+    blobB = Color(0xFF9684C4),                // --glow-2
+    blobC = Color(0xFF6E96C8),
+    blobAAlpha = 0.22f,
+    blobCAlpha = 0.16f,
+    cardTint = XINGYE_CARD,
+    floatTint = XINGYE_FLOAT,
+    containerLowest = Color(0xFF0C1018),
+    containerLow = Color(0xFF151C29),
+    container = over(XINGYE_CARD, XINGYE_CARD_A, XINGYE_BASE),
+    containerHigh = Color(0xFF242F42),
+    containerHighest = Color(0xFF2D3950),
+)
+
+/** 四套 palette；AUTO 在调用方先解析成具体主题再进来。 */
+private val PALETTES: Map<ThemeColor, AppColors> = mapOf(
+    ThemeColor.ZHAOLU to ZHAOLU,
+    ThemeColor.TIANQING to TIANQING,
+    ThemeColor.WANXIA to WANXIA,
+    ThemeColor.XINGYE to XINGYE,
+)
+
+/** 跟随系统：浅色 → 朝露，深色 → 晚霞（同为暖玫瑰系，亮暗一对）。 */
+fun ThemeColor.resolve(systemDark: Boolean): ThemeColor =
+    if (this == ThemeColor.AUTO) (if (systemDark) ThemeColor.WANXIA else ThemeColor.ZHAOLU) else this
+
+/** 主题是否为暗色（AUTO 由调用方先 resolve）。 */
+fun ThemeColor.isDark(): Boolean = this == ThemeColor.WANXIA || this == ThemeColor.XINGYE
+
+fun fanfanPalette(color: ThemeColor): AppColors =
+    PALETTES[color] ?: ZHAOLU
+
 /** 评价三态语义色（1.1.0 起与主色粉拉开）：好吃=青绿 / 一般=琥珀 / 不想再吃=砖红。
  *  fg 压 container ≥ 5.4（浅）/ ≥ 7.2（深）；fg 压 surface 也 ≥ 6.4，深浅成对。 */
 data class RatingTone(val fg: Color, val container: Color, val border: Color)

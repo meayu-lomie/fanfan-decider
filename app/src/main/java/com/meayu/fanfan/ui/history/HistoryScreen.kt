@@ -52,6 +52,7 @@ import com.meayu.fanfan.ui.common.FanfanCard
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.meayu.fanfan.ui.theme.AppShape
+import com.meayu.fanfan.ui.theme.FanfanFonts
 import com.meayu.fanfan.ui.common.scrollEdgeFade
 import com.meayu.fanfan.ui.common.showUndoSnackbar
 
@@ -94,7 +95,7 @@ fun HistoryScreen(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(16.dp))
-            com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
+            com.meayu.fanfan.ui.common.SingleStickHero()
             Spacer(Modifier.height(12.dp))
             Text(
                 text = Copy.HISTORY_EMPTY,
@@ -215,8 +216,8 @@ fun HistoryScreen(
                                 Text(
                                     text = "${stats.totalInWindow}",
                                     style = MaterialTheme.typography.displaySmall.copy(
-                                        fontSize = 32.sp,
-                                        letterSpacing = (-0.5).sp,
+                                        fontFamily = FanfanFonts.Numeric,
+                                        fontSize = 40.sp,
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -230,8 +231,8 @@ fun HistoryScreen(
                                 Text(
                                     text = "${stats.streakDays}",
                                     style = MaterialTheme.typography.displaySmall.copy(
-                                        fontSize = 32.sp,
-                                        letterSpacing = (-0.5).sp,
+                                        fontFamily = FanfanFonts.Numeric,
+                                        fontSize = 40.sp,
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )

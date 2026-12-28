@@ -47,7 +47,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setNickname(value: String) = launch { store.setNickname(value) }
 
-    fun setThemeMode(value: String) = launch { store.setThemeMode(value) }
+    fun setTheme(value: String) = launch { store.setTheme(value) }
 
     fun setRememberCrossDay(value: Boolean) = launch { store.setRememberCrossDay(value) }
 

@@ -213,7 +213,7 @@ fun FoodsScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     if (state.total == 0) {
-                        com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
+                        com.meayu.fanfan.ui.common.SingleStickHero()
                     } else {
                         Icon(
                             imageVector = Icons.Filled.Search,

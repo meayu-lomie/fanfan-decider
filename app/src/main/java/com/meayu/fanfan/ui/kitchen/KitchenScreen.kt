@@ -356,7 +356,7 @@ private fun KitchenSuggestCard(onPick: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            com.meayu.fanfan.ui.common.SignBarsHero(compact = true)
+            com.meayu.fanfan.ui.common.SingleStickHero()
             Spacer(Modifier.height(10.dp))
             Text(text = Copy.KITCHEN_SUGGEST_TITLE, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(2.dp))

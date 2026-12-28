@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.meayu.fanfan.ui.theme.AppShape
@@ -35,24 +36,24 @@ fun SelectedChip(
     val container = if (!selected) scheme.surface else if (neutral) scheme.secondaryContainer else scheme.primaryContainer
     val ink = if (!selected) scheme.onSurface else if (neutral) scheme.onSecondaryContainer else scheme.onPrimaryContainer
     val border = if (!selected) scheme.outline else if (neutral) scheme.secondary else scheme.primary
+    val backdrop = LocalGlassBackdrop.current
     FilterChip(
         selected = selected,
         onClick = onClick,
         modifier = Modifier
             .heightIn(min = 44.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale },
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            // 未选中：玻璃材质（缘光即描边）；选中：实色 primaryContainer（要一眼看出选中）
+            .then(if (!selected) Modifier.glass(backdrop = backdrop, shape = AppShape.Capsule, tier = GlassTier.L1) else Modifier),
         interactionSource = interaction,
         shape = AppShape.Capsule,
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = container,
             selectedLabelColor = ink,
-            containerColor = scheme.surface,
+            containerColor = if (selected) scheme.surface else Color.Transparent,
             labelColor = scheme.onSurface,
         ),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = border,
-        ),
+        border = if (selected) BorderStroke(1.5.dp, border) else null,
         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
     )
 }

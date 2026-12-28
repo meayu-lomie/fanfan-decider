@@ -33,6 +33,7 @@ import com.meayu.fanfan.ui.common.GlassDockItem
 import com.meayu.fanfan.ui.common.GlassSnackbar
 import com.meayu.fanfan.ui.common.GlassTokens
 import com.meayu.fanfan.ui.common.LocalDockInset
+import com.meayu.fanfan.ui.common.LocalGlassBackdrop
 import com.meayu.fanfan.ui.common.glassBackdropSource
 import com.meayu.fanfan.ui.common.rememberGlassBackdrop
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -137,6 +138,7 @@ fun FanfanRoot() {
     Box(Modifier.fillMaxSize()) {
     // 整屏都是玻璃的模糊源：底栏玻璃压在内容上方，源层必须铺满整屏（含底栏背后），
     // 只录内容区的话底栏背后没有可透的东西，玻璃会退化成纯色块。
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
     Box(Modifier.fillMaxSize().glassBackdropSource(backdrop)) {
     // 根 Scaffold 不再自己吃 systemBars：各页面自己的 Scaffold 已经按 inset 留了边，
     // 两层各扣一次会让每页顶部多出 ~100dp 空白（1.0.4 实测）。
@@ -219,6 +221,7 @@ fun FanfanRoot() {
             }
             composable("settings") { SettingsScreen() }
         }
+    }
     }
     }
     // 提示条浮在玻璃底栏上方，避免被底栏盖住

@@ -29,7 +29,9 @@ data class Settings(
     val avoidRepeatDays: Int = 3,
     val seedVersion: Int = 0,
     val removedSeedKeys: Set<String> = emptySet(),
-    // 0.3 主题：配色 id（1.0.2 起只剩 pink 一套，字段保留只为兼容旧设置与备份）、明暗 id（system/light/dark）。
+    // 1.2.0 主题：四套「与她的一天」+ 跟随系统（auto），主题即明暗。
+    // themeColor / themeMode 旧字段保留只为读旧备份与兼容，运行时不再使用。
+    val theme: String = "auto",
     val themeColor: String = "pink",
     val themeMode: String = "system",
     // 0.3 餐次记忆：跨天开关默认关；上次选择默认 -1/空日期表示没存过。
@@ -78,6 +80,7 @@ class SettingsStore(private val context: Context) {
         val AVOID_REPEAT_DAYS = intPreferencesKey("avoidRepeatDays")
         val SEED_VERSION = intPreferencesKey("seedVersion")
         val REMOVED_SEED_KEYS = stringSetPreferencesKey("removedSeedKeys")
+        val THEME = stringPreferencesKey("theme")
         val THEME_COLOR = stringPreferencesKey("themeColor")
         val THEME_MODE = stringPreferencesKey("themeMode")
         val REMEMBER_CROSS_DAY = booleanPreferencesKey("rememberCrossDay")
@@ -123,6 +126,7 @@ class SettingsStore(private val context: Context) {
             avoidRepeatDays = p[Keys.AVOID_REPEAT_DAYS] ?: 3,
             seedVersion = p[Keys.SEED_VERSION] ?: 0,
             removedSeedKeys = p[Keys.REMOVED_SEED_KEYS] ?: emptySet(),
+            theme = p[Keys.THEME] ?: "auto",
             themeColor = p[Keys.THEME_COLOR] ?: "pink",
             themeMode = p[Keys.THEME_MODE] ?: "system",
             rememberCrossDay = p[Keys.REMEMBER_CROSS_DAY] ?: false,
@@ -182,8 +186,8 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.AVOID_REPEAT_DAYS] = value }
     }
 
-    suspend fun setThemeMode(value: String) {
-        context.settingsDataStore.edit { it[Keys.THEME_MODE] = value }
+    suspend fun setTheme(value: String) {
+        context.settingsDataStore.edit { it[Keys.THEME] = value }
     }
 
     suspend fun saveDismissedReminder(mealBit: Int, date: String) {
@@ -360,6 +364,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.AVOID_REPEAT_DAYS] = settings.avoidRepeatDays
             p[Keys.SEED_VERSION] = settings.seedVersion
             p[Keys.REMOVED_SEED_KEYS] = settings.removedSeedKeys
+            p[Keys.THEME] = settings.theme
             p[Keys.THEME_COLOR] = settings.themeColor
             p[Keys.THEME_MODE] = settings.themeMode
             // 跨天记住开关是偏好项，不是“记忆内容”，恢复时要一起带过去，不能悄悄归零。

@@ -119,13 +119,13 @@ private fun fanfanColorScheme(palette: AppColors, dark: Boolean) =
     }
 
 /**
- * 字体（1.0.2 改）：展示字（display* / headline*）用选定的展示字体（默认得意黑），
+ * 字体（1.2.0 改）：展示字（display* / headline*）用霞鹜文楷屏幕版（手写楷），
+ * 数字展示用 Caveat（见 Fonts.kt 的 FanfanFonts.Numeric，在调用点套用），
  * 正文与标签（title* / body* / label*）走系统无衬线。
  *
- * 为什么只给展示层：以前把快乐体套到 15 个角色，包括 labelSmall 11sp / bodySmall 12sp，
- * 中文小字在圆体里笔画粘连、可读性最差；而且快乐体只有 Regular 一个字重，
- * baseTypography 里 Light/SemiBold 在它身上只能伪粗或被忽略。
- * 展示字统一用 400（得意黑本身只有一档），正文用系统字体的 400/600 真字重。
+ * 为什么只给展示层：小字号中文在展示字体里笔画细、可读性差；
+ * 展示字统一用 400（文楷该子集只有一档），正文用系统字体的 400/600 真字重。
+ * 中文展示字不再用负字距（会挤），字距交给字体自己。
  */
 private val baseTypography = Typography(
     displayLarge = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Normal, lineHeight = 43.sp),
@@ -245,7 +245,7 @@ fun eyebrowStyle() = TextStyle(
 )
 
 /**
- * 页面底色（竖向渐变 + 三团色斑）。单独抽出来是为了让玻璃的模糊源也能画同一份底：
+ * 页面底色（竖向渐变 + 三团光斑）。单独抽出来是为了让玻璃的模糊源也能画同一份底：
  * 底部导航/顶栏的玻璃要透出的是「色斑 + 卡片」，只录内容不录底色的话，空白处的玻璃
  * 磨砂不到色斑，就退化成一块纯色板。
  */
@@ -260,6 +260,12 @@ data class PageBackdrop(
 )
 
 val LocalPageBackdrop = staticCompositionLocalOf<PageBackdrop?> { null }
+
+/** 当前主题的完整 palette：玻璃材质要拿 cardTint / floatTint（colorScheme 里没有这两个角色）。 */
+val LocalAppColors = staticCompositionLocalOf<AppColors> { fanfanPalette(ThemeColor.ZHAOLU) }
+
+/** 当前解析后的主题（AUTO 已按系统明暗解析成朝露 / 晚霞）：插画按它选图。 */
+val LocalResolvedTheme = staticCompositionLocalOf<ThemeColor> { ThemeColor.ZHAOLU }
 
 /**
  * 画整页底色：竖向渐变 + 三团错开的径向色斑（左上 / 右上 / 底部偏左）。
@@ -294,23 +300,22 @@ fun DrawScope.drawPageBackdrop(b: PageBackdrop, area: Size = size) {
 }
 
 /**
- * 明暗由 ThemeMode 决定（跟随系统/浅色/深色），配色固定浅粉一套（1.0.2 收敛）。
+ * 主题即明暗（1.2.0 起）：四套「与她的一天」主题各自定明暗，不再有独立明暗开关。
+ * AUTO = 跟随系统：浅色用朝露、深色用晚霞。
  *
- * 页面背景 = 竖向渐变 + 三团色斑（主色 / 暖杏 / 淡玫）。色斑不是装饰：
- * 液态玻璃要透出有层次的底才成立，纯色渐变磨砂后看不出变化（docs/04 §7.3）。
- * 色斑是整页最底层，切 tab 时不动，只有前景在变。
+ * 页面背景 = 竖向渐变 + 三团光斑（每套主题自己的色与强度）。光斑不是装饰：
+ * 玻璃要透出有层次的底才成立，纯色渐变磨砂后看不出变化（docs/04 §7.3）。
+ * 光斑是整页最底层，切 tab 时不动，只有前景在变。
  */
 @Composable
 fun FanfanTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    theme: ThemeColor = ThemeColor.AUTO,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    val palette = fanfanPalette(ThemeColor.PINK, dark)
+    val systemDark = isSystemInDarkTheme()
+    val resolved = theme.resolve(systemDark)
+    val dark = resolved.isDark()
+    val palette = fanfanPalette(resolved)
     val colorScheme = fanfanColorScheme(palette, dark)
     val pageBackdrop = PageBackdrop(
         top = palette.backdropTop,
@@ -318,8 +323,8 @@ fun FanfanTheme(
         blobA = palette.blobA,
         blobB = palette.blobB,
         blobC = palette.blobC,
-        blobAAlpha = if (dark) 0.30f else 0.34f,
-        blobCAlpha = if (dark) 0.24f else 0.26f,
+        blobAAlpha = palette.blobAAlpha,
+        blobCAlpha = palette.blobCAlpha,
     )
     val context = LocalContext.current
     val reduceMotion = remember(context) {
@@ -338,6 +343,8 @@ fun FanfanTheme(
     }
     CompositionLocalProvider(
         LocalPageBackdrop provides pageBackdrop,
+        LocalAppColors provides palette,
+        LocalResolvedTheme provides resolved,
         LocalReduceMotion provides reduceMotion,
         LocalReduceTransparency provides reduceTransparency,
     ) {

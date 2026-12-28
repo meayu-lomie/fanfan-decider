@@ -39,6 +39,8 @@ data class BackupSettings(
     val removedSeedKeys: List<String> = emptyList(),
     val themeColor: String = "pink",
     val themeMode: String = "system",
+    // 1.2.0 起的主题键（auto / zhaolu / tianqing / wanxia / xingye）；旧备份没有此字段 → auto
+    val theme: String = "auto",
     val rememberCrossDay: Boolean = false,
 )
 
@@ -148,6 +150,7 @@ object BackupMapper {
             removedSeedKeys = settings.removedSeedKeys.toList(),
             themeColor = settings.themeColor,
             themeMode = settings.themeMode,
+            theme = settings.theme,
             rememberCrossDay = settings.rememberCrossDay,
         ),
         foods = foods.map {
@@ -271,6 +274,7 @@ object BackupMapper {
             removedSeedKeys = file.settings.removedSeedKeys.toSet(),
             themeColor = file.settings.themeColor,
             themeMode = file.settings.themeMode,
+            theme = file.settings.theme,
             rememberCrossDay = file.settings.rememberCrossDay,
         )
 
