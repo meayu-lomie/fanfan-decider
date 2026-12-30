@@ -57,7 +57,6 @@ import com.meayu.fanfan.domain.PriceLevel
 import com.meayu.fanfan.domain.SpicyLevel
 import com.meayu.fanfan.domain.TAG_SUGGESTIONS
 import com.meayu.fanfan.ui.common.FanfanCard
-import com.meayu.fanfan.ui.common.FanfanSlider
 import com.meayu.fanfan.ui.common.FoodCoverImage
 import com.meayu.fanfan.ui.common.GlassButton
 import com.meayu.fanfan.ui.common.GlassButtonStyle
@@ -67,7 +66,6 @@ import com.meayu.fanfan.ui.common.GlassIconButton
 import com.meayu.fanfan.ui.common.GlassTopBar
 import com.meayu.fanfan.ui.common.SectionLabel
 import com.meayu.fanfan.ui.common.SelectedChip
-import com.meayu.fanfan.ui.common.SliderValueBadge
 import com.meayu.fanfan.ui.common.glassBackdropSource
 import com.meayu.fanfan.ui.common.rememberGlassBackdrop
 import com.meayu.fanfan.ui.common.showFeedbackSnackbar
@@ -79,6 +77,7 @@ import com.meayu.fanfan.ui.LocalSnackbarHostState
 fun FoodEditScreen(
     foodId: Long,
     onBack: () -> Unit,
+    prefillName: String = "",
     vm: FoodEditViewModel = viewModel(),
 ) {
     val draft by vm.draft.collectAsStateWithLifecycle()
@@ -93,7 +92,8 @@ fun FoodEditScreen(
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(foodId) { vm.load(foodId) }
+    // prefillName：外部 App 分享进来的菜名（1.3.4），只对新增页（foodId <= 0）生效
+    LaunchedEffect(foodId, prefillName) { vm.load(foodId, prefillName) }
     // 进入页面时别让某个输入框抢焦点把视图拽下去
     LaunchedEffect(Unit) {
         focusManager.clearFocus(force = true)
@@ -272,32 +272,37 @@ fun FoodEditScreen(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Copy.SPICY_TITLE, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        SliderValueBadge(SpicyLevel.label(draft.spicy))
+                    Text(Copy.SPICY_TITLE, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(0, 1, 2, 3).forEach { level ->
+                            SelectedChip(
+                                selected = draft.spicy == level,
+                                onClick = { vm.setSpicy(level) },
+                                label = SpicyLevel.label(level),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
-                    FanfanSlider(
-                        value = draft.spicy.toFloat(),
-                        onValueChange = { vm.setSpicy(it.toInt()) },
-                        valueRange = 0f..3f,
-                        steps = 2,
-                        modifier = Modifier.semantics {
-                            contentDescription = Copy.SPICY_TITLE + "：" + SpicyLevel.label(draft.spicy)
-                        },
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Copy.PRICE_TITLE, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        SliderValueBadge(PriceLevel.label(draft.priceLevel))
+                    Spacer(Modifier.height(16.dp))
+                    Text(Copy.PRICE_TITLE, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(1, 2, 3).forEach { level ->
+                            SelectedChip(
+                                selected = draft.priceLevel == level,
+                                onClick = { vm.setPrice(level) },
+                                label = PriceLevel.label(level),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
-                    FanfanSlider(
-                        value = draft.priceLevel.toFloat(),
-                        onValueChange = { vm.setPrice(it.toInt()) },
-                        valueRange = 1f..3f,
-                        steps = 1,
-                        modifier = Modifier.semantics {
-                            contentDescription = Copy.PRICE_TITLE + "：" + PriceLevel.label(draft.priceLevel)
-                        },
-                    )
                 }
 
                 FormSection {

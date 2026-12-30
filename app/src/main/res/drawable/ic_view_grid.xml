@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 网格视图图标：2×2 圆角方块，与自绘底栏图标同一视觉重量 -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4,4h6.6a1,1 0,0 1,1 1v6.6a1,1 0,0 1,-1 1h-6.6a1,1 0,0 1,-1 -1v-6.6a1,1 0,0 1,1 -1z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M13.4,4h6.6a1,1 0,0 1,1 1v6.6a1,1 0,0 1,-1 1h-6.6a1,1 0,0 1,-1 -1v-6.6a1,1 0,0 1,1 -1z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4,13.4h6.6a1,1 0,0 1,1 1v6.6a1,1 0,0 1,-1 1h-6.6a1,1 0,0 1,-1 -1v-6.6a1,1 0,0 1,1 -1z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M13.4,13.4h6.6a1,1 0,0 1,1 1v6.6a1,1 0,0 1,-1 1h-6.6a1,1 0,0 1,-1 -1v-6.6a1,1 0,0 1,1 -1z" />
+</vector>

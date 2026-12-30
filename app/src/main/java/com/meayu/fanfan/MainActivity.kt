@@ -53,6 +53,14 @@ class MainActivity : ComponentActivity() {
     private fun consumeEntryIntent(intent: Intent?) {
         if (intent == null) return
         val app = application as FanApp
+        // 外部 App 分享文字过来（外卖 App / 小红书 / 浏览器）：猜一个菜名，FanfanRoot 打开带预填的添加页
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val dish = com.meayu.fanfan.domain.SharedDishName.extract(intent.getStringExtra(Intent.EXTRA_TEXT))
+            if (dish != null) app.sharedDishName.value = dish
+            intent.removeExtra(Intent.EXTRA_TEXT)
+            // 同一条 Intent 被重放（例如配置变更）时不重复触发
+            intent.action = null
+        }
         val meal = intent.getIntExtra(ReminderScheduler.EXTRA_MEAL_BIT, 0)
         val openHome = intent.getBooleanExtra(EXTRA_OPEN_HOME, false) || meal != 0
         if (meal != 0) {

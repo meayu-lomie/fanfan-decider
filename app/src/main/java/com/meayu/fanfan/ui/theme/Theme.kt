@@ -208,6 +208,7 @@ val AppFieldShape = RoundedCornerShape(2.dp)
  * 动效时长与曲线（M3 Motion tokens）：
  * - 底栏同级页 = Fade Through：退出 100ms Standard，进入 250ms EmphasizedDecelerate 延迟 90ms + 0.96→1 缩放；
  * - 编辑页压栈 = Shared Axis X：进入 320ms 减速 / 退出 180ms 加速，进出时长不对称，去掉生硬感；
+ * - 食物库顶部收起/展开 = 展开 220ms 减速 / 收起 180ms 加速（跟手、不拖沓）；
  * - 提示条 = 轻反馈 2.2s / 带撤销 3.5s（长于读+点的时间，又不至于挂着不走）。
  * 系统动画比例为 0 时全部落位（见 FanfanRoot）。
  */
@@ -221,6 +222,8 @@ object AppMotion {
     const val TAB_IN_SCALE = 0.96f
     const val PUSH_ENTER_MS = 320
     const val PUSH_EXIT_MS = 180
+    const val HEADER_ENTER_MS = 220
+    const val HEADER_EXIT_MS = 180
     const val STAGGER_MS = 30
     const val STAGGER_LIMIT = 8
     const val RISE_DP = 8f

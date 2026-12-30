@@ -17,7 +17,7 @@
 | 2 | 不用 `Vibrator`，触感一律 `LocalHapticFeedback` | 避免 `VIBRATE` 权限，保持“除饭点推送通知外不申请其他权限”的口径（0.6 起） |
 | 3 | 不用 `fallbackToDestructiveMigration()` | 用户数据只有这一份，升级清库等于丢历史 |
 | 4 | 阈值/文案/色值的**唯一事实源是 `docs/04-常量与文案ID.md`** | 同一个数字写两处必漂 |
-| 5 | 0.9.12 起已无内置食物库（`docs/foods_seed.json`、`SeedLoader` 等与 assets 同步任务均已删除），新装即空菜单；`AppDatabase` 种子清理靠 `FoodDao.deleteUntouchedSeeds()`（见 AppDatabase 注释） | 预置菜会让新装不是空的，也会让"恢复菜单"复活删掉的条目 |
+| 5 | 0.9.12 起已无内置食物库（`docs/foods_seed.json`、`SeedLoader` 等与 assets 同步任务均已删除），新装即空菜单；`AppDatabase` 种子清理靠 `FoodDao.deleteUntouchedSeeds()`（见 AppDatabase 注释）。1.3.4 可选模板菜库 `assets/template_foods.json` 不是种子：只有用户点「导入模板菜」按组勾选才写入，导入出来 `seedKey=null` 的普通自定义菜，删了不复活（规则见 docs/04 §5.10） | 预置菜会让新装不是空的，也会让"恢复菜单"复活删掉的条目 |
 | 6 | 不升级 `kotlinx-serialization-json` 到 1.10+ | 见 §5 已知坑 |
 | 7 | 封面图片只存应用内部 `covers/`，不联网、不加图片库依赖；旧 JSON v1 只存路径、不存图片本身 | 换设备导入后原图不在时 UI 显示占位，不崩；0.8 起导出是 zip v2，封面由 covers.json 映射进包，导入时以新随机文件名拷回 |
 
@@ -142,7 +142,9 @@ apkanalyzer manifest permissions app\build\outputs\apk\release\app-release.apk
 - [x] 1.3.3 正式 release 签名（2026-12-30）：新增自有 keystore（`~/.android/weiqian-release.keystore`，仅本机 `local.properties` 配置，不入库），`build.ps1` 切 `assembleRelease` + `apksigner verify`（v2/v3），APK 去掉 `-debug` 后缀为 `weiqian-<版本>.apk`；补 R8 保 Room/serialization 规则，4.6MB，136 条单测全绿。
 - [x] 1.3.3 设置页主题三选一与弹窗/提示修正（2026-12-30）：主题去掉两张预览卡改为「浅色 / 暗色 / 跟随系统」并列芯片；`GlassDialog` 改邮票票根语言（纸面 + 手撕胶带 + 撕票线 + 文楷标题 + 票根按钮），`GlassSnackbar` 改顶部贴纸便签（纸面实底 + 手撕胶带 + 柔棕描边，不压底栏）；更新失败统一走 `Copy.UPDATE_FAILED` 中文短句、异常只进 `Log.w`；136 条单测全绿，AVD 浅/深色截图验收。
 - [x] 1.3.3 圆角与弹窗按钮全站收敛（2026-12-30）：89 处 `RoundedCornerShape` 与 `AppShape` 五档统一为 2dp 手账纸角（`Capsule` 也从圆形退场），删除/封印/确认弹窗的 M3 `Button`/`TextButton` 全换 `StampActionButton`/`TicketActionButton`；136 条单测全绿，AVD 浅/深色截图验收。
-- [x] 1.3.3 设置项表现式改造（2026-12-30）：辣度上限/预算上限改分段纸票芯片，避免重复改票根刻度尺 + 邮戳拇指，4 处 M3 `Switch` 全换 2dp 纸票 `FanfanSwitch`；136 条单测全绿，AVD 浅/深色截图验收。
+- [x] 1.3.3 设置项表现式改造（2026-12-30）：辣度/价格（设置页与食物编辑页）改分段纸票芯片，避免重复改票根刻度尺 + 邮戳拇指，4 处 M3 `Switch` 全换 2dp 纸票 `FanfanSwitch`；136 条单测全绿，AVD 浅/深色截图验收。
+- [x] 1.3.4 食物库模板菜与批量添加（2026-12-30）：`assets/template_foods.json` 5 组 69 道可选模板（家常/外卖/粉面/轻食/早餐饮品，用户按组勾选才入库，`seedKey=null`，不是种子）；食物库页头「⋯ 更多」菜单 + 空菜单两个票根按钮（导入模板菜 / 批量添加）；导入后 Snackbar 3.5 秒撤销，常驻「清掉模板菜」只删该批次里没吃过、没收藏、没封印、没封面的行（`templateImportAt` 批次指针，空导入不写）；`BatchFoodInput` 一行一道 `菜名[,分类[,辣度]]` 粘贴解析；Android `ACTION_SEND text/plain` 分享菜名预填添加页（`SharedDishName.extract`）。新增 `TemplatePackTest` / `BatchFoodInputTest` / `SharedDishNameTest` 共 16 条，152 条单测全绿；版本 1.3.4 (34)。
+- [x] 1.3.4 食物库滚动收起与网格视图（2026-12-30）：页头 + 搜索 + 分类牌 + 页签整块随滚动收起/展开（`FoodsHeaderAutoHide` 纯状态机，阈值 48dp、方向反转清零防抖；搜索框聚焦、切页签/分类/搜索/视图时强制展开并回顶；`AnimatedVisibility` expand/shrink 220/180ms，系统动画比例 0 直接落位）；页头加列表/网格切换钮（自绘 `ic_view_grid` / `ic_view_list`，图标显示「点了会切到什么」），网格为两列封面卡（`GridCells.Adaptive(150dp)`，1:1 封面/占位 + 文楷菜名两行 + 分类标签 + 价格辣度 + 收藏心 + 封面右下小厨房圆钮）；视图偏好存本机 `foodsViewMode`（不进备份）。`FoodsHeaderAutoHideTest` / `FoodsViewModeTest` 新增 8 条，160 条单测全绿；AVD 浅/深色实测滚动收起/展开、网格、重启持久化、搜索聚焦不收。
 - [ ] 装机验证并收反馈
 
 ## 9. 提交与发版约定（2026-12-30 拍板）

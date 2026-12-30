@@ -127,6 +127,17 @@ fun FanfanRoot() {
         }
     }
 
+    // 外部 App 分享文字过来（1.3.4）：打开添加页并预填猜出来的菜名
+    LaunchedEffect(Unit) {
+        val app = context.applicationContext as com.meayu.fanfan.FanApp
+        app.sharedDishName.collect { name ->
+            if (!name.isNullOrBlank()) {
+                navController.navigate("foodEdit?foodId=-1&prefill=${android.net.Uri.encode(name)}")
+                app.sharedDishName.value = null
+            }
+        }
+    }
+
     val backdrop = rememberGlassBackdrop()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // 玻璃条 + 上下内边距 + 系统导航栏 = 被悬浮底栏盖住的高度，各页列表据此留避让
@@ -171,11 +182,16 @@ fun FanfanRoot() {
                 )
             }
             composable(
-                route = "foodEdit?foodId={foodId}",
+                route = "foodEdit?foodId={foodId}&prefill={prefill}",
                 arguments = listOf(
                     navArgument("foodId") {
                         type = NavType.LongType
                         defaultValue = -1L
+                    },
+                    // 分享进来的预填菜名（1.3.4），只对新增页（foodId=-1）生效
+                    navArgument("prefill") {
+                        type = NavType.StringType
+                        defaultValue = ""
                     },
                 ),
                 enterTransition = { slideInHorizontally(initialOffsetX = { it / 2 }, animationSpec = tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) + fadeIn(tween(pushIn, easing = AppMotion.EmphasizedDecelerate)) },
@@ -184,9 +200,11 @@ fun FanfanRoot() {
                 popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 2 }, animationSpec = tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) + fadeOut(tween(pushOut, easing = AppMotion.EmphasizedAccelerate)) },
             ) { entry ->
                 val foodId = entry.arguments?.getLong("foodId") ?: -1L
+                val prefill = entry.arguments?.getString("prefill").orEmpty()
                 FoodEditScreen(
                     foodId = foodId,
                     onBack = { navController.popBackStack() },
+                    prefillName = prefill,
                 )
             }
             composable("kitchen") {

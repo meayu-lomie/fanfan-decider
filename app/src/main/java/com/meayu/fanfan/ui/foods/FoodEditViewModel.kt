@@ -67,10 +67,10 @@ class FoodEditViewModel(app: Application) : AndroidViewModel(app) {
         super.onCleared()
     }
 
-    fun load(foodId: Long) {
+    fun load(foodId: Long, prefillName: String = "") {
         if (_draft.value.loaded) return
         if (foodId <= 0L) {
-            _draft.value = FoodDraft(loaded = true)
+            _draft.value = FoodDraft(name = prefillName.trim(), loaded = true)
             return
         }
         viewModelScope.launch {

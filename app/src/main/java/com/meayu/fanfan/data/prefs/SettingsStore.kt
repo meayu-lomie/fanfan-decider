@@ -56,6 +56,11 @@ data class Settings(
     // 示例包只放一次：点过「放示例菜」或「跳过」后不再出现，兑现「删了不会回来」。
     // 本机临时标记，不进备份（applyAll 不覆盖它）。
     val starterPackOffered: Boolean = false,
+    // 最近一次「导入模板菜」的批次时间（= 那批菜的 createdAt），0 = 没导过。
+    // 撤销/清理模板菜只认这个批次里没动过的行；本机标记，不进备份。
+    val templateImportAt: Long = 0L,
+    // 食物库展现形式：list（索引卡列表）/ grid（两列网格）。本机偏好，不进备份（applyAll 不覆盖）。
+    val foodsViewMode: String = "list",
 )
 
 class SettingsStore(private val context: Context) {
@@ -88,6 +93,8 @@ class SettingsStore(private val context: Context) {
         val LAST_BACKUP_AT = longPreferencesKey("lastBackupAt")
         val BACKUP_BANNER_DISMISSED_DATE = stringPreferencesKey("backupBannerDismissedDate")
         val STARTER_PACK_OFFERED = booleanPreferencesKey("starterPackOffered")
+        val TEMPLATE_IMPORT_AT = longPreferencesKey("templateImportAt")
+        val FOODS_VIEW_MODE = stringPreferencesKey("foodsViewMode")
     }
 
     val flow: Flow<Settings> = context.settingsDataStore.data.map { p ->
@@ -119,11 +126,21 @@ class SettingsStore(private val context: Context) {
             lastBackupAt = p[Keys.LAST_BACKUP_AT] ?: 0L,
             backupBannerDismissedDate = p[Keys.BACKUP_BANNER_DISMISSED_DATE] ?: "",
             starterPackOffered = p[Keys.STARTER_PACK_OFFERED] ?: false,
+            templateImportAt = p[Keys.TEMPLATE_IMPORT_AT] ?: 0L,
+            foodsViewMode = p[Keys.FOODS_VIEW_MODE] ?: "list",
         )
     }
 
     suspend fun setStarterPackOffered(value: Boolean) {
         context.settingsDataStore.edit { it[Keys.STARTER_PACK_OFFERED] = value }
+    }
+
+    suspend fun setTemplateImportAt(value: Long) {
+        context.settingsDataStore.edit { it[Keys.TEMPLATE_IMPORT_AT] = value }
+    }
+
+    suspend fun setFoodsViewMode(value: String) {
+        context.settingsDataStore.edit { it[Keys.FOODS_VIEW_MODE] = value }
     }
 
     suspend fun setSeedVersion(version: Int) {

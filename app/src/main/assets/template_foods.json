@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "home",
+      "label": "家常",
+      "items": [
+        {"name": "番茄炒蛋", "category": "米饭", "meal": 6, "tags": "清淡,下饭", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "青椒肉丝", "category": "米饭", "meal": 6, "tags": "下饭", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "红烧肉", "category": "米饭", "meal": 6, "tags": "下饭", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "宫保鸡丁", "category": "米饭", "meal": 6, "tags": "辣,下饭", "kind": "dish", "price": 2, "spicy": 2},
+        {"name": "麻婆豆腐", "category": "米饭", "meal": 6, "tags": "辣,下饭", "kind": "dish", "price": 1, "spicy": 2},
+        {"name": "鱼香肉丝", "category": "米饭", "meal": 6, "tags": "下饭", "kind": "dish", "price": 2, "spicy": 1},
+        {"name": "酸辣土豆丝", "category": "米饭", "meal": 6, "tags": "辣,下饭", "kind": "dish", "price": 1, "spicy": 1},
+        {"name": "可乐鸡翅", "category": "米饭", "meal": 6, "tags": "下饭", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "清炒时蔬", "category": "米饭", "meal": 6, "tags": "清淡,减脂", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "蛋炒饭", "category": "米饭", "meal": 7, "tags": "快餐,一人食", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "土豆炖牛腩", "category": "米饭", "meal": 6, "tags": "下饭", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "蒜蓉西兰花", "category": "米饭", "meal": 6, "tags": "清淡,减脂", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "干煸四季豆", "category": "米饭", "meal": 6, "tags": "辣,下饭", "kind": "dish", "price": 2, "spicy": 1},
+        {"name": "水煮肉片", "category": "米饭", "meal": 6, "tags": "辣,重口,下饭", "kind": "dish", "price": 2, "spicy": 3},
+        {"name": "糖醋排骨", "category": "米饭", "meal": 6, "tags": "下饭", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "韭菜炒蛋", "category": "米饭", "meal": 6, "tags": "清淡", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "回锅肉", "category": "米饭", "meal": 6, "tags": "辣,重口,下饭", "kind": "dish", "price": 2, "spicy": 2},
+        {"name": "冬瓜排骨汤", "category": "米饭", "meal": 6, "tags": "清淡,汤", "kind": "dish", "price": 2, "spicy": 0}
+      ]
+    },
+    {
+      "id": "takeout",
+      "label": "外卖",
+      "items": [
+        {"name": "黄焖鸡米饭", "category": "米饭", "meal": 6, "tags": "外卖", "kind": "brand", "price": 2, "spicy": 2},
+        {"name": "沙县小吃", "category": "快餐便当", "meal": 7, "tags": "外卖,快餐", "kind": "brand", "price": 1, "spicy": 0},
+        {"name": "麻辣烫", "category": "火锅烧烤", "meal": 6, "tags": "辣,外卖", "kind": "dish", "price": 2, "spicy": 2},
+        {"name": "麻辣香锅", "category": "火锅烧烤", "meal": 6, "tags": "辣,外卖", "kind": "dish", "price": 3, "spicy": 3},
+        {"name": "冒菜", "category": "火锅烧烤", "meal": 6, "tags": "辣,外卖", "kind": "dish", "price": 2, "spicy": 2},
+        {"name": "烤肉拌饭", "category": "米饭", "meal": 6, "tags": "外卖", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "隆江猪脚饭", "category": "米饭", "meal": 6, "tags": "外卖,下饭", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "煲仔饭", "category": "米饭", "meal": 6, "tags": "外卖", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "手抓饼", "category": "快餐便当", "meal": 1, "tags": "早餐,快餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "煎饼果子", "category": "快餐便当", "meal": 1, "tags": "早餐,快餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "肉夹馍", "category": "快餐便当", "meal": 1, "tags": "快餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "炸鸡汉堡", "category": "快餐便当", "meal": 6, "tags": "快餐,重口", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "披萨", "category": "快餐便当", "meal": 6, "tags": "约会", "kind": "dish", "price": 3, "spicy": 0},
+        {"name": "寿司", "category": "快餐便当", "meal": 6, "tags": "约会", "kind": "dish", "price": 3, "spicy": 0},
+        {"name": "酸菜鱼", "category": "米饭", "meal": 6, "tags": "辣,下饭", "kind": "dish", "price": 3, "spicy": 2},
+        {"name": "卤肉饭", "category": "米饭", "meal": 6, "tags": "外卖", "kind": "dish", "price": 2, "spicy": 0}
+      ]
+    },
+    {
+      "id": "noodles",
+      "label": "粉面",
+      "items": [
+        {"name": "兰州拉面", "category": "面食", "meal": 6, "tags": "面食,外卖", "kind": "brand", "price": 2, "spicy": 2},
+        {"name": "番茄鸡蛋面", "category": "面食", "meal": 6, "tags": "清淡,面食", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "炸酱面", "category": "面食", "meal": 6, "tags": "面食", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "重庆小面", "category": "面食", "meal": 1, "tags": "辣,面食", "kind": "dish", "price": 1, "spicy": 2},
+        {"name": "武汉热干面", "category": "面食", "meal": 1, "tags": "面食,早餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "桂林米粉", "category": "粉类", "meal": 6, "tags": "清淡,粉", "kind": "dish", "price": 1, "spicy": 1},
+        {"name": "螺蛳粉", "category": "粉类", "meal": 6, "tags": "辣,重口,粉", "kind": "dish", "price": 2, "spicy": 3},
+        {"name": "云南过桥米线", "category": "粉类", "meal": 6, "tags": "清淡,粉", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "酸辣粉", "category": "粉类", "meal": 6, "tags": "辣,粉", "kind": "dish", "price": 1, "spicy": 2},
+        {"name": "牛肉面", "category": "面食", "meal": 6, "tags": "面食,汤", "kind": "dish", "price": 2, "spicy": 1},
+        {"name": "馄饨", "category": "面食", "meal": 1, "tags": "清淡,汤,早餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "饺子", "category": "面食", "meal": 6, "tags": "面食", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "凉皮", "category": "粉类", "meal": 6, "tags": "辣,粉", "kind": "dish", "price": 1, "spicy": 1},
+        {"name": "炒河粉", "category": "粉类", "meal": 6, "tags": "快餐,粉", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "猪杂汤粉", "category": "粉类", "meal": 7, "tags": "汤,粉", "kind": "dish", "price": 2, "spicy": 0}
+      ]
+    },
+    {
+      "id": "light",
+      "label": "轻食",
+      "items": [
+        {"name": "轻食沙拉", "category": "轻食沙拉", "meal": 6, "tags": "减脂,清淡", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "鸡胸肉沙拉", "category": "轻食沙拉", "meal": 6, "tags": "减脂", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "牛油果三明治", "category": "轻食沙拉", "meal": 1, "tags": "减脂,清淡", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "全麦鸡肉卷", "category": "轻食沙拉", "meal": 6, "tags": "减脂", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "燕麦酸奶碗", "category": "轻食沙拉", "meal": 1, "tags": "减脂,甜品", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "糙米饭套餐", "category": "米饭", "meal": 6, "tags": "减脂", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "水煮鸡胸肉", "category": "轻食沙拉", "meal": 6, "tags": "减脂,清淡", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "蒸紫薯", "category": "轻食沙拉", "meal": 1, "tags": "减脂,清淡", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "玉米沙拉", "category": "轻食沙拉", "meal": 6, "tags": "减脂,清淡", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "荞麦面", "category": "面食", "meal": 6, "tags": "减脂,清淡,面食", "kind": "dish", "price": 2, "spicy": 0}
+      ]
+    },
+    {
+      "id": "breakfast_drinks",
+      "label": "早餐饮品",
+      "items": [
+        {"name": "奶茶", "category": "甜品饮品", "meal": 14, "tags": "甜品", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "美式咖啡", "category": "甜品饮品", "meal": 1, "tags": "甜品", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "拿铁", "category": "甜品饮品", "meal": 1, "tags": "甜品", "kind": "dish", "price": 2, "spicy": 0},
+        {"name": "柠檬茶", "category": "甜品饮品", "meal": 14, "tags": "甜品", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "豆浆油条", "category": "快餐便当", "meal": 1, "tags": "早餐,快餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "小笼包", "category": "快餐便当", "meal": 1, "tags": "早餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "皮蛋瘦肉粥", "category": "快餐便当", "meal": 1, "tags": "清淡,早餐", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "烧仙草", "category": "甜品饮品", "meal": 14, "tags": "甜品", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "冰淇淋", "category": "甜品饮品", "meal": 14, "tags": "甜品", "kind": "dish", "price": 1, "spicy": 0},
+        {"name": "银耳羹", "category": "甜品饮品", "meal": 14, "tags": "甜品,清淡", "kind": "dish", "price": 1, "spicy": 0}
+      ]
+    }
+  ]
+}

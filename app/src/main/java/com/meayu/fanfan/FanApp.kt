@@ -22,6 +22,9 @@ class FanApp : Application() {
     /** 外部入口（通知 / 小组件）要求回到首页：FanfanRoot 消费后清掉。 */
     val openHome = MutableStateFlow(false)
 
+    /** 外部 App 分享进来的菜名（ACTION_SEND）：FanfanRoot 消费后打开带预填名字的添加页并清掉。 */
+    val sharedDishName = MutableStateFlow<String?>(null)
+
     /** 一次性事件通道：替代可变的 pushMeal，避免旋转时重放旧餐次。 */
     val pushMealEvents = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 1)
 

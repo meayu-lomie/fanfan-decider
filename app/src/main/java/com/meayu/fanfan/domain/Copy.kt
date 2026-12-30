@@ -224,6 +224,35 @@ object Copy {
     const val ADDED_TO_KITCHEN = "已加入小厨房，去小厨房里补做法吧"
     const val ADD_TO_KITCHEN_FAILED = "加入小厨房失败，再试一次？"
 
+    // 食物库：模板菜与批量添加（1.3.4）
+    const val FOODS_MORE = "更多"
+    const val VIEW_SWITCH_TO_GRID = "切换为网格视图"
+    const val VIEW_SWITCH_TO_LIST = "切换为列表视图"
+    const val TEMPLATE_ADD_TITLE = "导入模板菜"
+    const val TEMPLATE_ADD_DESC = "按组挑，导入后都是你自己的菜，随时能删"
+    const val TEMPLATE_LOAD_FAILED = "模板没读出来，再试一次？"
+    const val TEMPLATE_IMPORT_EMPTY = "勾的组里都是已有的菜了"
+    const val TEMPLATE_IMPORT_FAILED = "模板菜没放进去，再试一次？"
+    const val TEMPLATE_UNDONE = "模板菜已撤销"
+    const val TEMPLATE_CLEAN_TITLE = "清掉模板菜"
+    const val TEMPLATE_CLEAN_CONFIRM = "清掉"
+    const val TEMPLATE_CLEAN_NONE = "没有能清的模板菜"
+    const val TEMPLATE_CLEAN_FAILED = "没清掉，再试一次？"
+    fun templateImportText(count: Int) = "导入 $count 道"
+    fun templateAddedText(count: Int) = "放了 $count 道模板菜，不合适的在库里删"
+    fun templateCleanText(count: Int) = "清掉模板里还没吃过、没收藏的 $count 道菜？"
+    fun templateCleanDoneText(count: Int) = "清掉 $count 道模板菜"
+    const val BATCH_ADD_TITLE = "批量添加"
+    const val BATCH_ADD_HINT = "一行一道菜，可写 菜名,分类,辣度\n例：黄焖鸡米饭,米饭,微辣"
+    const val BATCH_ADD_CONFIRM = "添加"
+    const val BATCH_ADD_EMPTY = "没认出菜名，一行写一道试试"
+    const val BATCH_ADD_FAILED = "没加进去，再试一次？"
+    fun batchAddResult(added: Int, skipped: Int): String = when {
+        added <= 0 -> "全是已有的菜，跳过 $skipped 道重复"
+        skipped > 0 -> "加了 $added 道，跳过 $skipped 道重复"
+        else -> "加了 $added 道"
+    }
+
     // 历史
     const val HEATMAP_TITLE = "最近 84 天热力"
     const val CLEAR_HEAT_FILTER = "清除日期筛选"
