@@ -3,7 +3,6 @@ package com.meayu.fanfan.ui.kitchen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,14 +45,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.data.room.KitchenDish
 import com.meayu.fanfan.domain.Copy
-import com.meayu.fanfan.domain.KitchenChef
 import com.meayu.fanfan.domain.KitchenDifficulty
 import com.meayu.fanfan.ui.common.FanfanCard
 import com.meayu.fanfan.ui.common.GlassField
 import com.meayu.fanfan.ui.common.GlassIconButton
 import com.meayu.fanfan.ui.common.LocalDockInset
 import com.meayu.fanfan.ui.common.PaperTapeStrip
-import com.meayu.fanfan.ui.common.SelectedChip
 import com.meayu.fanfan.ui.common.StampActionButton
 import com.meayu.fanfan.ui.common.TicketActionButton
 import com.meayu.fanfan.ui.common.journalDark
@@ -71,7 +68,7 @@ import com.meayu.fanfan.R
 /**
  * 小厨房（1.3.1 邮票文具手账：食谱卡盒）：
  * 牛皮纸统计纸条 + 朱红印章「今晚自己做」+ 带胶带的食谱票卡 + 左侧书脊色条食谱卡行。
- * 抽签、厨师筛选、搜索、撤销做饭逻辑全部沿用原 ViewModel。
+ * 抽签、搜索、撤销做饭逻辑全部沿用原 ViewModel。
  */
 @Composable
 fun KitchenScreen(
@@ -102,7 +99,7 @@ fun KitchenScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(12.dp))
-            val showHeaderAdd = state.stats.totalDishes > 0 || state.query.isNotBlank() || state.chefFilter != KitchenChefFilter.ALL
+            val showHeaderAdd = state.stats.totalDishes > 0 || state.query.isNotBlank()
             com.meayu.fanfan.ui.common.JournalPageHeader(
                 title = Copy.KITCHEN_TITLE,
                 subtitle = Copy.KITCHEN_SUBTITLE,
@@ -137,15 +134,6 @@ fun KitchenScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = Copy.chefCountsText(
-                                state.stats.dishesByChef[KitchenChef.ME] ?: 0,
-                                state.stats.dishesByChef[KitchenChef.PARTNER] ?: 0,
-                                state.stats.dishesByChef[KitchenChef.BOTH] ?: 0,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                         state.stats.topDish?.let { top ->
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -195,23 +183,6 @@ fun KitchenScreen(
                     },
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(
-                        KitchenChefFilter.ALL to Copy.TAB_ALL,
-                        KitchenChefFilter.ME to Copy.CHEF_ME,
-                        KitchenChefFilter.PARTNER to Copy.CHEF_PARTNER,
-                        KitchenChefFilter.BOTH to Copy.CHEF_BOTH,
-                    ).forEach { (filter, label) ->
-                        SelectedChip(
-                            selected = state.chefFilter == filter,
-                            onClick = { vm.setChefFilter(filter) },
-                            label = label,
-                        )
-                    }
-                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -225,7 +196,7 @@ fun KitchenScreen(
                             modifier = Modifier.fillMaxWidth().padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            if (state.query.isBlank() && state.chefFilter == KitchenChefFilter.ALL) {
+                            if (state.query.isBlank()) {
                                 ImageSticker(R.drawable.sticker_ramen, height = 104.dp)
                                 Spacer(Modifier.height(8.dp))
                             } else {
@@ -242,7 +213,7 @@ fun KitchenScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
-                            if (state.query.isBlank() && state.chefFilter == KitchenChefFilter.ALL) {
+                            if (state.query.isBlank()) {
                                 Spacer(Modifier.height(14.dp))
                                 StampActionButton(text = Copy.KITCHEN_EMPTY_ADD, onClick = onAdd, height = 48.dp)
                             }
@@ -261,7 +232,7 @@ fun KitchenScreen(
                         RecipeBoxRow(dish = dish, onEdit = { onEdit(dish.id) })
                         Spacer(Modifier.height(8.dp))
                     }
-                    if (state.stats.totalDishes in 2..3 && state.query.isBlank() && state.chefFilter == KitchenChefFilter.ALL) {
+                    if (state.stats.totalDishes in 2..3 && state.query.isBlank()) {
                         item(key = "kitchen-suggest") {
                             Spacer(Modifier.height(6.dp))
                             KitchenSuggestCard(onPick = vm::pickTonight)
@@ -304,8 +275,6 @@ private fun PickedRecipeCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = buildString {
-                    append(KitchenChef.label(dish.chef))
-                    append(" · ")
                     append(KitchenDifficulty.label(dish.difficulty))
                     if (dish.minutes > 0) append(Copy.dishMinutesText(dish.minutes))
                     if (dish.cookedCount > 0) append(Copy.dishCookedText(dish.cookedCount))
@@ -369,7 +338,7 @@ private fun RecipeBoxRow(dish: KitchenDish, onEdit: () -> Unit) {
             modifier = Modifier
                 .width(7.dp)
                 .height(76.dp)
-                .background(if (dish.chef == KitchenChef.PARTNER) scheme.primary.copy(alpha = 0.7f) else scheme.primary),
+                .background(scheme.primary),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -377,8 +346,6 @@ private fun RecipeBoxRow(dish: KitchenDish, onEdit: () -> Unit) {
             Spacer(Modifier.height(3.dp))
             Text(
                 text = buildString {
-                    append(KitchenChef.label(dish.chef))
-                    append(" · ")
                     append(KitchenDifficulty.label(dish.difficulty))
                     if (dish.minutes > 0) append(Copy.dishMinutesText(dish.minutes))
                     if (dish.cookedCount > 0) append(Copy.dishCookedText(dish.cookedCount))

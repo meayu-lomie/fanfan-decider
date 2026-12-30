@@ -4,7 +4,6 @@ import com.meayu.fanfan.data.prefs.Settings
 import com.meayu.fanfan.data.room.EatRecord
 import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.data.room.KitchenDish
-import com.meayu.fanfan.domain.KitchenChef
 import com.meayu.fanfan.domain.CATEGORIES
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -32,7 +31,6 @@ data class BackupFile(
 data class BackupSettings(
     val nickname: String = "",
     val dietTaboo: String = "",
-    val partnerDietTaboo: String = "",
     val maxSpicy: Int = 3,
     val maxPrice: Int = 3,
     val avoidRepeatDays: Int = 3,
@@ -71,7 +69,6 @@ data class BackupFood(
 @Serializable
 data class BackupKitchenDish(
     val name: String,
-    val chef: String = KitchenChef.BOTH,
     val difficulty: Int = 1,
     val minutes: Int = 0,
     val ingredients: String = "",
@@ -144,7 +141,6 @@ object BackupMapper {
         settings = BackupSettings(
             nickname = settings.nickname,
             dietTaboo = settings.dietTaboo,
-            partnerDietTaboo = settings.partnerDietTaboo,
             maxSpicy = settings.maxSpicy,
             maxPrice = settings.maxPrice,
             avoidRepeatDays = settings.avoidRepeatDays,
@@ -185,7 +181,6 @@ object BackupMapper {
         kitchenDishes = kitchenDishes.map {
             BackupKitchenDish(
                 name = it.name,
-                chef = it.chef,
                 difficulty = it.difficulty,
                 minutes = it.minutes,
                 ingredients = it.ingredients,
@@ -234,7 +229,6 @@ object BackupMapper {
         val kitchenDishes = file.kitchenDishes.map {
             KitchenDish(
                 name = it.name,
-                chef = KitchenChef.normalize(it.chef),
                 difficulty = it.difficulty,
                 minutes = it.minutes,
                 ingredients = it.ingredients,
@@ -267,7 +261,6 @@ object BackupMapper {
         val settings = Settings(
             nickname = file.settings.nickname,
             dietTaboo = file.settings.dietTaboo,
-            partnerDietTaboo = file.settings.partnerDietTaboo,
             maxSpicy = file.settings.maxSpicy,
             maxPrice = file.settings.maxPrice,
             avoidRepeatDays = file.settings.avoidRepeatDays,

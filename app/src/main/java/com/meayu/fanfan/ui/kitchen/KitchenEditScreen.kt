@@ -34,7 +34,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.meayu.fanfan.domain.KitchenChef
 import com.meayu.fanfan.domain.KitchenDifficulty
 import com.meayu.fanfan.ui.common.glassBackdropSource
 import androidx.compose.runtime.getValue
@@ -93,23 +92,6 @@ fun KitchenEditScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-
-            Spacer(Modifier.height(16.dp))
-            Text(text = Copy.WHO_COOKS, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    KitchenChef.ME to Copy.CHEF_ME,
-                    KitchenChef.PARTNER to Copy.CHEF_PARTNER,
-                    KitchenChef.BOTH to Copy.CHEF_BOTH,
-                ).forEach { (chef, label) ->
-                    SelectedChip(
-                        selected = draft.chef == chef,
-                        onClick = { vm.setChef(chef) },
-                        label = label,
-                    )
-                }
-            }
 
             Spacer(Modifier.height(16.dp))
             Text(text = Copy.DIFFICULTY_TITLE, style = MaterialTheme.typography.bodyMedium)

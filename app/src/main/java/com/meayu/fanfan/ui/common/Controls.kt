@@ -192,7 +192,7 @@ fun FanfanSlider(
 }
 
 /** 开关统一配色：开 = 主色轨 + 白点；关 = 浅底轨 + 可见描边（不再像禁用）。
- *  滑块固定白色：朝露/晚霞的 onPrimary 是深字（岁岁念 --btn-text 口径），拿它当滑块会在主色轨上看不见。 */
+ *  滑块固定白色：浅色主题的 onPrimary 是深字，拿它当滑块会在主色轨上看不见。 */
 @Composable
 fun fanfanSwitchColors() = SwitchDefaults.colors(
     checkedThumbColor = Color.White,

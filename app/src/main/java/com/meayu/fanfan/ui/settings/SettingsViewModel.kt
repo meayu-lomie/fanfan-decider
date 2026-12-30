@@ -5,18 +5,18 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.meayu.fanfan.BuildConfig
 import com.meayu.fanfan.FanApp
 import com.meayu.fanfan.data.backup.BackupRepository
 import com.meayu.fanfan.data.prefs.Settings
-import android.provider.OpenableColumns
-import com.meayu.fanfan.data.r2.PendingPhoto
-import com.meayu.fanfan.data.r2.R2Upload
-import com.meayu.fanfan.data.r2.R2UploadConfig
-import com.meayu.fanfan.data.r2.R2Uploader
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.meayu.fanfan.data.update.FanfanUpdateManifest
+import com.meayu.fanfan.data.update.UpdateChecker
+import com.meayu.fanfan.data.update.UpdateCheckResult
+import com.meayu.fanfan.data.update.canInstallPackages
+import com.meayu.fanfan.data.update.installApk
+import com.meayu.fanfan.data.update.openUnknownAppSourcesSettings
+import kotlinx.coroutines.CancellationException
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +31,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val fanApp = app as FanApp
     private val store = fanApp.settings
     private val backup = BackupRepository(fanApp, fanApp.database, store)
+    private val updateChecker = UpdateChecker()
+
+    sealed interface UpdateUiState {
+        data object Idle : UpdateUiState
+        data object Checking : UpdateUiState
+        data object UpToDate : UpdateUiState
+        data class Available(val manifest: FanfanUpdateManifest) : UpdateUiState
+        data class Downloading(val downloaded: Long, val total: Long) : UpdateUiState
+        data class Ready(val version: String) : UpdateUiState
+        data class Failed(val message: String) : UpdateUiState
+    }
+
+    private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
     val settings: StateFlow<Settings> = store.flow.stateIn(
         scope = viewModelScope,
@@ -112,26 +126,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         store.setDietTaboo(parts.joinToString(","))
     }
 
-    fun addPartnerTaboo(word: String) = launch {
-        val clean = word.trim().replace("，", ",").replace("、", ",").replace(" ", "")
-        if (clean.isEmpty()) return@launch
-        val current = store.flow.first().partnerDietTaboo
-        val parts = current.split(',', '，', '、')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .toMutableSet()
-        parts.add(clean)
-        store.setPartnerDietTaboo(parts.joinToString(","))
-    }
-
-    fun removePartnerTaboo(word: String) = launch {
-        val current = store.flow.first().partnerDietTaboo
-        val parts = current.split(',', '，', '、')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it != word }
-        store.setPartnerDietTaboo(parts.joinToString(","))
-    }
-
     fun export(uri: Uri) = launch {
         backup.exportTo(uri)
             .onSuccess { _message.value = Copy.exportDoneText(it.foods, it.records, it.covers) }
@@ -149,217 +143,59 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             .onFailure { _message.value = Copy.importFailedText(it.message ?: Copy.UNKNOWN_ERROR) }
     }
 
-    // ---- 拍照同步（R2 上传，0.9.13）----
+    // ---- 检查更新（1.3.2，用户主动触发，默认不联网）----
 
-    private val _r2Uploading = MutableStateFlow(false)
-    val r2Uploading: StateFlow<Boolean> = _r2Uploading.asStateFlow()
-
-    /** >20MB 的照片：确认前不上传，取消则删掉内部副本。 */
-    private val _r2PendingLarge = MutableStateFlow<PendingPhoto?>(null)
-    val r2PendingLarge: StateFlow<PendingPhoto?> = _r2PendingLarge.asStateFlow()
-
-    val r2PendingRetry: StateFlow<PendingPhoto?> = store.r2Pending.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = null,
-    )
-
-    /** 待重传队列长度：上限 20 条，UI 之前写死「还有 1 张」，多张时口径就错了。 */
-    val r2PendingCount: StateFlow<Int> = store.r2PendingQueue
-        .map { it.size }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = 0,
-        )
-
-    fun setR2AccountId(value: String) = launch { store.setR2AccountId(value.trim()) }
-
-    fun setR2AccessKeyId(value: String) = launch { store.setR2AccessKeyId(value.trim()) }
-
-    fun setR2SecretAccessKey(value: String) = launch { store.setR2SecretAccessKey(value) }
-
-    fun setR2Bucket(value: String) = launch { store.setR2Bucket(value.trim()) }
-
-    fun setR2Prefix(value: String) = launch { store.setR2Prefix(value.trim()) }
-
-    /** 选图回调：拷贝到内部目录 → 读 EXIF → 去重 →（大文件先确认）上传。 */
-    fun onPhotoPicked(uri: Uri) {
-        if (_r2Uploading.value) return
+    fun checkForUpdate() {
+        val current = _updateState.value
+        if (current is UpdateUiState.Checking || current is UpdateUiState.Downloading) return
+        _updateState.value = UpdateUiState.Checking
         viewModelScope.launch {
-            _r2Uploading.value = true
-            val outcome = runCatching { preparePhoto(uri) }
-                .getOrElse { PrepareOutcome.Error(Copy.R2_READ_FAILED) }
-            when (outcome) {
-                is PrepareOutcome.Ready -> _message.value = doUpload(outcome.photo)
-                is PrepareOutcome.AwaitingLarge -> _r2PendingLarge.value = outcome.photo
-                is PrepareOutcome.Error -> _message.value = outcome.message
-            }
-            _r2Uploading.value = false
-        }
-    }
-
-    fun confirmLargeAndUpload() {
-        val photo = _r2PendingLarge.value ?: return
-        _r2PendingLarge.value = null
-        viewModelScope.launch {
-            _r2Uploading.value = true
-            _message.value = doUpload(photo)
-            _r2Uploading.value = false
-        }
-    }
-
-    fun cancelLarge() {
-        val photo = _r2PendingLarge.value ?: return
-        _r2PendingLarge.value = null
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { File(photo.filePath).delete() }
-        }
-    }
-
-    fun retryPending() {
-        val pending = r2PendingRetry.value ?: return
-        if (_r2Uploading.value) return
-        viewModelScope.launch {
-            _r2Uploading.value = true
-            _message.value = doUpload(pending)
-            _r2Uploading.value = false
-        }
-    }
-
-    fun abandonPending() {
-        val pending = r2PendingRetry.value ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { File(pending.filePath).delete() }
-            // 只出队这一条：队首语义会误删别的照片（见 SettingsStore.dequeueR2Pending）
-            store.dequeueR2Pending(pending)
-        }
-    }
-
-    private suspend fun readR2Config(): R2UploadConfig {
-        val s = store.flow.first()
-        return R2UploadConfig(
-            s.r2AccountId, s.r2AccessKeyId, s.r2SecretAccessKey, s.r2Bucket, s.r2Prefix,
-        )
-    }
-
-    private suspend fun preparePhoto(uri: Uri): PrepareOutcome = withContext(Dispatchers.IO) {
-        val config = readR2Config()
-        R2Upload.validateConfig(config)?.let { return@withContext PrepareOutcome.Error(it) }
-        val app = getApplication<Application>()
-        val cr = app.contentResolver
-        val (displayName, sizeFromCursor) = queryNameAndSize(cr, uri)
-        var ext = R2Upload.extensionOf(displayName)
-        if (!R2Upload.extensionAllowed(ext)) ext = R2Upload.mimeToExtension(cr.getType(uri))
-        if (!R2Upload.extensionAllowed(ext)) {
-            return@withContext PrepareOutcome.Error(Copy.R2_FILE_UNSUPPORTED)
-        }
-        if (sizeFromCursor != null && sizeFromCursor > R2Upload.MAX_BYTES) {
-            return@withContext PrepareOutcome.Error(Copy.R2_FILE_TOO_BIG)
-        }
-        val dir = File(app.filesDir, "r2_uploads").apply { if (!exists()) mkdirs() }
-        val tmp = File(dir, "${UUID.randomUUID()}.$ext")
-        var tooBig = false
-        val readOk = runCatching {
-            cr.openInputStream(uri)?.use { ins ->
-                tmp.outputStream().use { out ->
-                    val buffer = ByteArray(64 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val n = ins.read(buffer)
-                        if (n < 0) break
-                        total += n
-                        if (total > R2Upload.MAX_BYTES) {
-                            tooBig = true
-                            break
-                        }
-                        out.write(buffer, 0, n)
-                    }
+            try {
+                when (val result = updateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                    is UpdateCheckResult.Available -> _updateState.value = UpdateUiState.Available(result.manifest)
+                    UpdateCheckResult.UpToDate -> _updateState.value = UpdateUiState.UpToDate
                 }
-            } ?: throw IllegalStateException("no stream")
-        }.isSuccess
-        if (!readOk || tooBig || tmp.length() <= 0L) {
-            runCatching { tmp.delete() }
-            return@withContext PrepareOutcome.Error(
-                if (tooBig) Copy.R2_FILE_TOO_BIG else Copy.R2_READ_FAILED,
-            )
-        }
-        // EXIF 必须在任何压缩之前、从原 URI 读：封面那种 Bitmap 重编码会把 EXIF 剥掉。
-        val takenAt = cr.openInputStream(uri)?.use { R2Uploader.readTakenAtUnix(it) }
-        val fingerprint = R2Uploader.sha256File(tmp)
-        if (fingerprint in store.r2Fingerprints.first()) {
-            runCatching { tmp.delete() }
-            return@withContext PrepareOutcome.Error(Copy.R2_ALREADY_UPLOADED)
-        }
-        val size = tmp.length()
-        val suffix = UUID.randomUUID().toString().replace("-", "").take(4)
-        val fileName = R2Upload.buildKeyName(takenAt, System.currentTimeMillis(), suffix, ext)
-        val photo = PendingPhoto(
-            filePath = tmp.absolutePath,
-            key = R2Upload.fullKey(config, fileName),
-            size = size,
-            takenAtUnix = takenAt,
-            contentType = R2Upload.contentTypeFor(ext),
-        )
-        if (size > R2Upload.LARGE_CONFIRM_BYTES) {
-            PrepareOutcome.AwaitingLarge(photo)
-        } else {
-            PrepareOutcome.Ready(photo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _updateState.value = UpdateUiState.Failed(e.message?.take(80) ?: Copy.UPDATE_FAILED)
+            }
         }
     }
 
-    /** 上传一份已备好的照片：成功删副本记指纹，失败记待重传并把原因给出去。 */
-    private suspend fun doUpload(photo: PendingPhoto): String {
-        val config = readR2Config()
-        R2Upload.validateConfig(config)?.let { return it }
-        val file = File(photo.filePath)
+    /** 下载新版本 APK 并拉起系统安装器；未授权「安装未知应用」时先带用户去授权页。 */
+    fun downloadAndInstallUpdate() {
+        val manifest = (_updateState.value as? UpdateUiState.Available)?.manifest ?: return
+        _updateState.value = UpdateUiState.Downloading(0, manifest.size)
+        viewModelScope.launch {
+            try {
+                val file = updateChecker.downloadApk(manifest, File(fanApp.filesDir, "updates")) { downloaded, total ->
+                    _updateState.value = UpdateUiState.Downloading(downloaded, total)
+                }
+                _updateState.value = UpdateUiState.Ready(manifest.version)
+                requestInstall(file)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _updateState.value = UpdateUiState.Failed(e.message?.take(80) ?: Copy.UPDATE_DOWNLOAD_FAILED)
+            }
+        }
+    }
+
+    /** Ready 状态（已下载完成）时再次拉起系统安装器。 */
+    fun installReadyUpdate() {
+        val version = (_updateState.value as? UpdateUiState.Ready)?.version ?: return
+        val file = updateChecker.downloadedApk(File(fanApp.filesDir, "updates"), version)
         if (!file.isFile) {
-            store.dequeueR2Pending(photo)
-            return Copy.R2_FAILED
+            _updateState.value = UpdateUiState.Failed(Copy.UPDATE_APK_MISSING)
+            return
         }
-        return try {
-            withContext(Dispatchers.IO) {
-                R2Uploader.putObject(config, file, photo.key, photo.takenAtUnix, photo.contentType)
-            }
-            val fingerprint = withContext(Dispatchers.IO) { R2Uploader.sha256File(file) }
-            store.addR2Fingerprint(fingerprint)
-            runCatching { file.delete() }
-            // 只出队这一张：成功路径上它可能来自队列（补传），也可能是手动新传的。
-            // 以前这里弹队首，手动上传成功会把一张无关的待重传照片静默丢掉。
-            store.dequeueR2Pending(photo)
-            Copy.R2_UPLOADED
-        } catch (e: com.meayu.fanfan.data.r2.R2UploadException) {
-            store.enqueueR2Pending(photo)
-            e.message ?: Copy.R2_FAILED
-        } catch (e: Exception) {
-            store.enqueueR2Pending(photo)
-            Copy.R2_FAILED
-        }
+        requestInstall(file)
     }
 
-    private fun queryNameAndSize(
-        cr: android.content.ContentResolver,
-        uri: Uri,
-    ): Pair<String?, Long?> {
-        var name: String? = null
-        var size: Long? = null
-        runCatching {
-            cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    val si = c.getColumnIndex(OpenableColumns.SIZE)
-                    if (ni >= 0) name = c.getString(ni)
-                    if (si >= 0 && !c.isNull(si)) size = c.getLong(si)
-                }
-            }
-        }
-        return name to size
-    }
-
-    private sealed interface PrepareOutcome {
-        data class Ready(val photo: PendingPhoto) : PrepareOutcome
-        data class AwaitingLarge(val photo: PendingPhoto) : PrepareOutcome
-        data class Error(val message: String) : PrepareOutcome
+    private fun requestInstall(file: File) {
+        if (canInstallPackages(fanApp)) installApk(fanApp, file)
+        else openUnknownAppSourcesSettings(fanApp)
     }
 
     private fun launch(block: suspend () -> Unit) {

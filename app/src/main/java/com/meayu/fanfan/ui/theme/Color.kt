@@ -3,7 +3,7 @@ package com.meayu.fanfan.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * 主题配色「奶油手账」（1.3.0 起取代 1.2.0「与她的一天」四套）：
+ * 主题配色「奶油手账」与「可可夜」：
  * 只保留两套具体主题——奶油（亮，`CREAM`）与可可夜（暗，`CREAM_DARK`）。
  * 主题即明暗：`AUTO` 是「跟随系统」，浅→奶油、深→可可夜。
  *

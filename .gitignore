@@ -25,3 +25,7 @@ dist/
 
 # 图标生成脚本的 Python 缓存
 __pycache__/
+
+# 本地协作工具快照与内部计划，不入库
+.alma-snapshots/
+.hermes/

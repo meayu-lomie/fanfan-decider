@@ -4,7 +4,6 @@ import com.meayu.fanfan.data.prefs.Settings
 import com.meayu.fanfan.data.room.EatRecord
 import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.data.room.KitchenDish
-import com.meayu.fanfan.domain.KitchenChef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue

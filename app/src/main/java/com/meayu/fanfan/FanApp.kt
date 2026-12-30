@@ -29,7 +29,7 @@ class FanApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // 启动任务改单协程串行（P0-2）：清种子 → 自动备份 → 推送排班 → R2 补传。
+        // 启动任务改单协程串行（P0-2）：清种子 → 自动备份 → 推送排班。
         // 顺序理由：种子未清完就备份会把预置菜备进去；备份与排班/补传抢库与 DataStore，
         // 并发时会互相等待增加冷启动抖动。用 SupervisorJob 保证单步失败不阻断后续。
         appScope.launch {
@@ -49,10 +49,6 @@ class FanApp : Application() {
             // 3 推送重排（重启清闹钟，打开一次即恢复，无需开机权限）
             runCatching { com.meayu.fanfan.ui.reminder.ReminderScheduler.rescheduleAll(this@FanApp) }
                 .onFailure { Log.w(TAG, "饭点推送排班失败", it) }
-            // 4 R2 补传（上次未传成，开 App 补一次，失败保留下次）
-            runCatching {
-                com.meayu.fanfan.data.r2.R2Uploader.retryPendingIfAny(this@FanApp, settings)
-            }.onFailure { Log.w(TAG, "拍照同步断点续传失败", it) }
         }
     }
 

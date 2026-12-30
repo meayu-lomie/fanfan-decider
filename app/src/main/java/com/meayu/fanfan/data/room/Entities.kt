@@ -78,8 +78,8 @@ data class FoodRating(
 /**
  * 小厨房的会做菜（0.9.7 起，单机双人档案的第一批）：
  * 与 foods 分开建表——食物库是“想吃啥”的候选池（含外卖/食堂/店），
- * 小厨房是“我们会做”的手艺清单，食材和做法是它存在的理由。
- * chef 只认 me/partner/both，非法值由调用方归一化为 both（见 domain/Kitchen.kt）。
+ * 小厨房是“我会做”的手艺清单，食材和做法是它存在的理由。
+ * chef 列是历史遗留字段，单人版不再使用，保留只为兼容旧库与旧备份。
  * ingredients / steps 按行存（\n 分隔），UI 按行展示和编辑，不另建子表。
  * lastCookedAt / cookedCount 由“就做这个”维护，第一批不另建做饭记录表。
  */
@@ -90,7 +90,7 @@ data class FoodRating(
 data class KitchenDish(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    /** me=我会 / partner=对象会 / both=两个都会 */
+    /** 历史遗留列，单人版不再读写 */
     val chef: String = "both",
     /** 1=简单 2=适中 3=有点难 */
     val difficulty: Int = 1,

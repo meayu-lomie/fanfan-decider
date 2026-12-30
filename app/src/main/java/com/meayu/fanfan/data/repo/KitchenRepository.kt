@@ -3,7 +3,6 @@ package com.meayu.fanfan.data.repo
 import com.meayu.fanfan.data.room.AppDatabase
 import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.data.room.KitchenDish
-import com.meayu.fanfan.domain.KitchenChef
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -52,7 +51,6 @@ class KitchenRepository(private val db: AppDatabase) {
         return dao.insert(
             KitchenDish(
                 name = food.name,
-                chef = KitchenChef.BOTH,
                 difficulty = 1,
                 minutes = 0,
                 ingredients = "",

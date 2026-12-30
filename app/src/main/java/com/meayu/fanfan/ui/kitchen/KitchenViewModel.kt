@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.meayu.fanfan.FanApp
 import com.meayu.fanfan.data.repo.KitchenRepository
 import com.meayu.fanfan.data.room.KitchenDish
-import com.meayu.fanfan.domain.KitchenChef
 import com.meayu.fanfan.domain.KitchenStats
 import com.meayu.fanfan.domain.computeKitchenStats
 import com.meayu.fanfan.domain.KitchenRecommend
@@ -18,17 +17,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-enum class KitchenChefFilter { ALL, ME, PARTNER, BOTH }
-
 data class KitchenUiState(
     val query: String = "",
-    val chefFilter: KitchenChefFilter = KitchenChefFilter.ALL,
     val items: List<KitchenDish> = emptyList(),
     val picked: KitchenDish? = null,
     val message: String? = null,
     /** 「就做这个」刚写入后为 true：Snackbar 带 5 秒撤销。 */
     val canUndoCook: Boolean = false,
-    val stats: KitchenStats = KitchenStats(0, emptyMap(), 0, emptyMap(), null),
+    val stats: KitchenStats = KitchenStats(0, 0, null),
 )
 
 class KitchenViewModel(app: Application) : AndroidViewModel(app) {
@@ -37,7 +33,6 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsStore = (app as FanApp).settings
 
     private val query = MutableStateFlow("")
-    private val chefFilter = MutableStateFlow(KitchenChefFilter.ALL)
     private val picked = MutableStateFlow<KitchenDish?>(null)
     private val message = MutableStateFlow<String?>(null)
     private val canUndoCook = MutableStateFlow(false)
@@ -56,20 +51,19 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
         // 所以设置流单独收，只更新 tabooWords，不进 combine。
         viewModelScope.launch {
             settingsStore.flow.collect { s ->
-                tabooWords = (s.dietTaboo.split(',', '，', '、') + s.partnerDietTaboo.split(',', '，', '、'))
+                tabooWords = s.dietTaboo.split(',', '，', '、')
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
             }
         }
         viewModelScope.launch {
-            // 4 路业务流 + 1 路「消息+撤销标记」组合 = 5 路，仍走带类型的 combine 重载。
+            // 3 路业务流 + 1 路「消息+撤销标记」组合 = 4 路，仍走带类型的 combine 重载。
             val notice = combine(message, canUndoCook) { m, undo -> m to undo }
-            combine(repo.observeAll(), query, chefFilter, picked, notice) { dishes, q, f, p, mu ->
+            combine(repo.observeAll(), query, picked, notice) { dishes, q, p, mu ->
                 allDishes = dishes
                 KitchenUiState(
                     query = q,
-                    chefFilter = f,
-                    items = filterKitchenDishes(dishes, q, f),
+                    items = filterKitchenDishes(dishes, q),
                     picked = p,
                     message = mu.first,
                     canUndoCook = mu.second,
@@ -84,29 +78,19 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setQuery(value: String) { query.value = value }
 
-    fun setChefFilter(value: KitchenChefFilter) {
-        chefFilter.value = value
-        shown.clear()
-        picked.value = null
-    }
-
     fun clearMessage() {
         message.value = null
         canUndoCook.value = false
     }
 
-    /** 今晚自己做：只在当前筛选后的清单里推，不碰食物库推荐。 */
+    /** 今晚自己做：只在当前清单里推，不碰食物库推荐。 */
     fun pickTonight() {
         val dishes = _state.value.items
         if (dishes.isEmpty()) {
             message.value = Copy.KITCHEN_EMPTY_HINT
             return
         }
-        // 轮换看上次做饭那道菜的主厨：两个都会的菜做完不知道是谁做的，不算轮换依据。
-        val lastChef = allDishes.filter { it.lastCookedAt != null }
-            .maxByOrNull { it.lastCookedAt ?: 0L }
-            ?.chef?.takeIf { it == KitchenChef.ME || it == KitchenChef.PARTNER }
-        val dish = KitchenRecommend.pickDish(dishes, shown, System.currentTimeMillis(), random, tabooWords, lastChef)
+        val dish = KitchenRecommend.pickDish(dishes, shown, System.currentTimeMillis(), random, tabooWords)
         if (dish == null) {
             message.value = Copy.KITCHEN_TABOO_HINT
             return
@@ -154,22 +138,13 @@ class KitchenViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-/** 小厨房过滤：纯函数，方便单测。主厨筛选是精确档位，不是子串。 */
+/** 小厨房过滤：纯函数，方便单测。 */
 fun filterKitchenDishes(
     dishes: List<KitchenDish>,
     query: String,
-    chefFilter: KitchenChefFilter,
 ): List<KitchenDish> {
     val q = query.trim()
     return dishes.asSequence()
-        .filter { dish ->
-            when (chefFilter) {
-                KitchenChefFilter.ALL -> true
-                KitchenChefFilter.ME -> dish.chef == KitchenChef.ME
-                KitchenChefFilter.PARTNER -> dish.chef == KitchenChef.PARTNER
-                KitchenChefFilter.BOTH -> dish.chef == KitchenChef.BOTH
-            }
-        }
         .filter { dish ->
             q.isBlank() ||
                 dish.name.contains(q, ignoreCase = true) ||

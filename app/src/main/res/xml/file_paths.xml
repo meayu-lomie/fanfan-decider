@@ -2,4 +2,6 @@
 <paths>
     <!-- 首页横幅分享最新自动备份用：只暴露 backups/，不暴露 covers/ 与数据库目录 -->
     <files-path name="backups" path="backups/" />
+    <!-- 设置里「检查更新」下载的新 APK：只暴露 updates/ 供系统安装器读取 -->
+    <files-path name="updates" path="updates/" />
 </paths>

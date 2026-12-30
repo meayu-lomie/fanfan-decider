@@ -52,9 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.meayu.fanfan.domain.PriceLevel
-import com.meayu.fanfan.data.r2.R2Upload
 import com.meayu.fanfan.ui.theme.THEME_ORDER
 import com.meayu.fanfan.ui.theme.ThemeColor
 import com.meayu.fanfan.ui.theme.ThemeMeta
@@ -84,23 +82,10 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
     var nickname by remember { mutableStateOf<String?>(null) }
     var tabooInput by remember { mutableStateOf("") }
-    var partnerTabooInput by remember { mutableStateOf("") }
     var confirmImport by remember { mutableStateOf(false) }
     var pushDenied by rememberSaveable { mutableStateOf(false) }
-    // 拍照同步（R2）：R2 五件套本地态，随手填即时保存（与 nickname 同一模式）
-    var r2Account by remember { mutableStateOf<String?>(null) }
-    var r2KeyId by remember { mutableStateOf<String?>(null) }
-    var r2Secret by remember { mutableStateOf<String?>(null) }
-    var r2Bucket by remember { mutableStateOf<String?>(null) }
-    var r2Prefix by remember { mutableStateOf<String?>(null) }
-    var r2Expanded by rememberSaveable { mutableStateOf(false) }
-    val r2Uploading by vm.r2Uploading.collectAsStateWithLifecycle()
-    val r2PendingLarge by vm.r2PendingLarge.collectAsStateWithLifecycle()
-    val r2PendingRetry by vm.r2PendingRetry.collectAsStateWithLifecycle()
-    val r2PendingCount by vm.r2PendingCount.collectAsStateWithLifecycle()
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) vm.onPhotoPicked(uri)
-    }
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
+    var updateNotice by remember { mutableStateOf(false) }
     val context = LocalContext.current
     // 回到前台时重查通知权限：用户在系统设置里改完权限回来，若组合不重组，
     // 旧的“被拒绝了 / 权限已关”提示会一直残留。resume 时递增一个状态，强制重组一次。
@@ -127,11 +112,6 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
     // 首次拿到真实偏好后再灌进输入框，避免打字时光标被回写打断
     if (nickname == null && settings.nickname.isNotEmpty()) nickname = settings.nickname
-    if (r2Account == null && settings.r2AccountId.isNotEmpty()) r2Account = settings.r2AccountId
-    if (r2KeyId == null && settings.r2AccessKeyId.isNotEmpty()) r2KeyId = settings.r2AccessKeyId
-    if (r2Secret == null && settings.r2SecretAccessKey.isNotEmpty()) r2Secret = settings.r2SecretAccessKey
-    if (r2Bucket == null && settings.r2Bucket.isNotEmpty()) r2Bucket = settings.r2Bucket
-    if (r2Prefix == null && settings.r2Prefix.isNotEmpty()) r2Prefix = settings.r2Prefix
 
     LaunchedEffect(message) {
         message?.let {
@@ -295,46 +275,6 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 }) { Text(Copy.ADD) }
             }
 
-            Spacer(Modifier.height(12.dp))
-            Column {
-                Text(text = Copy.PARTNER_TABOO_TITLE, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = Copy.PARTNER_TABOO_HINT,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                settings.partnerDietTaboo.split(',', '，', '、')
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                    .forEach { word ->
-                        SelectedChip(
-                            selected = true,
-                            onClick = { vm.removePartnerTaboo(word) },
-                            label = "$word ✕",
-                        )
-                    }
-            }
-            Row {
-                GlassField(
-                    value = partnerTabooInput,
-                    onValueChange = { partnerTabooInput = it },
-                    label = { Text(Copy.ADD_ONE) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.padding(horizontal = 6.dp))
-                TextButton(onClick = {
-                    vm.addPartnerTaboo(partnerTabooInput)
-                    partnerTabooInput = ""
-                }) { Text(Copy.ADD) }
-            }
-
             Spacer(Modifier.height(20.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.RECOMMEND_TITLE)
@@ -461,88 +401,6 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
             Spacer(Modifier.height(20.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
-            SectionTitle(Copy.PHOTO_SYNC_TITLE)
-            Text(
-                text = Copy.PHOTO_SYNC_DESC,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { r2Expanded = !r2Expanded }) {
-                Text(if (r2Expanded) Copy.R2_COLLAPSE else Copy.R2_EXPAND)
-            }
-            if (r2Expanded) {
-            Spacer(Modifier.height(8.dp))
-            GlassField(
-                value = r2Account ?: "",
-                onValueChange = { r2Account = it; vm.setR2AccountId(it) },
-                label = { Text(Copy.R2_ACCOUNT_ID_LABEL) },
-                placeholder = { Text(Copy.R2_ACCOUNT_ID_HINT) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            GlassField(
-                value = r2KeyId ?: "",
-                onValueChange = { r2KeyId = it; vm.setR2AccessKeyId(it) },
-                label = { Text(Copy.R2_KEY_ID_LABEL) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            GlassField(
-                value = r2Secret ?: "",
-                onValueChange = { r2Secret = it; vm.setR2SecretAccessKey(it) },
-                label = { Text(Copy.R2_SECRET_LABEL) },
-                placeholder = { Text(Copy.R2_SECRET_HINT) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            GlassField(
-                value = r2Bucket ?: "",
-                onValueChange = { r2Bucket = it; vm.setR2Bucket(it) },
-                label = { Text(Copy.R2_BUCKET_LABEL) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            GlassField(
-                value = r2Prefix ?: "",
-                onValueChange = { r2Prefix = it; vm.setR2Prefix(it) },
-                label = { Text(Copy.R2_PREFIX_LABEL) },
-                placeholder = { Text(Copy.R2_PREFIX_HINT) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            com.meayu.fanfan.ui.common.GlassButton(
-                text = if (r2Uploading) Copy.R2_UPLOADING else Copy.R2_PICK_PHOTO,
-                onClick = { photoPicker.launch("image/*") },
-                enabled = !r2Uploading,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (r2PendingRetry != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = Copy.r2PendingText(r2PendingCount),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { vm.retryPending() }, enabled = !r2Uploading) {
-                        Text(Copy.R2_RETRY)
-                    }
-                    TextButton(onClick = { vm.abandonPending() }, enabled = !r2Uploading) {
-                        Text(Copy.R2_CANCEL_PENDING)
-                    }
-                }
-            }
-            }
-
-            Spacer(Modifier.height(20.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.DATA_TITLE)
 
             com.meayu.fanfan.ui.common.GlassButton(
@@ -590,6 +448,65 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = when (val s = updateState) {
+                    is SettingsViewModel.UpdateUiState.Checking -> Copy.UPDATE_CHECKING
+                    is SettingsViewModel.UpdateUiState.Downloading -> Copy.updateDownloadText(s.downloaded, s.total)
+                    is SettingsViewModel.UpdateUiState.UpToDate -> Copy.UPDATE_UP_TO_DATE
+                    is SettingsViewModel.UpdateUiState.Available -> Copy.updateFoundText(s.manifest.version)
+                    is SettingsViewModel.UpdateUiState.Ready -> Copy.updateFoundText(s.version)
+                    is SettingsViewModel.UpdateUiState.Failed -> s.message
+                    else -> ""
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (updateState is SettingsViewModel.UpdateUiState.Failed) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            val availableNotes = (updateState as? SettingsViewModel.UpdateUiState.Available)?.manifest?.notes
+            if (!availableNotes.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = availableNotes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            com.meayu.fanfan.ui.common.GlassButton(
+                text = when (updateState) {
+                    is SettingsViewModel.UpdateUiState.Checking -> Copy.UPDATE_CHECKING
+                    is SettingsViewModel.UpdateUiState.Downloading -> Copy.UPDATE_DOWNLOADING
+                    is SettingsViewModel.UpdateUiState.UpToDate -> Copy.UPDATE_UP_TO_DATE
+                    is SettingsViewModel.UpdateUiState.Available -> Copy.UPDATE_INSTALL
+                    is SettingsViewModel.UpdateUiState.Ready -> Copy.UPDATE_INSTALL
+                    else -> Copy.UPDATE_TITLE
+                },
+                onClick = {
+                    when (updateState) {
+                        is SettingsViewModel.UpdateUiState.Available -> vm.downloadAndInstallUpdate()
+                        is SettingsViewModel.UpdateUiState.Ready -> {
+                            updateNotice = true
+                            vm.installReadyUpdate()
+                        }
+                        else -> vm.checkForUpdate()
+                    }
+                },
+                enabled = updateState !is SettingsViewModel.UpdateUiState.Checking &&
+                    updateState !is SettingsViewModel.UpdateUiState.Downloading,
+                modifier = Modifier.fillMaxWidth(),
+                style = com.meayu.fanfan.ui.common.GlassButtonStyle.Neutral,
+            )
+            if (updateNotice) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = Copy.UPDATE_ADDITIONAL_NOTE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -611,21 +528,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
         )
     }
 
-    // >20MB 的照片：先确认再传（手机流量上传慢）
-    val largePhoto = r2PendingLarge
-    if (largePhoto != null) {
-        com.meayu.fanfan.ui.common.GlassDialog(
-            onDismissRequest = { vm.cancelLarge() },
-            title = { Text(Copy.R2_LARGE_TITLE) },
-            text = { Text(Copy.r2LargeText(R2Upload.formatBytes(largePhoto.size))) },
-            confirmButton = {
-                TextButton(onClick = { vm.confirmLargeAndUpload() }) { Text(Copy.R2_LARGE_OK) }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.cancelLarge() }) { Text(Copy.R2_LARGE_CANCEL) }
-            },
-        )
-    }
+
 }
 
 @Composable

@@ -7,8 +7,8 @@ import kotlin.random.Random
 
 class KitchenRecommendTest {
 
-    private fun dish(id: Long, name: String = "dish$id", chef: String = "both", lastCookedAt: Long? = null) = KitchenDish(
-        id = id, name = name, chef = chef, difficulty = 1, minutes = 0,
+    private fun dish(id: Long, name: String = "dish$id", lastCookedAt: Long? = null) = KitchenDish(
+        id = id, name = name, difficulty = 1, minutes = 0,
         ingredients = "", steps = "", sourceFoodId = null, lastCookedAt = lastCookedAt, cookedCount = 0, createdAt = 0L,
     )
 

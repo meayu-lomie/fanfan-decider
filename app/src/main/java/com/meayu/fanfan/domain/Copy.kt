@@ -3,7 +3,7 @@ package com.meayu.fanfan.domain
 import kotlin.random.Random
 
 /**
- * 文案库。第一人称口吻：说话的人是我（使用者本人），不再是送礼方对“TA”说话。
+ * 文案库。第一人称口吻：说话的人是我（使用者本人）。
  * ID 与句子见 docs/04 §5，改文案只改这里，不动逻辑。
  * 每日彩蛋已于 2026-11-03 移除：这里不再保留每日一句，首页也不再展示它。
  */
@@ -251,10 +251,6 @@ object Copy {
     // 小厨房
     const val KITCHEN_ADD_TITLE = "加一道会做的菜"
     const val KITCHEN_EDIT_TITLE = "改这道菜"
-    const val WHO_COOKS = "谁会做"
-    const val CHEF_ME = "我会"
-    const val CHEF_PARTNER = "对象会"
-    const val CHEF_BOTH = "两个都会"
     const val DIFFICULTY_TITLE = "难度"
     // 难度三档文案（0.9.7 起）：与价格档的「适中」同字不同义，各自具名，别互相引用。
     const val DIFFICULTY_EASY = "简单"
@@ -266,10 +262,8 @@ object Copy {
     const val DELETE_DISH_TITLE = "删除这道菜？"
     const val DELETE_DISH_TEXT = "从小厨房里移除，删了就找不回来了。"
     const val DISH_NAME_EMPTY = "先给这道菜起个名字吧"
-    const val KITCHEN_TITLE = "我们的小厨房"
-    const val KITCHEN_SUBTITLE = "只存我们会做的菜，不含外卖和店"
-    fun kitchenSummaryText(dishes: Int, cookedTotal: Int) = "我家小厨房：$dishes 道菜，共做过 $cookedTotal 次"
-    fun chefCountsText(me: Int, partner: Int, both: Int) = "我会 $me 道 · 对象会 $partner 道 · 两个都会 $both 道"
+    const val KITCHEN_TITLE = "小厨房"
+    const val KITCHEN_SUBTITLE = "只存我会做的菜，不含外卖和店"
     fun kitchenConclusionText(dishes: Int, cookedTotal: Int) = if (cookedTotal == 0) "小厨房有 $dishes 道菜，还没开过火" else "小厨房有 $dishes 道菜，已做过 $cookedTotal 次"
     fun topDishText(name: String, cookedCount: Int) = "拿手菜：$name（已做 $cookedCount 次）"
     const val COOK_TONIGHT = "今晚自己做"
@@ -284,7 +278,7 @@ object Copy {
     const val KITCHEN_SUGGEST_TITLE = "今晚抽一道"
     const val KITCHEN_SUGGEST_DESC = "菜还不多，让签筒帮你定一道会做的"
     const val KITCHEN_SUGGEST_ACTION = "抽一道"
-    const val KITCHEN_TABOO_HINT = "小厨房里的菜都撞上我俩的忌口了，换个忌口或加道菜吧"
+    const val KITCHEN_TABOO_HINT = "小厨房里的菜都撞上我的忌口了，换个忌口或加道菜吧"
     fun cookedTonightText(name: String) = "记下了，今晚就做$name"
 
     // 饭点推送（通知渠道与横幅）
@@ -302,8 +296,6 @@ object Copy {
     const val SPICY_MAX_LABEL = "辣度上限"
     const val BUDGET_MAX_LABEL = "预算上限"
     const val TABOO_TITLE = "忌口"
-    const val PARTNER_TABOO_TITLE = "对象的忌口"
-    const val PARTNER_TABOO_HINT = "做两人份时也会避开"
     const val RECOMMEND_TITLE = "推荐"
     const val AVOID_REPEAT_LABEL = "避免重复"
     fun avoidRepeatText(days: Int) = if (days == 0) "不排除" else "$days 天"
@@ -319,41 +311,29 @@ object Copy {
     fun lastBackupText(dateText: String) = "上次备份：$dateText"
     const val ABOUT_TITLE = "关于"
     fun versionText(name: String) = "版本 $name"
+    // 自动更新：默认全程离线，仅用户在设置里主动点「检查更新」才联网。
+    const val UPDATE_TITLE = "检查更新"
+    const val UPDATE_CHECKING = "正在检查…"
+    const val UPDATE_UP_TO_DATE = "已经是最新版本"
+    const val UPDATE_DOWNLOADING = "正在下载新版本…"
+    const val UPDATE_INSTALL = "安装新版本"
+    const val UPDATE_ADDITIONAL_NOTE = "装完新版本后，可再点一次「安装新版本」"
+    fun updateFoundText(version: String) = "发现新版本 $version，要现在更新吗？"
+    fun updateDownloadText(downloaded: Long, total: Long) = if (total > 0) {
+        "正在下载新版本… ${downloaded * 100 / total}%"
+    } else {
+        "正在下载新版本… $downloaded 字节"
+    }
+    const val UPDATE_OPEN_UNKNOWN_SOURCES = "先去允许安装未知应用"
+    const val UPDATE_FAILED = "检查更新失败，请稍后重试"
+    const val UPDATE_DOWNLOAD_FAILED = "下载失败，请稍后重试"
+    const val UPDATE_APK_MISSING = "安装包已丢失，请重新检查更新"
     const val BACKUP_NOTE = "明文 zip（含封面图），请妥善保存"
     const val IMPORT_TITLE = "导入备份？"
     const val IMPORT_TEXT = "会覆盖当前全部数据（含吃饭历史），这一步不可撤销。"
     const val PUSH_SCHEDULE_FAILED = "推送排班失败，开关已恢复原状态"
     const val PUSH_MEAL_FAILED = "推送排班失败，餐次选择已恢复原状态"
 
-    // 拍照同步（R2 上传，0.9.13）：第一人称；纯英文/技术内容（Account ID 等）保留原文。
-    const val PHOTO_SYNC_TITLE = "拍照同步"
-    const val PHOTO_SYNC_DESC = "手动上传照片，配置仅存本机"
-    const val R2_ACCOUNT_ID_LABEL = "Account ID"
-    const val R2_ACCOUNT_ID_HINT = "32 位十六进制"
-    const val R2_KEY_ID_LABEL = "Access Key ID"
-    const val R2_SECRET_LABEL = "Secret Access Key"
-    const val R2_SECRET_HINT = "仅存本机，不进备份"
-    const val R2_BUCKET_LABEL = "Bucket"
-    const val R2_PREFIX_LABEL = "前缀（以 / 结尾）"
-    const val R2_PREFIX_HINT = "fanfan/"
-    const val R2_PICK_PHOTO = "选择照片上传"
-    const val R2_EXPAND = "高级设置"
-    const val R2_COLLAPSE = "收起高级设置"
-    const val R2_UPLOADING = "正在上传…"
-    const val R2_UPLOADED = "上传完成"
-    const val R2_ALREADY_UPLOADED = "这张已经传过了"
-    const val R2_PENDING_TEXT_ONE = "还有 1 张待重传"
-    fun r2PendingText(count: Int) = if (count <= 1) R2_PENDING_TEXT_ONE else "还有 $count 张待重传"
-    const val R2_RETRY = "立即重传"
-    const val R2_CANCEL_PENDING = "放弃这张"
-    const val R2_FAILED = "传失败了，照片留着，下次打开 App 会再试"
-    const val R2_FILE_UNSUPPORTED = "这个格式传不过去（只支持 jpg、png、webp、gif、heic）"
-    const val R2_FILE_TOO_BIG = "这张超过 256MB，传不了"
-    const val R2_READ_FAILED = "这张图读不了，换一张试试？"
-    const val R2_LARGE_TITLE = "这张比较大"
-    fun r2LargeText(sizeText: String) = "这张约 $sizeText，手机流量上传会比较慢，确定传吗？"
-    const val R2_LARGE_OK = "继续传"
-    const val R2_LARGE_CANCEL = "算了"
     fun exportDoneText(foods: Int, records: Int, covers: Int) = "已导出 $foods 条食物、$records 条记录、$covers 张封面"
     const val UNKNOWN_ERROR = "未知错误"
     fun exportFailedText(detail: String) = "导出失败：$detail"
@@ -385,7 +365,7 @@ object Copy {
     fun historyConclusionText(days: Int, total: Int, topName: String?) =
         if (topName == null) "最近 $days 天吃了 $total 顿" else "最近 $days 天吃了 $total 顿 · 最常吃：$topName"
 
-    // 主题四套「与她的一天」+ 跟随系统（1.2.0 起，主题即明暗）
+    // 主题跟随系统（1.3.0 起主题即明暗）
     const val THEME_SYSTEM = "跟随系统"
 
     // 小组件与封面

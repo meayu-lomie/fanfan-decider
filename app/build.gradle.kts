@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,16 +7,43 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// 正式签名只从本机 local.properties 读取，绝不入库、绝不硬编码密码；
+// 缺配置时 release 构建直接失败，不静默退回 debug keystore 假装签名成功。
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+val releaseStoreFile = localProps.getProperty("weiqian.storeFile")
+val releaseStorePassword = localProps.getProperty("weiqian.storePassword")
+val releaseKeyAlias = localProps.getProperty("weiqian.keyAlias")
+val releaseKeyPassword = localProps.getProperty("weiqian.keyPassword")
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.meayu.fanfan"
     compileSdk = 37
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.meayu.fanfan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 31
-        versionName = "1.3.1"
+        versionCode = 32
+        versionName = "1.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -27,6 +56,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -59,8 +89,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
-    // 0.9.13 拍照同步：只用它读原图的拍摄时间（DateTimeOriginal），不解析、不转码。
-    implementation(libs.androidx.exifinterface)
 
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)

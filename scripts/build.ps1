@@ -4,7 +4,7 @@
     味签 · 一键打包脚本
 
 .DESCRIPTION
-    检查环境 → 跑单测 → 打 debug APK → 权限断言 → 复制到 dist/ 并输出摘要。
+    检查环境 → 跑单测 → 打 release APK → 权限断言 → 验签 → 复制到 dist/ 并输出摘要。
     可选 -Install 直接装到已连接的设备。
 
 .PARAMETER SkipTests
@@ -49,7 +49,7 @@ try {
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$apkPath = "app\build\outputs\apk\debug\app-debug.apk"
+$apkPath = "app\build\outputs\apk\release\app-release.apk"
 $sizeLimitMb = 15
 
 function Write-Step([string]$Message) { Write-Host "`n==> $Message" -ForegroundColor Cyan }
@@ -99,6 +99,9 @@ try {
     $apkanalyzer = Join-Path $sdkDir "cmdline-tools\latest\bin\apkanalyzer.bat"
     $adb = Join-Path $sdkDir "platform-tools\adb.exe"
     if (-not (Test-Path $apkanalyzer)) { Write-Warn "找不到 apkanalyzer，权限断言会跳过：$apkanalyzer" }
+    $apksigner = Join-Path $sdkDir "build-tools\36.0.0\apksigner.bat"
+    if (-not (Test-Path $apksigner)) { $apksigner = Join-Path $sdkDir "build-tools\36.0.0\apksigner" }
+    if (-not (Test-Path $apksigner)) { Write-Warn "找不到 apksigner，正式签名校验会跳过：$apksigner" }
 
     # ---------------------------------------------------------------- 代理
     if (-not $NoProxy) {
@@ -128,8 +131,8 @@ try {
     }
 
     # ---------------------------------------------------------------- 打包
-    Write-Step "打包 debug APK"
-    & .\gradlew.bat assembleDebug --console=plain
+    Write-Step "打包 release APK"
+    & .\gradlew.bat assembleRelease --console=plain
     if ($LASTEXITCODE -ne 0) { Fail "构建失败" }
     if (-not (Test-Path $apkPath)) { Fail "构建说成功了，但没找到产物：$apkPath" }
 
@@ -142,9 +145,9 @@ try {
             ForEach-Object { $_.Trim() }
     }
 
-    # 允许的权限只有三类：androidx.core 自动生成的 DYNAMIC、0.6 起用户批准的饭点推送 POST_NOTIFICATIONS、
-    # 0.9.13 起拍照同步要上传 R2 所需的 INTERNET（仍是用户主动开同步才用，不做任何后台联网）。
-    # 以前这里只放行 DYNAMIC，0.6 的 POST_NOTIFICATIONS 与 0.9.13 的 INTERNET 都会在断言步被误杀，
+    # 允许的权限只有：androidx.core 自动生成的 DYNAMIC、饭点推送 POST_NOTIFICATIONS、
+    # 手动检查更新的 INTERNET、检查更新装包用的 REQUEST_INSTALL_PACKAGES。
+    # 以前这里只放行 DYNAMIC，POST_NOTIFICATIONS 与 INTERNET 都会在断言步被误杀，
     # 表现是「打包脚本报错、dist/ 里找不到新 APK」。
     $allowed = @()
     $unexpected = @()
@@ -152,17 +155,18 @@ try {
         if ($perm -like "*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") { $allowed += $perm }
         elseif ($perm -eq "android.permission.POST_NOTIFICATIONS") { $allowed += $perm }
         elseif ($perm -eq "android.permission.INTERNET") { $allowed += $perm }
+        elseif ($perm -eq "android.permission.REQUEST_INSTALL_PACKAGES") { $allowed += $perm }
         else { $unexpected += $perm }
     }
     if ($unexpected.Count -gt 0) {
-        Fail ("出现了不该有的权限：" + ($unexpected -join ", ") + "`n    允许的只有自动生成的 DYNAMIC、饭点推送 POST_NOTIFICATIONS 与拍照同步的 INTERNET")
+        Fail ("出现了不该有的权限：" + ($unexpected -join ", ") + "`n    允许的只有自动生成的 DYNAMIC、饭点推送 POST_NOTIFICATIONS、手动检查更新的 INTERNET、检查更新的 REQUEST_INSTALL_PACKAGES")
     }
-    # 补 expected 存在性检查：误删 INTERNET/POST_NOTIFICATIONS 声明时也要 Fail，不能静默绿。
+    # 补 expected 存在性检查：误删声明时也要 Fail，不能静默绿。
     if (Test-Path $apkanalyzer) {
-        $expectedPresent = @("android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET")
+        $expectedPresent = @("android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES")
         foreach ($exp in $expectedPresent) {
             if ($exp -notin $permissions) {
-                Fail ("期待存在的权限缺失：" + $exp + "`n    三类允许权限（DYNAMIC / POST_NOTIFICATIONS / INTERNET）应都在，不能误删。")
+                Fail ("期待存在的权限缺失：" + $exp + "`n    四类允许权限（DYNAMIC / POST_NOTIFICATIONS / INTERNET / REQUEST_INSTALL_PACKAGES）应都在，不能误删。")
             }
         }
     }
@@ -170,9 +174,17 @@ try {
         # apkanalyzer 缺失时不能假装断言通过：明确标注未执行，让看摘要的人知道产物未经权限检查。
         Write-Warn "权限断言未执行：找不到 apkanalyzer，产物未经权限检查"
     } elseif ($allowed.Count -gt 0) {
-        Write-Ok "权限断言通过：只有 DYNAMIC / POST_NOTIFICATIONS / INTERNET（共 $($allowed.Count) 条）"
+        Write-Ok "权限断言通过：只有 DYNAMIC / POST_NOTIFICATIONS / INTERNET（检查更新）/ REQUEST_INSTALL_PACKAGES（共 $($allowed.Count) 条）"
     } else {
         Write-Ok "没有任何权限"
+    }
+
+    # ---------------------------------------------------------------- 验签
+    if (Test-Path $apksigner) {
+        Write-Step "正式签名校验"
+        & $apksigner verify --verbose --print-certs $apkPath 2>&1 | Out-String | Write-Host
+        if ($LASTEXITCODE -ne 0) { Fail "APK 签名校验失败，拒绝归档" }
+        Write-Ok "APK 使用正式签名且校验通过"
     }
 
     # ---------------------------------------------------------------- 归档
@@ -198,8 +210,8 @@ try {
 
     New-Item -ItemType Directory -Force -Path "dist" | Out-Null
     # 清掉同名前缀的旧包：归档后 dist/ 只保留本次的产物，避免传错版本。
-    Get-ChildItem "dist" -Filter "fanfan-decider-*.apk" -ErrorAction SilentlyContinue | Remove-Item -Force
-    $outputApk = Join-Path "dist" "fanfan-decider-$versionName-debug.apk"
+    Get-ChildItem "dist" -Filter "weiqian-*.apk" -ErrorAction SilentlyContinue | Remove-Item -Force
+    $outputApk = Join-Path "dist" "weiqian-$versionName.apk"
     Copy-Item $apkPath $outputApk -Force
     Write-Ok $outputApk
 

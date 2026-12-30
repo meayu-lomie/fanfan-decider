@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.meayu.fanfan.FanApp
 import com.meayu.fanfan.data.repo.KitchenRepository
 import com.meayu.fanfan.data.room.KitchenDish
-import com.meayu.fanfan.domain.KitchenChef
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +16,6 @@ import kotlinx.coroutines.launch
 data class KitchenDraft(
     val id: Long = 0,
     val name: String = "",
-    val chef: String = KitchenChef.BOTH,
     val difficulty: Int = 1,
     /** 分钟，0=未填；UI 里用空字符串表示未填，保存时转回 0。 */
     val minutesText: String = "",
@@ -53,7 +51,6 @@ class KitchenEditViewModel(app: Application) : AndroidViewModel(app) {
                 KitchenDraft(
                     id = dish.id,
                     name = dish.name,
-                    chef = dish.chef,
                     difficulty = dish.difficulty,
                     minutesText = if (dish.minutes > 0) dish.minutes.toString() else "",
                     ingredientsText = dish.ingredients,
@@ -67,7 +64,6 @@ class KitchenEditViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setName(value: String) = update { it.copy(name = value) }
-    fun setChef(value: String) = update { it.copy(chef = KitchenChef.normalize(value)) }
     fun setDifficulty(value: Int) = update { it.copy(difficulty = value.coerceIn(1, 3)) }
     fun setMinutesText(value: String) = update { it.copy(minutesText = value.filter { ch -> ch.isDigit() }) }
     fun setIngredientsText(value: String) = update { it.copy(ingredientsText = value) }
@@ -89,7 +85,6 @@ class KitchenEditViewModel(app: Application) : AndroidViewModel(app) {
                     KitchenDish(
                         id = d.id,
                         name = d.name.trim(),
-                        chef = KitchenChef.normalize(d.chef),
                         difficulty = d.difficulty.coerceIn(1, 3),
                         minutes = d.minutesText.toIntOrNull()?.coerceIn(0, 1440) ?: 0,
                         ingredients = d.ingredientsText.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n"),
