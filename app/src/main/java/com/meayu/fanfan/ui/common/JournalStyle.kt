@@ -184,7 +184,7 @@ fun JournalSectionTag(text: String, modifier: Modifier = Modifier) {
     val dark = journalDark()
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(journalKraft(dark))
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -216,10 +216,10 @@ fun StampActionButton(
             .widthIn(min = 76.dp)
             .heightIn(min = height)
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.55f }
-            .shadow(2.dp, RoundedCornerShape(6.dp), clip = false, ambientColor = com.meayu.fanfan.ui.theme.LocalAppColors.current.shadowTint, spotColor = com.meayu.fanfan.ui.theme.LocalAppColors.current.shadowTint)
-            .clip(RoundedCornerShape(6.dp))
+            .shadow(2.dp, RoundedCornerShape(2.dp), clip = false, ambientColor = com.meayu.fanfan.ui.theme.LocalAppColors.current.shadowTint, spotColor = com.meayu.fanfan.ui.theme.LocalAppColors.current.shadowTint)
+            .clip(RoundedCornerShape(2.dp))
             .background(bg)
-            .border(1.4.dp, if (danger) scheme.error else scheme.primary, RoundedCornerShape(6.dp))
+            .border(1.4.dp, if (danger) scheme.error else scheme.primary, RoundedCornerShape(2.dp))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -283,7 +283,7 @@ fun TicketActionButton(
             .widthIn(min = 76.dp)
             .heightIn(min = height)
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.5f }
-            .clip(RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(journalPaper(dark))
             .dashedBorderJournal(journalEdge(dark), radius = 5.dp)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)

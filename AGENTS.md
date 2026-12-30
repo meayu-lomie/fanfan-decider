@@ -28,17 +28,20 @@
 # local.properties 里写 sdk.dir，不进 git
 # Gradle 用项目 wrapper，本机另有 C:\Env\gradle-9.8.2 可应急
 
-# 日常出包走脚本：单测 + 打包 + 权限断言 + 归档一条龙
+# 日常出包走脚本：单测 + release 打包 + 权限断言 + apksigner 验签 + 归档一条龙
 .\scripts\build.ps1 [-SkipTests] [-Install] [-NoProxy]
+
+# 发布 APK 与更新清单到本仓 Release（weiqian-v<版本>）
+.\scripts\publish-apk.ps1 -Notes "本次更新说明"
 
 # 单独跑某一步
 $env:GRADLE_OPTS="-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890"
-.\gradlew.bat assembleDebug
+.\gradlew.bat assembleRelease
 .\gradlew.bat testDebugUnitTest
-.\gradlew.bat installDebug        # 需要设备/模拟器
+.\gradlew.bat installRelease     # 需要设备/模拟器
 
 # 权限断言（允许出现的是 DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION、饭点推送 POST_NOTIFICATIONS、检查更新 INTERNET、检查更新 REQUEST_INSTALL_PACKAGES）
-apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
+apkanalyzer manifest permissions app\build\outputs\apk\release\app-release.apk
 ```
 
 - **Java 不读 `HTTPS_PROXY`**：Gradle 走代理必须用 `GRADLE_OPTS` 的 `-Dhttps.proxyHost/Port`，
@@ -86,12 +89,11 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 
 ## 6. 交付纪律
 
-- 改完必须跑：`assembleDebug`（能编）+ `testDebugUnitTest`（引擎/契约有测试就必须绿）。
+- 改完必须跑：`testDebugUnitTest`（引擎/契约有测试就必须绿）+ `assembleRelease`（含权限断言与 `apksigner verify`）。
 - 动了 UI：装到模拟器截图看一眼再提交，别只凭编译通过就宣布完成。
 - 动了文档：检查交叉引用（`§` 指向的章节真的存在）。
-- 提交信息用中文，格式 `feat/fix/docs/test/chore: 一句话`，正文列要点。**不加任何 AI 署名**。
-- 不提交：`local.properties`、`build/`、`.gradle/`、`*.apk`。
-  **要提交**：`app/schemas/*.json`（Room 结构，写迁移的依据；1/2/3.json 均由 KSP 真实导出，禁止手写占位 hash）。
+- 提交与发版遵循 §9，正文列要点。**不加任何 AI 署名**。
+- 不提交清单见 §9；**要提交**：`app/schemas/*.json`（Room 结构，写迁移的依据；1/2/3/4.json 均由 KSP 真实导出，禁止手写占位 hash）。
 
 ## 7. 文档地图
 
@@ -138,4 +140,21 @@ apkanalyzer manifest permissions app\build\outputs\apk\debug\app-debug.apk
 - [x] 1.3.3 开源单人化（2026-12-30）：MIT 许可公开本仓；删除 Cloudflare R2 拍照同步（SigV4 / SecretCrypto / 待重传队列 / exifinterface）与情侣语义功能（「对象的忌口」、小厨房主厨三档筛选与轮换、统计分段），保留 Room/备份旧列兼容旧库与旧备份；文档与文案收敛为单人自用；更新清单与发布脚本指回本仓 Release；权限 4 条，136 条单测全绿。
 - [x] 1.3.3 对外命名统一为 weiqian（2026-12-30）：APK、更新清单、Release tag 与下载脚本全部改 `weiqian-*`（`weiqian-<ver>.apk` / `weiqian-latest.json` / `weiqian-v<ver>`），包名 `com.meayu.fanfan` 保持不变以保覆盖安装；136 条单测全绿。
 - [x] 1.3.3 正式 release 签名（2026-12-30）：新增自有 keystore（`~/.android/weiqian-release.keystore`，仅本机 `local.properties` 配置，不入库），`build.ps1` 切 `assembleRelease` + `apksigner verify`（v2/v3），APK 去掉 `-debug` 后缀为 `weiqian-<版本>.apk`；补 R8 保 Room/serialization 规则，4.6MB，136 条单测全绿。
+- [x] 1.3.3 设置页主题三选一与弹窗/提示修正（2026-12-30）：主题去掉两张预览卡改为「浅色 / 暗色 / 跟随系统」并列芯片；`GlassDialog` 改邮票票根语言（纸面 + 手撕胶带 + 撕票线 + 文楷标题 + 票根按钮），`GlassSnackbar` 改顶部贴纸便签（纸面实底 + 手撕胶带 + 柔棕描边，不压底栏）；更新失败统一走 `Copy.UPDATE_FAILED` 中文短句、异常只进 `Log.w`；136 条单测全绿，AVD 浅/深色截图验收。
+- [x] 1.3.3 圆角与弹窗按钮全站收敛（2026-12-30）：89 处 `RoundedCornerShape` 与 `AppShape` 五档统一为 2dp 手账纸角（`Capsule` 也从圆形退场），删除/封印/确认弹窗的 M3 `Button`/`TextButton` 全换 `StampActionButton`/`TicketActionButton`；136 条单测全绿，AVD 浅/深色截图验收。
+- [x] 1.3.3 设置项表现式改造（2026-12-30）：辣度上限/预算上限改分段纸票芯片，避免重复改票根刻度尺 + 邮戳拇指，4 处 M3 `Switch` 全换 2dp 纸票 `FanfanSwitch`；136 条单测全绿，AVD 浅/深色截图验收。
 - [ ] 装机验证并收反馈
+
+## 9. 提交与发版约定（2026-12-30 拍板）
+
+- **提交身份**：统一 GitHub noreply 邮箱 `220037273+meayu-lomie@users.noreply.github.com`，不改用私人邮箱。
+- **一次发版只提交一次**：先改 `app/build.gradle.kts` 里 `versionCode` / `versionName`（唯一版本事实源）→ 跑 `.\scripts\build.ps1` 确认单测、release 打包、权限断言、`apksigner verify` 全通过 → `git add -A && git commit` 把功能改动与版本号放进**同一条提交**（不再拆「功能提交 + chore(release) 版本号」两条）→ `git push origin main` → `.\scripts\publish-apk.ps1 -Notes "……"` 发布 `weiqian-<版本>.apk` 与 `weiqian-latest.json`。构建失败就不先提交，历史里不落半成品。
+- **提交信息格式**（Conventional Commits + Chris Beams 正文规则）：
+  `<type>(<scope>): <中文一句话摘要>（vX.Y.Z）`。
+  type 用 `feat` / `fix` / `docs` / `test` / `chore` / `refactor` / `perf`；纯版本发布用 `chore(release)`。
+  scope 写模块（`update` / `kitchen` / `foods` / `history` / `settings` / `theme` / `ui` / `backup` / `recommend` / `reminder` / `widget` / `build` / `release`）。
+  摘要写用户可感知的结果（≤50 字，句末不加句号），发版提交标题末尾带 `(vX.Y.Z)`。
+  正文空一行，用 `- ` 列要点（改了什么、为什么、副作用），每行 ≤72 列（中文约 30–40 字）；破坏兼容（存储/数据格式/旧升级路径）在末尾写 `BREAKING CHANGE: ……`。**严禁 `Co-Authored-By` 或任何 AI 署名**。
+  例：`feat(update): 新增手动检查更新与正式签名打包（v1.3.2）`。
+- **不入库**（见 `.gitignore`）：`local.properties`、`*.keystore`、`*.jks`、`.gradle/`、`build/`、`.kotlin/`、`dist/`、`*.apk`、`captures/`、`.idea/`、`*.iml`、`__pycache__/`、`.alma-snapshots/`、`.hermes/`。
+  **要入库**：`app/schemas/*.json`、签名 R8 规则 `app/proguard-rules.pro`、`docs/`、发布与构建脚本。

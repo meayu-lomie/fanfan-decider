@@ -70,6 +70,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.R
 import com.meayu.fanfan.data.room.Food
 import com.meayu.fanfan.domain.Copy
+import com.meayu.fanfan.ui.common.TicketActionButton
+import com.meayu.fanfan.ui.common.StampActionButton
 import com.meayu.fanfan.domain.FoodKind
 import com.meayu.fanfan.domain.MealBits
 import com.meayu.fanfan.domain.PriceLevel
@@ -269,19 +271,22 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             title = { Text(Copy.SEAL_CONFIRM_TITLE) },
             text = { Text(Copy.SEAL_CONFIRM_TEXT) },
             confirmButton = {
-                Button(
+                StampActionButton(
+                    text = Copy.SEAL_CONFIRM_OK,
                     onClick = {
                         sealTargetFood?.let(vm::sealFromCard)
                         sealTargetFood = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text(Copy.SEAL_CONFIRM_OK) }
+                    height = 44.dp,
+                    danger = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { sealTargetFood = null }) { Text(Copy.CANCEL) }
+                TicketActionButton(
+                    text = Copy.CANCEL,
+                    onClick = { sealTargetFood = null },
+                    height = 44.dp,
+                )
             },
         )
     }
@@ -292,10 +297,18 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), onAddFood: () -> Unit = {}, onBr
             title = { Text(Copy.SEAL_AFTER_NEVER_TITLE) },
             text = { Text(Copy.SEAL_AFTER_NEVER_TEXT) },
             confirmButton = {
-                TextButton(onClick = { vm.answerSeal(true) }) { Text(Copy.SEAL_CONFIRM_OK) }
+                StampActionButton(
+                    text = Copy.SEAL_CONFIRM_OK,
+                    onClick = { vm.answerSeal(true) },
+                    height = 44.dp,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { vm.answerSeal(false) }) { Text(Copy.CANCEL) }
+                TicketActionButton(
+                    text = Copy.CANCEL,
+                    onClick = { vm.answerSeal(false) },
+                    height = 44.dp,
+                )
             },
         )
     }
@@ -365,9 +378,9 @@ private fun ReminderTicketBanner(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(bg)
-            .border(1.dp, scheme.outline.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+            .border(1.dp, scheme.outline.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
             .padding(12.dp),
     ) {
         if (showBackup) {
@@ -415,8 +428,8 @@ private fun IdleHint(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, RoundedCornerShape(3.dp), clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint)
-            .clip(RoundedCornerShape(3.dp))
+            .shadow(2.dp, RoundedCornerShape(2.dp), clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint)
+            .clip(RoundedCornerShape(2.dp))
             .background(paperBgTicket()),
     ) {
         Column(
@@ -563,7 +576,7 @@ private fun TicketResultCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(148.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .reveal(pop, 2, motionEnabled),
                         category = food.category,
                         sampleTargetDp = 148.dp,
@@ -671,12 +684,12 @@ private fun TicketKraftTag(text: String, pink: Boolean, showFlame: Boolean = fal
     val dark = scheme.background.luminance() < 0.5f
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (pink) scheme.primaryContainer else (if (dark) JournalPaper.kraftDark else JournalPaper.kraftLight))
             .border(
                 1.dp,
                 if (pink) scheme.primary else (if (dark) JournalPaper.kraftLineDark else JournalPaper.kraftLineLight),
-                RoundedCornerShape(3.dp),
+                RoundedCornerShape(2.dp),
             )
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -699,7 +712,7 @@ private fun TakeoutTicketChip(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .heightIn(min = 44.dp, max = 44.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(scheme.surface)
             .dashedBox(lineCol)
             .clickable(role = Role.Button, onClick = onClick)
@@ -795,7 +808,7 @@ private fun ConfirmedTicketPanel(
                 FoodCoverImage(
                     coverUri = food.coverUri,
                     name = food.name,
-                    modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(6.dp)),
+                    modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(2.dp)),
                     category = food.category,
                     sampleTargetDp = 132.dp,
                 )
@@ -846,7 +859,7 @@ private fun RatingAction(
     tone: com.meayu.fanfan.ui.theme.RatingTone,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(2.dp)
     Box(
         modifier = Modifier
             .height(48.dp)

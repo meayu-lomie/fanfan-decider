@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -170,22 +169,21 @@ fun fanfanTypography(displayFontFamily: FontFamily): Typography = with(baseTypog
 }
 
 /**
- * 圆角体系（1.3.0 奶油手账）：
- * - 胶囊控件（按钮、芯片、搜索框、底栏）保持 Capsule；
- * - 卡片/容器圆角略圆润、像手账贴纸卡，嵌套元素 concentric（内圆角小一档）；
- * - 五档：sm 12 / md 18 / lg 24 / xl 28。
+ * 圆角体系（1.3.3 邮票文具手账）：
+ * 邮票齿形由 [com.meayu.fanfan.ui.common.StampShape] 负责；
+ * 纸票/贴纸/便签统一方形或圆角 2dp，拼贴手账不做大圆角卡片。
  */
 object AppShape {
-    /** 胶囊：按钮、芯片、搜索框、导航选中态。 */
-    val Capsule = CircleShape
-    /** 小圆角：封面缩略图、小标签、菜单项（嵌套在卡片内时 = 卡片圆角 − 内边距）。 */
-    val SM = 10.dp
-    /** 卡片默认圆角。 */
-    val MD = 10.dp
+    /** 邮票齿形以外的控件：按钮/芯片/搜索框/底栏用纸票直角或 2dp 微圆角，不再走胶囊。 */
+    val Capsule = RoundedCornerShape(2.dp)
+    /** 小圆角：封面缩略图、小标签、贴纸内页。 */
+    val SM = 2.dp
+    /** 卡片默认圆角：牛皮纸票、手账卡。 */
+    val MD = 2.dp
     /** 大容器/结果卡。 */
-    val LG = 12.dp
-    /** 对话框、底部弹层。 */
-    val XL = 28.dp
+    val LG = 2.dp
+    /** 对话框、底部弹层（邮票票根）。 */
+    val XL = 2.dp
 }
 
 /**
@@ -204,7 +202,7 @@ val FanfanShapes = Shapes(
  * 输入框统一圆角：胶囊（1.0.3 起按 Liquid Glass 控件规则）。M3 的 OutlinedTextField 默认只有 4dp
  * （容器 token 写死，不吃 MaterialTheme.shapes），所以每个输入框都得显式带上这个 shape。
  */
-val AppFieldShape = RoundedCornerShape(14.dp)
+val AppFieldShape = RoundedCornerShape(2.dp)
 
 /**
  * 动效时长与曲线（M3 Motion tokens）：

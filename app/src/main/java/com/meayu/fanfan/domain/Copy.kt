@@ -288,8 +288,8 @@ object Copy {
     // 设置
     const val APPEARANCE_TITLE = "外观"
     const val THEME_LABEL = "主题"
-    const val THEME_FOLLOW_SYSTEM = "跟随系统明暗"
-    const val THEME_FOLLOW_SYSTEM_DESC = "浅色用奶油手账，深色用可可夜"
+    const val THEME_LIGHT = "浅色"
+    const val THEME_DARK = "暗色"
     const val NICKNAME_TITLE = "我的称呼"
     const val NICKNAME_LABEL = "称呼"
     const val TASTE_TITLE = "口味偏好"

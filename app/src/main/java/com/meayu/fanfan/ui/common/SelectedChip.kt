@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,7 @@ fun SelectedChip(
     onClick: () -> Unit,
     label: String,
     neutral: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = journalDark()
@@ -51,12 +53,12 @@ fun SelectedChip(
     } else scheme.onSurface
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(bg)
-            .border(if (selected) 1.5.dp else 1.dp, borderCol, RoundedCornerShape(4.dp))
+            .border(if (selected) 1.5.dp else 1.dp, borderCol, RoundedCornerShape(2.dp))
             .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox, onClick = onClick)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

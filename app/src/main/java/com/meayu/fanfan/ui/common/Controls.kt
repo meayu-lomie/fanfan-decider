@@ -5,6 +5,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
@@ -22,8 +26,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,9 +84,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 自绘滑块（1.1.0 替换 M3 Slider）：
- * M3 默认拇指是一根贴边细竖线，满值时看起来像坏掉的进度条，刻度点也像断点。
- * 这里：8dp 圆角轨道 + 22dp 圆形拇指（白心 + 2dp 主色环）+ 可选刻度点，点击/横向拖动都能改值。
+ * 票根刻度尺（1.3.3 替换原细长滑杆）：牛皮纸条底 + 朱红已选段 + 每 3 格撕票竖刻度 +
+ * 主色邮戳拇指（纸色小点），点击/横向拖动都能改值，落在邮票文具手账的语汇里。
  */
 @Composable
 fun FanfanSlider(
@@ -101,6 +102,8 @@ fun FanfanSlider(
     var dragging by remember { mutableStateOf(false) }
     val thumbInsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
     val reduced = LocalReduceMotion.current
+    val paper = journalPaper(journalDark())
+    val edge = journalEdge(journalDark())
 
     fun snap(raw: Float): Float {
         val f = raw.coerceIn(0f, 1f)
@@ -149,59 +152,107 @@ fun FanfanSlider(
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val thumbR = 11.dp.toPx() * thumbScale
-            val start = 11.dp.toPx()
-            val end = size.width - 11.dp.toPx()
+            val thumbR = 12.dp.toPx() * thumbScale
+            val start = 12.dp.toPx()
+            val end = size.width - 12.dp.toPx()
             val usable = (end - start).coerceAtLeast(1f)
             val cy = size.height / 2f
-            val trackH = 8.dp.toPx()
+            val trackH = 6.dp.toPx()
             val thumbX = start + usable * fraction
-
-            drawRoundRect(
-                color = scheme.outlineVariant,
-                topLeft = Offset(start, cy - trackH / 2f),
-                size = Size(usable, trackH),
-                cornerRadius = CornerRadius(trackH / 2f),
+            // 票根刻度尺：牛皮纸条底 + 柔棕描边 + 朱红已选段
+            drawRect(
+                color = paper,
+                topLeft = Offset(start, cy - trackH / 2f - 1.dp.toPx()),
+                size = Size(usable, trackH + 2.dp.toPx()),
             )
-            drawRoundRect(
+            drawRect(
+                color = edge,
+                topLeft = Offset(start, cy - trackH / 2f - 1.dp.toPx()),
+                size = Size(usable, 1.dp.toPx()),
+            )
+            drawRect(
+                color = edge,
+                topLeft = Offset(start, cy + trackH / 2f),
+                size = Size(usable, 1.dp.toPx()),
+            )
+            drawRect(
                 color = if (enabled) scheme.primary else scheme.outline,
                 topLeft = Offset(start, cy - trackH / 2f),
                 size = Size(usable * fraction, trackH),
-                cornerRadius = CornerRadius(trackH / 2f),
             )
+            // 每 3 天一道撕票竖刻度（steps=13 即 0..14 天）
             if (steps > 0) {
                 val segments = steps + 1
                 for (i in 1..steps) {
+                    if (i % 3 != 0) continue
                     val x = start + usable * (i.toFloat() / segments)
-                    drawCircle(
-                        color = if (x <= thumbX) scheme.onPrimary else scheme.outline,
-                        radius = 1.6.dp.toPx(),
-                        center = Offset(x, cy),
+                    drawLine(
+                        color = if (x <= thumbX) scheme.onPrimary.copy(alpha = 0.75f) else edge,
+                        start = Offset(x, cy - 5.dp.toPx()),
+                        end = Offset(x, cy + 5.dp.toPx()),
+                        strokeWidth = 1.dp.toPx(),
                     )
                 }
             }
-            drawCircle(color = scheme.surface, radius = thumbR, center = Offset(thumbX, cy))
-            drawCircle(
-                color = if (enabled) scheme.primary else scheme.outline,
-                radius = thumbR - 1.dp.toPx(),
-                center = Offset(thumbX, cy),
-                style = Stroke(width = 2.dp.toPx()),
-            )
+            // 邮戳拇指：朱红实心圆 + 纸色小点 + 柔棕外圈
+            drawCircle(color = edge, radius = thumbR + 1.dp.toPx(), center = Offset(thumbX, cy))
+            drawCircle(color = if (enabled) scheme.primary else scheme.outline, radius = thumbR, center = Offset(thumbX, cy))
+            drawCircle(color = paper, radius = 3.dp.toPx(), center = Offset(thumbX, cy))
         }
     }
 }
 
-/** 开关统一配色：开 = 主色轨 + 白点；关 = 浅底轨 + 可见描边（不再像禁用）。
- *  滑块固定白色：浅色主题的 onPrimary 是深字，拿它当滑块会在主色轨上看不见。 */
+/**
+ * 邮票文具手账开关（1.3.3 替换 M3 胶囊 Switch）：
+ * 2dp 纸角方票轨 + 2dp 方形纸票拇指；开 = 朱红票底 + 纸色小戳，关 = 纸底 + 柔棕描边。
+ * 触控靶心 ≥44dp，右侧文字用「开 / 关」直接可读，不靠颜色猜状态。
+ */
 @Composable
-fun fanfanSwitchColors() = SwitchDefaults.colors(
-    checkedThumbColor = Color.White,
-    checkedTrackColor = MaterialTheme.colorScheme.primary,
-    checkedBorderColor = MaterialTheme.colorScheme.primary,
-    uncheckedThumbColor = MaterialTheme.colorScheme.surface,
-    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-)
+fun FanfanSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = journalDark()
+    val paper = journalPaper(dark)
+    val edge = journalEdge(dark)
+    val shape = RoundedCornerShape(2.dp)
+    val trackW = 52.dp
+    val trackH = 30.dp
+    val thumbSize = 22.dp
+    val pad = 4.dp
+    Box(
+        modifier = modifier
+            .size(width = trackW, height = 44.dp)
+            .clickable(enabled = enabled, role = Role.Switch, onClick = { onCheckedChange(!checked) }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = trackW, height = trackH)
+                .clip(shape)
+                .background(if (checked) scheme.primary else paper)
+                .border(1.2.dp, if (checked) scheme.primary else edge, shape),
+        ) {
+            val offsetX = if (checked) trackW - thumbSize - pad else pad
+            Box(
+                modifier = Modifier
+                    .offset(x = offsetX, y = pad)
+                    .size(thumbSize)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (checked) paper else scheme.surface)
+                    .border(1.dp, edge, RoundedCornerShape(2.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (checked) {
+                    Box(Modifier.size(6.dp).background(scheme.primary, RoundedCornerShape(2.dp)))
+                }
+            }
+        }
+    }
+}
 
 /** 页面标题：主标题（展示字）+ 可选副标题，各页顶部统一入口。 */
 @Composable
@@ -293,9 +344,9 @@ private fun BambooShakeHero(
 fun SliderValueBadge(text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(journalKraft(journalDark()))
-            .border(1.dp, journalEdge(journalDark()), RoundedCornerShape(4.dp))
+            .border(1.dp, journalEdge(journalDark()), RoundedCornerShape(2.dp))
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Text(

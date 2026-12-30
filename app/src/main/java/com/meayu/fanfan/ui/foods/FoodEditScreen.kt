@@ -1,6 +1,8 @@
 package com.meayu.fanfan.ui.foods
 
 import com.meayu.fanfan.domain.Copy
+import com.meayu.fanfan.ui.common.TicketActionButton
+import com.meayu.fanfan.ui.common.StampActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.meayu.fanfan.ui.common.FanfanSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,7 +68,6 @@ import com.meayu.fanfan.ui.common.GlassTopBar
 import com.meayu.fanfan.ui.common.SectionLabel
 import com.meayu.fanfan.ui.common.SelectedChip
 import com.meayu.fanfan.ui.common.SliderValueBadge
-import com.meayu.fanfan.ui.common.fanfanSwitchColors
 import com.meayu.fanfan.ui.common.glassBackdropSource
 import com.meayu.fanfan.ui.common.rememberGlassBackdrop
 import com.meayu.fanfan.ui.common.showFeedbackSnackbar
@@ -305,10 +306,9 @@ fun FoodEditScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(Copy.FAVORITE, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        Switch(
+                        FanfanSwitch(
                             checked = draft.isFavorite,
                             onCheckedChange = { vm.toggleFavorite() },
-                            colors = fanfanSwitchColors(),
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -324,10 +324,9 @@ fun FoodEditScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(
+                        FanfanSwitch(
                             checked = draft.isBlocked,
                             onCheckedChange = { vm.toggleBlocked() },
-                            colors = fanfanSwitchColors(),
                         )
                     }
                 }
@@ -362,19 +361,22 @@ fun FoodEditScreen(
                 )
             },
             confirmButton = {
-                Button(
+                StampActionButton(
+                    text = Copy.DELETE,
                     onClick = {
                         confirmDelete = false
                         vm.delete()
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text(Copy.DELETE) }
+                    height = 44.dp,
+                    danger = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(Copy.CANCEL) }
+                TicketActionButton(
+                    text = Copy.CANCEL,
+                    onClick = { confirmDelete = false },
+                    height = 44.dp,
+                )
             },
         )
     }

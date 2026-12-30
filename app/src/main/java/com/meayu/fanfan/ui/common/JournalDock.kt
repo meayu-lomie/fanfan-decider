@@ -84,12 +84,12 @@ fun JournalBookmarkBar(
                     modifier = Modifier
                         .weight(1f)
                         .height(h)
-                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(if (selected) selBg else unselBg)
                         .border(
                             width = if (selected) 1.5.dp else 1.dp,
                             color = if (selected) scheme.primary else borderCol,
-                            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                            shape = RoundedCornerShape(2.dp),
                         )
                         .clickable(interactionSource = interaction, indication = null, role = Role.Tab) { onSelect(route) }
                         .padding(bottom = 8.dp),

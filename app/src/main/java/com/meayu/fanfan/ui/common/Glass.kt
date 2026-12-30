@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -191,20 +193,47 @@ fun glassPopupRim(): Color {
     return palette.outline.copy(alpha = if (dark) 0.70f else 0.55f)
 }
 
-/** 轻反馈提示条：奶油纸实底胶囊 + 柔棕描边 + 柔棕轻投影，主色撤销。 */
+/** 顶部贴纸便签提示条：纸面实底 + 手撕胶带 + 柔棕描边 + 轻投影，主色撤销；深浅两档保证文字可读。 */
 @Composable
 fun GlassSnackbar(snackbarData: SnackbarData) {
     val scheme = MaterialTheme.colorScheme
-    Snackbar(
-        snackbarData = snackbarData,
+    val dark = journalDark()
+    val shape = RoundedCornerShape(2.dp)
+    Box(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .glass(shape = RoundedCornerShape(6.dp), tier = GlassTier.L1, shadowElevation = 3.dp),
-        shape = RoundedCornerShape(6.dp),
-        containerColor = Color.Transparent,
-        contentColor = scheme.onSurface,
-        actionColor = scheme.primary,
-    )
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.2.dp, journalEdge(dark), shape)
+                .shadow(4.dp, shape, clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint)
+                .clip(shape)
+                .background(journalPaper(dark))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = snackbarData.visuals.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            snackbarData.visuals.actionLabel?.let { label ->
+                TextButton(onClick = { snackbarData.performAction() }) {
+                    Text(text = label, color = scheme.primary)
+                }
+            }
+        }
+        PaperTapeStrip(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 16.dp, top = 1.dp),
+            width = 50.dp,
+            angle = -12f,
+        )
+    }
 }
 
 /** 主操作按钮：实心主色胶囊 + 柔棕轻投影。 */
@@ -301,7 +330,7 @@ fun GlassField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        shape = RoundedCornerShape(5.dp),
+        shape = RoundedCornerShape(2.dp),
         label = label,
         placeholder = placeholder,
         leadingIcon = leadingIcon,
@@ -513,7 +542,7 @@ private fun GlassScrim(visible: Boolean, onDismiss: () -> Unit) {
     )
 }
 
-/** 纸面贴纸对话框（签名与 GlassDialog 一致，内部实色纸面，不做窗口模糊）。 */
+/** 邮票票根对话框：实色纸面 + 手撕胶带 + 文楷标题 + 虚线撕票线 + 邮票按钮。 */
 @Composable
 fun GlassDialog(
     onDismissRequest: () -> Unit,
@@ -543,8 +572,10 @@ fun GlassDialog(
                 contentAlignment = Alignment.Center,
             ) {
                 val dlgScheme = MaterialTheme.colorScheme
+                val dark = journalDark()
+                val shape = RoundedCornerShape(2.dp)
                 CompositionLocalProvider(LocalContentColor provides dlgScheme.onSurface) {
-                    Column(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
@@ -553,25 +584,47 @@ fun GlassDialog(
                                 scaleX = s
                                 scaleY = s
                             }
-                            .glass(
-                                shape = RoundedCornerShape(10.dp),
-                                tier = GlassTier.L2,
-                                shadowElevation = 8.dp,
-                            )
-                            .padding(horizontal = 20.dp, vertical = 20.dp),
+                            .shadow(6.dp, shape, clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint),
                     ) {
-                        ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
-                        Spacer(Modifier.height(12.dp))
-                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
-                        Spacer(Modifier.height(20.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(journalPaper(dark))
+                                .border(1.4.dp, journalEdge(dark), shape)
+                                .padding(horizontal = 20.dp, vertical = 20.dp),
                         ) {
-                            if (dismissButton != null) dismissButton()
-                            confirmButton()
+                            ProvideTextStyle(
+                                MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = com.meayu.fanfan.ui.theme.FanfanFonts.Display,
+                                ),
+                            ) { title() }
+                            Spacer(Modifier.height(12.dp))
+                            ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
+                            Spacer(Modifier.height(18.dp))
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(journalEdge(dark).copy(alpha = 0.7f)),
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (dismissButton != null) dismissButton()
+                                confirmButton()
+                            }
                         }
+                        PaperTapeStrip(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 12.dp, top = 1.dp),
+                            width = 58.dp,
+                            angle = -12f,
+                        )
                     }
                 }
             }
@@ -579,7 +632,6 @@ fun GlassDialog(
     }
 }
 
-/** 纸面底部弹层（签名不变，实色纸面 + 柔棕描边 + 暖可可遮罩）。 */
 @Composable
 fun GlassSheet(
     onDismissRequest: () -> Unit,
@@ -620,7 +672,7 @@ fun GlassSheet(
                                 translationY = (1f - progress) * 40.dp.toPx()
                             }
                             .glass(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(2.dp),
                                 tier = GlassTier.L2,
                                 shadowElevation = 8.dp,
                             )
@@ -673,9 +725,9 @@ private fun SheetAction(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(tint)
-            .border(1.dp, outline, RoundedCornerShape(6.dp))
+            .border(1.dp, outline, RoundedCornerShape(2.dp))
             .clickable(
                 interactionSource = interaction,
                 indication = null,

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -224,12 +225,12 @@ fun FanfanRoot() {
     }
     }
     }
-    // 提示条浮在玻璃底栏上方，避免被底栏盖住
+    // 贴纸提示条落在页面顶部，避开底部书签栏，也不压主 CTA
     SnackbarHost(
         hostState = snackbar,
         modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = if (showBottomBar) dockInset + navBottom + 8.dp else 8.dp),
+            .align(Alignment.TopCenter)
+            .statusBarsPadding(),
     ) { snackbarData -> GlassSnackbar(snackbarData) }
     if (showBottomBar) {
         com.meayu.fanfan.ui.common.JournalBookmarkBar(

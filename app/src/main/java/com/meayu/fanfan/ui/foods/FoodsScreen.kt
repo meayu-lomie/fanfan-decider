@@ -162,9 +162,9 @@ fun FoodsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(journalKraft(journalDark()))
-                            .border(1.dp, journalEdge(journalDark()), RoundedCornerShape(4.dp))
+                            .border(1.dp, journalEdge(journalDark()), RoundedCornerShape(2.dp))
                             .clickable { categoryMenuExpanded = true }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -191,7 +191,7 @@ fun FoodsScreen(
                     DropdownMenu(
                         expanded = categoryMenuExpanded,
                         onDismissRequest = { categoryMenuExpanded = false },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(2.dp),
                         containerColor = com.meayu.fanfan.ui.common.glassPopupTint(),
                         border = androidx.compose.foundation.BorderStroke(1.dp, com.meayu.fanfan.ui.common.glassPopupRim()),
                     ) {
@@ -330,9 +330,9 @@ private fun IndexBookmarkTab(selected: Boolean, onClick: () -> Unit, label: Stri
         modifier = Modifier
             .height(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (selected) journalPaper(dark) else journalKraft(dark))
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else journalEdge(dark), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else journalEdge(dark), RoundedCornerShape(2.dp))
             .clickable(interactionSource = interaction, indication = null) { onClick() }
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -367,10 +367,10 @@ private fun FoodIndexCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(2.dp, RoundedCornerShape(6.dp), clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint)
-                .clip(RoundedCornerShape(6.dp))
+                .shadow(2.dp, RoundedCornerShape(2.dp), clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint)
+                .clip(RoundedCornerShape(2.dp))
                 .background(journalPaper(dark))
-                .border(1.dp, journalEdge(dark), RoundedCornerShape(6.dp))
+                .border(1.dp, journalEdge(dark), RoundedCornerShape(2.dp))
                 .clickable { onEdit() },
         ) {
             Row(
@@ -383,9 +383,9 @@ private fun FoodIndexCard(
                 Column(
                     modifier = Modifier
                         .width(34.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(journalKraft(dark))
-                        .border(1.dp, journalEdge(dark), RoundedCornerShape(3.dp))
+                        .border(1.dp, journalEdge(dark), RoundedCornerShape(2.dp))
                         .padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -401,7 +401,7 @@ private fun FoodIndexCard(
                 FoodCoverImage(
                     coverUri = food.coverUri,
                     name = food.name,
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).border(1.dp, journalEdge(dark), RoundedCornerShape(5.dp)),
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(2.dp)).border(1.dp, journalEdge(dark), RoundedCornerShape(2.dp)),
                     category = food.category,
                     sampleTargetDp = 48.dp,
                 )
@@ -466,7 +466,7 @@ private fun MetaKraftTag(text: String, secondary: Boolean = false) {
         color = if (secondary) scheme.onSecondaryContainer else scheme.onSurface,
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (secondary) scheme.secondaryContainer else journalKraft(journalDark()))
             .padding(horizontal = 5.dp, vertical = 2.dp),
     )

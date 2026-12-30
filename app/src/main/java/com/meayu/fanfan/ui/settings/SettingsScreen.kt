@@ -32,7 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.meayu.fanfan.ui.common.FanfanSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,9 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meayu.fanfan.domain.PriceLevel
-import com.meayu.fanfan.ui.theme.THEME_ORDER
 import com.meayu.fanfan.ui.theme.ThemeColor
-import com.meayu.fanfan.ui.theme.ThemeMeta
 import com.meayu.fanfan.domain.SpicyLevel
 import android.Manifest
 import android.content.Intent
@@ -70,6 +68,7 @@ import androidx.compose.runtime.setValue
 import com.meayu.fanfan.ui.theme.AppShape
 import com.meayu.fanfan.ui.common.SelectedChip
 import com.meayu.fanfan.ui.common.GlassField
+import com.meayu.fanfan.ui.common.TicketActionButton
 import com.meayu.fanfan.ui.common.SliderValueBadge
 import com.meayu.fanfan.ui.common.scrollEdgeFade
 
@@ -153,44 +152,25 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(10.dp))
-            // 两张主题卡并排：奶油手账（亮）与可可夜（暗），用各自纸面/主色/贴纸边画迷你手账卡预览
-            val followSystem = ThemeColor.fromId(settings.theme) == ThemeColor.AUTO
-            THEME_ORDER.chunked(2).forEach { rowThemes ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    rowThemes.forEach { meta ->
-                        ThemeCard(
-                            meta = meta,
-                            selected = !followSystem && ThemeColor.fromId(settings.theme) == meta.color,
-                            onClick = { vm.setTheme(meta.color.id) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
+            // 三选一：浅色 / 暗色 / 跟随系统，统一为选中芯片，不再画主题预览卡
+            val currentTheme = ThemeColor.fromId(settings.theme)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = Copy.THEME_FOLLOW_SYSTEM,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = Copy.THEME_FOLLOW_SYSTEM_DESC,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                val options = listOf(
+                    ThemeColor.CREAM to Copy.THEME_LIGHT,
+                    ThemeColor.CREAM_DARK to Copy.THEME_DARK,
+                    ThemeColor.AUTO to Copy.THEME_SYSTEM,
+                )
+                options.forEach { (color, label) ->
+                    SelectedChip(
+                        selected = currentTheme == color,
+                        onClick = { vm.setTheme(color.id) },
+                        label = label,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                Switch(
-                    checked = followSystem,
-                    onCheckedChange = { on -> if (on) vm.setTheme(ThemeColor.AUTO.id) },
-                    colors = com.meayu.fanfan.ui.common.fanfanSwitchColors(),
-                )
             }
 
             Spacer(Modifier.height(20.dp))
@@ -211,37 +191,44 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
             SectionTitle(Copy.TASTE_TITLE)
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = Copy.SPICY_MAX_LABEL,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                SliderValueBadge(SpicyLevel.label(settings.maxSpicy))
-            }
-            com.meayu.fanfan.ui.common.FanfanSlider(
-                value = settings.maxSpicy.toFloat(),
-                onValueChange = { vm.setMaxSpicy(it.toInt()) },
-                valueRange = 0f..3f,
-                steps = 2,
-                modifier = Modifier.semantics { contentDescription = Copy.SPICY_MAX_LABEL + "：" + SpicyLevel.label(settings.maxSpicy) },
+            Text(
+                text = Copy.SPICY_MAX_LABEL,
+                style = MaterialTheme.typography.bodyLarge,
             )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(0, 1, 2, 3).forEach { level ->
+                    SelectedChip(
+                        selected = settings.maxSpicy == level,
+                        onClick = { vm.setMaxSpicy(level) },
+                        label = SpicyLevel.label(level),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = Copy.BUDGET_MAX_LABEL,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                SliderValueBadge(PriceLevel.label(settings.maxPrice))
-            }
-            com.meayu.fanfan.ui.common.FanfanSlider(
-                value = settings.maxPrice.toFloat(),
-                onValueChange = { vm.setMaxPrice(it.toInt()) },
-                valueRange = 1f..3f,
-                steps = 1,
-                modifier = Modifier.semantics { contentDescription = Copy.BUDGET_MAX_LABEL + "：" + PriceLevel.label(settings.maxPrice) },
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = Copy.BUDGET_MAX_LABEL,
+                style = MaterialTheme.typography.bodyLarge,
             )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(1, 2, 3).forEach { level ->
+                    SelectedChip(
+                        selected = settings.maxPrice == level,
+                        onClick = { vm.setMaxPrice(level) },
+                        label = PriceLevel.label(level),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
 
             Spacer(Modifier.height(4.dp))
             Text(text = Copy.TABOO_TITLE, style = MaterialTheme.typography.bodyLarge)
@@ -309,10 +296,9 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
-                Switch(
+                FanfanSwitch(
                     checked = settings.rememberCrossDay,
                     onCheckedChange = { vm.setRememberCrossDay(it) },
-                    colors = com.meayu.fanfan.ui.common.fanfanSwitchColors(),
                 )
             }
 
@@ -329,7 +315,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
-                Switch(
+                FanfanSwitch(
                     checked = settings.pushEnabled,
                     onCheckedChange = { on ->
                         if (!on) {
@@ -343,7 +329,6 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                             pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     },
-                    colors = com.meayu.fanfan.ui.common.fanfanSwitchColors(),
                 )
             }
             if (settings.pushEnabled) {
@@ -536,107 +521,4 @@ private fun SectionTitle(text: String) {
     Spacer(Modifier.height(8.dp))
     com.meayu.fanfan.ui.common.SectionLabel(text)
     Spacer(Modifier.height(6.dp))
-}
-
-
-/**
- * 主题卡（邮票文具手账预览）：一本迷你摊开的小活页手账（左书脊装订环 + 方格页 + 小票根贴纸），
- * 选中 = 1.5dp 主色描边 + 右上角小印章圆点。
- */
-@Composable
-private fun ThemeCard(
-    meta: ThemeMeta,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = com.meayu.fanfan.ui.theme.fanfanPalette(meta.color)
-    val outline = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Column(
-        modifier = modifier
-            .clip(cardShape)
-            .background(palette.background)
-            .border(
-                androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, outline),
-                cardShape,
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(11.dp),
-    ) {
-        // 迷你摊开手账
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                // 左页
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(58.dp)
-                        .background(palette.cardTint, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))
-                        .border(1.dp, palette.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))
-                        .padding(7.dp),
-                ) {
-                    Box(
-                        Modifier
-                            .width(20.dp)
-                            .height(24.dp)
-                            .background(palette.primaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
-                            .border(1.5.dp, palette.primary, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
-                    )
-                }
-                // 右页
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(58.dp)
-                        .background(palette.surface, androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .border(1.dp, palette.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .padding(7.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.fillMaxWidth(0.85f).height(6.dp).background(palette.primary))
-                        Box(Modifier.fillMaxWidth(0.55f).height(4.dp).background(palette.outline))
-                    }
-                }
-            }
-            // 书脊装订环（5 个圆环压在中间缝上）
-            Column(
-                modifier = Modifier.height(52.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                repeat(4) {
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .background(palette.background, CircleShape)
-                            .border(1.4.dp, palette.outline, CircleShape),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = meta.label,
-                fontFamily = com.meayu.fanfan.ui.theme.FanfanFonts.Display,
-                fontSize = 19.sp,
-                color = palette.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected) {
-                Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-            }
-        }
-        Text(
-            text = meta.desc,
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.onSurfaceVariant,
-        )
-    }
 }

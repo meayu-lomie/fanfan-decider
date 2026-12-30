@@ -345,10 +345,10 @@ fun KraftFilterStrip(filters: com.meayu.fanfan.domain.FilterSelection, onToggle:
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(2.dp, RoundedCornerShape(4.dp), clip = false, ambientColor = shadowTint(), spotColor = shadowTint())
-                .clip(RoundedCornerShape(4.dp))
+                .shadow(2.dp, RoundedCornerShape(2.dp), clip = false, ambientColor = shadowTint(), spotColor = shadowTint())
+                .clip(RoundedCornerShape(2.dp))
                 .background(kraftBg)
-                .border(1.dp, kraftLine, RoundedCornerShape(4.dp))
+                .border(1.dp, kraftLine, RoundedCornerShape(2.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Text(
@@ -368,7 +368,7 @@ fun KraftFilterStrip(filters: com.meayu.fanfan.domain.FilterSelection, onToggle:
                 Box(
                     modifier = Modifier
                         .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .clickable { onToggle(FilterChipType.ANY) }
                         .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center,
@@ -407,12 +407,12 @@ private fun KraftFilterChip(selected: Boolean, onClick: () -> Unit, label: Strin
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(2.dp))
                 .background(chipBg)
                 .border(
                     width = if (selected) 2.dp else 1.dp,
                     color = if (selected) scheme.primary else (if (isJournalDark()) JournalPaper.kraftLineDark else JournalPaper.kraftLineLight),
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(2.dp),
                 )
                 .padding(horizontal = 5.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
@@ -489,7 +489,7 @@ fun StampCollageHero(modifier: Modifier = Modifier) {
                     .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 0.dp)
                     .fillMaxWidth()
                     .height(172.dp)
-                    .border(1.dp, dashColor.copy(alpha = 0.7f), RoundedCornerShape(1.dp))
+                    .border(1.dp, dashColor.copy(alpha = 0.7f), RoundedCornerShape(2.dp))
                     .drawBehind {
                         val p = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
                         drawRect(color = dashColor, style = Stroke(width = 2.2f, pathEffect = p))
@@ -569,10 +569,10 @@ fun StampPrimaryButton(
     Box(
         modifier = modifier
             .height(height)
-            .shadow(3.dp, RoundedCornerShape(6.dp), clip = false, ambientColor = shadowTint(), spotColor = shadowTint())
-            .clip(RoundedCornerShape(6.dp))
+            .shadow(3.dp, RoundedCornerShape(2.dp), clip = false, ambientColor = shadowTint(), spotColor = shadowTint())
+            .clip(RoundedCornerShape(2.dp))
             .background(if (enabled) scheme.primary else scheme.outline)
-            .border(1.5.dp, scheme.primary, RoundedCornerShape(6.dp))
+            .border(1.5.dp, scheme.primary, RoundedCornerShape(2.dp))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .drawBehind {
                 val inset = 5.dp.toPx()
@@ -613,7 +613,7 @@ fun TicketOutlineButton(
     Box(
         modifier = modifier
             .heightIn(min = height, max = height)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(paperTicketColor(isJournalDark()))
             .drawBehind {
                 val p = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
@@ -640,9 +640,9 @@ private fun KraftTag(text: String, pink: Boolean = false) {
     val dark = isJournalDark()
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (pink) scheme.primaryContainer else (if (dark) JournalPaper.kraftDark else JournalPaper.kraftLight))
-            .border(1.dp, if (pink) scheme.primary else (if (dark) JournalPaper.kraftLineDark else JournalPaper.kraftLineLight), RoundedCornerShape(4.dp))
+            .border(1.dp, if (pink) scheme.primary else (if (dark) JournalPaper.kraftLineDark else JournalPaper.kraftLineLight), RoundedCornerShape(2.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Text(

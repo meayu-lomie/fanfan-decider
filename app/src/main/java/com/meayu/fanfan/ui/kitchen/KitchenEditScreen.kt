@@ -3,6 +3,8 @@ package com.meayu.fanfan.ui.kitchen
 import com.meayu.fanfan.ui.common.showFeedbackSnackbar
 
 import com.meayu.fanfan.domain.Copy
+import com.meayu.fanfan.ui.common.TicketActionButton
+import com.meayu.fanfan.ui.common.StampActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -158,19 +160,22 @@ fun KitchenEditScreen(
             title = { Text(Copy.DELETE_DISH_TITLE) },
             text = { Text(Copy.DELETE_DISH_TEXT) },
             confirmButton = {
-                Button(
+                StampActionButton(
+                    text = Copy.DELETE,
                     onClick = {
                         confirmDelete = false
                         vm.delete()
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text(Copy.DELETE) }
+                    height = 44.dp,
+                    danger = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(Copy.CANCEL) }
+                TicketActionButton(
+                    text = Copy.CANCEL,
+                    onClick = { confirmDelete = false },
+                    height = 44.dp,
+                )
             },
         )
     }

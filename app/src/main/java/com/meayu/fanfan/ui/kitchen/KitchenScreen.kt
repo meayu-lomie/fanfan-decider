@@ -122,9 +122,9 @@ fun KitchenScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(journalKraft(journalDark()))
-                            .border(1.dp, journalEdge(journalDark()), RoundedCornerShape(5.dp))
+                            .border(1.dp, journalEdge(journalDark()), RoundedCornerShape(2.dp))
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         Text(
@@ -260,10 +260,10 @@ private fun PickedRecipeCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(4.dp, RoundedCornerShape(4.dp), clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint)
-                .clip(RoundedCornerShape(4.dp))
+                .shadow(4.dp, RoundedCornerShape(2.dp), clip = false, ambientColor = LocalAppColors.current.shadowTint, spotColor = LocalAppColors.current.shadowTint)
+                .clip(RoundedCornerShape(2.dp))
                 .background(journalPaper(dark))
-                .border(1.2.dp, journalEdge(dark), RoundedCornerShape(4.dp))
+                .border(1.2.dp, journalEdge(dark), RoundedCornerShape(2.dp))
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         ) {
             Text(
@@ -287,7 +287,7 @@ private fun PickedRecipeCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(journalKraft(dark))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
@@ -325,10 +325,10 @@ private fun RecipeBoxRow(dish: KitchenDish, onEdit: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(1.5.dp, RoundedCornerShape(5.dp), clip = false)
-            .clip(RoundedCornerShape(5.dp))
+            .shadow(1.5.dp, RoundedCornerShape(2.dp), clip = false)
+            .clip(RoundedCornerShape(2.dp))
             .background(journalPaper(dark))
-            .border(1.dp, journalEdge(dark), RoundedCornerShape(5.dp))
+            .border(1.dp, journalEdge(dark), RoundedCornerShape(2.dp))
             .clickable { onEdit() }
             .height(76.dp),
         verticalAlignment = Alignment.CenterVertically,

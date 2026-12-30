@@ -278,7 +278,7 @@ fun HistoryScreen(
                 val allCells = state.heatCells
                 val leadingBlanks = allCells.first().date.dayOfWeek.value - 1
                 val weekCount = (leadingBlanks + allCells.size + 6) / 7
-                com.meayu.fanfan.ui.common.FanfanCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(6.dp)) {
+                com.meayu.fanfan.ui.common.FanfanCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -447,7 +447,7 @@ fun HistoryScreen(
 private fun HistoryItem(row: HistoryRow, onRate: (Int) -> Unit, onDelete: () -> Unit, onFoodClick: (() -> Unit)?) {
     // 统一用 FanfanCard 容器：与统计卡/热力卡/食物库行左右边缘完全对齐；
     // 删除按钮固定在第一行最右，评价胶囊三等分整行——每行长度一致，不再随菜名或选中勾号长短漂移。
-    com.meayu.fanfan.ui.common.FanfanCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(6.dp)) {
+    com.meayu.fanfan.ui.common.FanfanCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -530,7 +530,7 @@ private fun RatingChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(2.dp)
     val bg = if (selected) tone.container else MaterialTheme.colorScheme.surface
     val borderColor = if (selected) tone.border else MaterialTheme.colorScheme.outline
     val fg = if (selected) tone.fg else MaterialTheme.colorScheme.onSurface

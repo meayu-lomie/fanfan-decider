@@ -22,7 +22,7 @@ import com.meayu.fanfan.ui.theme.LocalAppColors
 @Composable
 fun FanfanCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(8.dp),
+    shape: Shape = RoundedCornerShape(2.dp),
     backdrop: GlassBackdrop? = LocalGlassBackdrop.current,
     content: @Composable ColumnScope.() -> Unit,
 ) {

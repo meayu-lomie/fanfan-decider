@@ -5,6 +5,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.util.Log
 import com.meayu.fanfan.BuildConfig
 import com.meayu.fanfan.FanApp
 import com.meayu.fanfan.data.backup.BackupRepository
@@ -158,7 +159,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _updateState.value = UpdateUiState.Failed(e.message?.take(80) ?: Copy.UPDATE_FAILED)
+                Log.w("SettingsUpdate", "检查更新失败", e)
+                _updateState.value = UpdateUiState.Failed(Copy.UPDATE_FAILED)
             }
         }
     }
@@ -177,7 +179,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _updateState.value = UpdateUiState.Failed(e.message?.take(80) ?: Copy.UPDATE_DOWNLOAD_FAILED)
+                Log.w("SettingsUpdate", "下载更新包失败", e)
+                _updateState.value = UpdateUiState.Failed(Copy.UPDATE_DOWNLOAD_FAILED)
             }
         }
     }
